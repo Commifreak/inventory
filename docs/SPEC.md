@@ -101,6 +101,14 @@ software 12 h, autostart 12 h, events 4 h.
   "warning"/"critical" (its own SMART data or an open alert of the disk) are coloured with a
   short reason; charts of the SMART history (up to 90 days) with value axis, dates and a
   tooltip per day – only for values that changed, the others are listed as unchanged.
+- **Software RAID (Linux md):** per array level, size, state, members with their state
+  (faulty, spare, …), running check/resync/rebuild with progress, `mismatch_cnt` (sysfs) and
+  the last completed check (scrub) from the kernel messages of the journal (120 days);
+  reported with the SMART data (also without smartctl), shown on the Disks tab. Rules: RAID
+  degraded (critical: missing/failed member or inactive array; also makes the device's disk
+  status critical), RAID not checked (no completed scrub for 45 days – only if the journal
+  reaches back that far and no check is running), RAID mismatches (after a finished check).
+  Windows Storage Spaces and hardware RAID are not covered.
 - **Memory, slots, storage controllers:** memory slots and modules (SMBIOS type
   16/17 – Windows `GetSystemFirmwareTable`, Linux `/sys/firmware/dmi/tables/DMI`;
   macOS `system_profiler`), expansion slots per firmware (SMBIOS type 9, incl.

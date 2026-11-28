@@ -269,6 +269,50 @@ type Battery struct {
 type SmartData struct {
 	Source string `json:"source"` // "smartctl 7.5", "windows-storage"
 	Disks  []Disk `json:"disks"`
+	// Arrays are Linux software RAID (md) arrays.
+	Arrays []RAIDArray `json:"raid_arrays,omitempty"`
+}
+
+// RAIDArray is a Linux software RAID (md) array, from sysfs and the kernel log.
+type RAIDArray struct {
+	Name      string `json:"name"`  // md126
+	Level     string `json:"level"` // raid1, raid5, ...
+	State     string `json:"state"` // array_state: clean, active, inactive, read-auto, ...
+	SizeBytes uint64 `json:"size_bytes,omitempty"`
+	RaidDisks int    `json:"raid_disks"`
+	// Degraded is the number of missing or failed devices.
+	Degraded int          `json:"degraded"`
+	Members  []RAIDMember `json:"members,omitempty"`
+	// SyncAction is what the array does now: idle, check (scrub), repair,
+	// resync, recover (rebuild); SyncPercent its progress.
+	SyncAction     string   `json:"sync_action,omitempty"`
+	SyncPercent    *float64 `json:"sync_percent,omitempty"`
+	LastSyncAction string   `json:"last_sync_action,omitempty"`
+	// MismatchCount: blocks that differed between the copies at the last
+	// check (reset when a check starts).
+	MismatchCount *int64 `json:"mismatch_cnt,omitempty"`
+	// LastCheck is the end of the last completed check (scrub) found in the
+	// kernel log, LastCheckStart the start of the last one; LogSince is how
+	// far back the log was searched (zero: no system journal).
+	LastCheck      time.Time `json:"last_check,omitzero"`
+	LastCheckStart time.Time `json:"last_check_start,omitzero"`
+	LogSince       time.Time `json:"log_since,omitzero"`
+}
+
+// RAIDMember is a device of an md array.
+type RAIDMember struct {
+	Device string `json:"device"` // sda1
+	State  string `json:"state"`  // in_sync, faulty, spare, write_mostly, ...
+}
+
+// Redundant reports whether the RAID level keeps copies or parity (and can
+// be degraded and checked).
+func (a RAIDArray) Redundant() bool {
+	switch a.Level {
+	case "raid1", "raid4", "raid5", "raid6", "raid10":
+		return true
+	}
+	return false
 }
 
 type Disk struct {

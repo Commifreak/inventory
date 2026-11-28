@@ -348,6 +348,7 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 			sort.SliceStable(disks, func(i, j int) bool { return disks[i].System && !disks[j].System })
 			data["Smart"] = smart
 			data["Disks"] = disks
+			data["RAID"] = raidViews(smart.Arrays)
 		}
 	case "updates":
 		if up, ok := decodeSnap[protocol.UpdatesData](snaps, protocol.CollectUpdates); ok {
