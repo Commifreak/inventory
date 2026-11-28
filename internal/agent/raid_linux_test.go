@@ -48,3 +48,13 @@ func TestParseMDCheckLog(t *testing.T) {
 		t.Errorf("start %v done %v since %v", start, done, since)
 	}
 }
+
+// Newer systemd (Ubuntu 26.04) writes the offset with a colon.
+func TestParseMDCheckLogColonOffset(t *testing.T) {
+	out := `2026-08-01T00:00:01+02:00 nas kernel: Linux version 7.0.0
+2026-11-01T07:12:44+01:00 nas kernel: md: md126: data-check done.`
+	_, done, since := parseMDCheckLog(out)
+	if since.IsZero() || done["md126"].Format("2006-01-02 15:04") != "2026-11-01 07:12" {
+		t.Errorf("done %v since %v", done, since)
+	}
+}

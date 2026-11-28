@@ -29,3 +29,15 @@ func TestParseLogindJournal(t *testing.T) {
 		t.Errorf("logons: %+v", l)
 	}
 }
+
+// systemd 256+ quotes the values and adds class and type; short-iso with a
+// colon in the offset.
+func TestParseLogindJournalNewFormat(t *testing.T) {
+	out := `2026-11-28T21:40:12+01:00 nas systemd-logind[901]: New session '7' of user 'root' with class 'user' and type 'tty'.
+2026-11-27T08:00:00+01:00 nas systemd-logind[901]: New session 'c2' of user 'gdm' with class 'greeter' and type 'x11'.
+2026-11-26T10:00:00+01:00 nas systemd-logind[901]: New session '5' of user 'jane.doe' with class 'user' and type 'tty'.`
+	l := parseLogindJournal(out, func(u string) bool { return u == "gdm" })
+	if len(l) != 2 || l[0].User != "root" || l[0].Time.Format("2006-01-02 15:04") != "2026-11-28 21:40" || l[1].User != "jane.doe" {
+		t.Errorf("logons: %+v", l)
+	}
+}

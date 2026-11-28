@@ -44,6 +44,15 @@ func exitCode(err error) int {
 	return -1
 }
 
+// parseShortISO parses a journalctl "-o short-iso" timestamp: older systemd
+// writes the offset as +0100, newer versions (Ubuntu 26.04) as +01:00.
+func parseShortISO(s string) (time.Time, error) {
+	if t, err := time.Parse("2006-01-02T15:04:05-0700", s); err == nil {
+		return t, nil
+	}
+	return time.Parse(time.RFC3339, s)
+}
+
 func hasCmd(name string) bool {
 	_, err := exec.LookPath(name)
 	return err == nil
