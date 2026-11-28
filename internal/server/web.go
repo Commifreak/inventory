@@ -481,6 +481,11 @@ func (s *Server) deviceRow(d store.Device, snaps map[string]*store.Snapshot, ale
 				row.SysDiskStatus = st
 			}
 		}
+		for _, a := range smart.Arrays {
+			if is := raidIssue(a); is != nil {
+				row.DiskStatus = worse(row.DiskStatus, is.Severity)
+			}
+		}
 	}
 	if up, ok := decodeSnap[protocol.UpdatesData](snaps, protocol.CollectUpdates); ok {
 		row.UpdatesKnown = true

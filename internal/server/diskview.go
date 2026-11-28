@@ -54,6 +54,46 @@ func diskIssues(d protocol.Disk) map[string]diskIssue {
 	return m
 }
 
+// raidIssue returns the problem of a software RAID array the array itself
+// shows (degraded, failed member, inactive), or nil. Scrub age and
+// mismatches are alert rules with configurable thresholds.
+func raidIssue(a protocol.RAIDArray) *diskIssue {
+	var failed []string
+	for _, m := range a.Members {
+		if strings.Contains(m.State, "faulty") {
+			failed = append(failed, m.Device)
+		}
+	}
+	switch {
+	case a.State == "inactive":
+		return &diskIssue{stCritical, "array inactive"}
+	case a.Redundant() && (a.Degraded > 0 || len(failed) > 0):
+		r := fmt.Sprintf("degraded: %d of %d devices missing or failed", max(a.Degraded, len(failed)), a.RaidDisks)
+		if len(failed) > 0 {
+			r += " (" + strings.Join(failed, ", ") + " faulty)"
+		}
+		if a.SyncAction == "recover" && a.SyncPercent != nil {
+			r += fmt.Sprintf(", rebuilding %s%%", fmtNum(*a.SyncPercent))
+		}
+		return &diskIssue{stCritical, r}
+	}
+	return nil
+}
+
+// RAIDView is a software RAID array as shown on the Disks tab.
+type RAIDView struct {
+	protocol.RAIDArray
+	Issue *diskIssue
+}
+
+func raidViews(arrays []protocol.RAIDArray) []RAIDView {
+	var out []RAIDView
+	for _, a := range arrays {
+		out = append(out, RAIDView{RAIDArray: a, Issue: raidIssue(a)})
+	}
+	return out
+}
+
 // DiskStatus classifies a disk by the problems it reports.
 func DiskStatus(d protocol.Disk) string {
 	st := stUnknown

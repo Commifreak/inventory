@@ -72,6 +72,12 @@ var RuleCatalog = []RuleDef{
 		DefaultEnabled: true, DefaultSeverity: SevWarning, DiskScope: true, Params: []ParamDef{{"percent", "Threshold", "%", 90}}},
 	{ID: "nvme_critical", Group: "Disks", Title: "SSD critical warning", Description: "NVMe critical warning flags set, or the available spare (reserve blocks) of an NVMe/SATA SSD at or below the vendor threshold.",
 		DefaultEnabled: true, DefaultSeverity: SevCritical, DiskScope: true},
+	{ID: "raid_degraded", Group: "Disks", Title: "RAID degraded", Description: "A Linux software RAID (md) array is missing a device, has a failed device or is inactive. The data has no redundancy until the array is rebuilt.",
+		DefaultEnabled: true, DefaultSeverity: SevCritical},
+	{ID: "raid_scrub", Group: "Disks", Title: "RAID not checked", Description: "No completed check (scrub) of a Linux software RAID array within the given time, according to the system journal. Regular checks find unreadable sectors while the other copy still exists (Ubuntu/Debian: monthly).",
+		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Not checked for", "days", 45}}},
+	{ID: "raid_mismatch", Group: "Disks", Title: "RAID mismatches", Description: "The last check of a Linux software RAID array found blocks that differ between the copies (mismatch_cnt above the threshold).",
+		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"max", "Allowed", "blocks", 0}}},
 	{ID: "disk_space", Group: "Disks", Title: "Low disk space", Description: "Free space on a local volume below the threshold.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"percent", "Free below", "%", 10}}},
 
@@ -318,6 +324,11 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 				}
 			}
 		}
+	}
+
+	// Software RAID (Linux md).
+	if smart, ok := decodeSnap[protocol.SmartData](snaps, protocol.CollectSMART); ok {
+		s.evalRAID(ev, rule, smart.Arrays, now)
 	}
 
 	// Lifetime counters: alert when they grow, compared with the SMART history.
@@ -612,6 +623,49 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		}
 	}
 	return ev
+}
+
+// evalRAID evaluates the software RAID rules.
+func (s *Server) evalRAID(ev *evaluation, rule func(string) (RuleConfig, bool), arrays []protocol.RAIDArray, now time.Time) {
+	if rc, on := rule("raid_degraded"); on {
+		ev.ok("raid_degraded")
+		for _, a := range arrays {
+			if is := raidIssue(a); is != nil {
+				ev.add(rc, "raid_degraded", a.Name, "%s (%s): %s.", a.Name, a.Level, is.Reason)
+			}
+		}
+	}
+	if rc, on := rule("raid_scrub"); on {
+		ev.ok("raid_scrub")
+		days := rc.Params["days"]
+		limit := now.Add(-time.Duration(days * 24 * float64(time.Hour)))
+		for _, a := range arrays {
+			// Only redundant arrays can be checked; without a journal (or with
+			// one shorter than the period) nothing is known; a running check
+			// counts as checked.
+			if !a.Redundant() || a.LogSince.IsZero() || a.LogSince.After(limit) || a.SyncAction == "check" || a.SyncAction == "repair" {
+				continue
+			}
+			switch {
+			case a.LastCheck.IsZero():
+				ev.add(rc, "raid_scrub", a.Name, "%s (%s): no completed check (scrub) in the system journal since %s.", a.Name, a.Level, a.LogSince.Format("2006-01-02"))
+			case a.LastCheck.Before(limit):
+				ev.add(rc, "raid_scrub", a.Name, "%s (%s): last completed check (scrub) %s, %d days ago.", a.Name, a.Level, a.LastCheck.Format("2006-01-02"), int(now.Sub(a.LastCheck).Hours()/24))
+			}
+		}
+	}
+	if rc, on := rule("raid_mismatch"); on {
+		ev.ok("raid_mismatch")
+		for _, a := range arrays {
+			// The counter is reset when a check starts: only a finished one counts.
+			if !a.Redundant() || a.MismatchCount == nil || (a.SyncAction != "" && a.SyncAction != "idle") || (a.LastSyncAction != "" && a.LastSyncAction != "check") {
+				continue
+			}
+			if float64(*a.MismatchCount) > rc.Params["max"] {
+				ev.add(rc, "raid_mismatch", a.Name, "%s (%s): the last check found %d mismatched blocks between the copies.", a.Name, a.Level, *a.MismatchCount)
+			}
+		}
+	}
 }
 
 // evalCounter evaluates a rule on a lifetime SMART counter of every disk.

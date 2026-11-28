@@ -715,7 +715,23 @@ func linuxBatteries() []protocol.Battery {
 // smart
 // ---------------------------------------------------------------------------
 
-func collectSmartLinux(ctx context.Context, _ *State) (any, []string, error) {
+func collectSmartLinux(ctx context.Context, st *State) (any, []string, error) {
+	data, warns, err := smartLinux(ctx)
+	// Software RAID is reported with the disks, also without smartctl.
+	if arrays := linuxRAID(ctx); len(arrays) > 0 {
+		sd, _ := data.(protocol.SmartData)
+		if data == nil {
+			sd.Source = "sysfs"
+			warns = append(warns, err.Error())
+			err = nil
+		}
+		sd.Arrays = arrays
+		data = sd
+	}
+	return data, warns, err
+}
+
+func smartLinux(ctx context.Context) (any, []string, error) {
 	var sysSerial, sysPath string
 	usb := map[string]bool{}
 	walkBlk(lsblk(ctx), func(n, disk lsblkDev, _ bool) {

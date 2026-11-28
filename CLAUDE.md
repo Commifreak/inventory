@@ -82,6 +82,9 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   passed via `secret-envs` (the `secrets` input of build-push-action breaks multi-line PEM);
   the build arg `REQUIRE_SIGNATURE=1` makes the image build fail if the key does not arrive.
 - After an agent version change all collectors run once immediately (`resetOnVersionChange`).
+- Linux software RAID: `raid_linux.go` (`mdArrays` reads sysfs, `sys` relocatable for tests;
+  last scrub from the journal's kernel messages) fills `SmartData.Arrays`; rules `raid_degraded`,
+  `raid_scrub`, `raid_mismatch` in `evalRAID`; `raidIssue` also feeds the dashboard disk status.
 - Windows SMART: disks smartctl cannot read (no model/serial/health, e.g. NVMe behind Intel
   RST/VMD) are filled from the storage API (`fillFromStorageAPI` in `storage_api.go`, testable
   on Linux) with a note in the disk's messages.
