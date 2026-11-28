@@ -509,7 +509,9 @@ func parseLoginctlSessions(out string) []string {
 	return uniqueStrings(users)
 }
 
-var logindSessionRe = regexp.MustCompile(`^(\S+) \S+ systemd-logind\[\d+\]: New session \S+ of user (\S+)\.$`)
+// systemd < 256: "New session 3 of user bob."; newer: "New session '3' of
+// user 'bob' with class 'user' and type 'tty'."
+var logindSessionRe = regexp.MustCompile(`^(\S+) \S+ systemd-logind\[\d+\]: New session '?[^' ]+'? of user '?([^'\s]+?)'?(?:\.$| with )`)
 
 // parseLogindJournal returns the latest login per user from systemd-logind
 // journal lines ("-o short-iso"). skip filters system accounts (display
@@ -521,11 +523,9 @@ func parseLogindJournal(out string, skip func(string) bool) []protocol.UserLogon
 		if m == nil || skip(m[2]) {
 			continue
 		}
-		t, err := time.Parse("2006-01-02T15:04:05-0700", m[1])
+		t, err := parseShortISO(m[1])
 		if err != nil {
-			if t, err = time.Parse(time.RFC3339, m[1]); err != nil {
-				continue
-			}
+			continue
 		}
 		if cur, ok := latest[m[2]]; !ok || t.After(cur.Time) {
 			latest[m[2]] = protocol.UserLogon{User: m[2], Time: t}

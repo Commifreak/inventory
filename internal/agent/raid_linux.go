@@ -69,7 +69,7 @@ func parseMDCheckLog(out string) (start, done map[string]time.Time, since time.T
 		if len(f) < 2 {
 			continue
 		}
-		t, err := time.Parse("2006-01-02T15:04:05-0700", f[0])
+		t, err := parseShortISO(f[0])
 		if err != nil {
 			continue
 		}
