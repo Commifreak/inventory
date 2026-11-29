@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/commifreak/inventory/internal/protocol"
 	"github.com/commifreak/inventory/internal/server/store"
 )
 
@@ -70,11 +71,25 @@ func TestAlertMail(t *testing.T) {
 }
 
 func TestSplitIPs(t *testing.T) {
-	l := splitIPs([]string{"fe80::1/64", "2003:f1::d9c0/128", "2003:f1::a/128", "192.168.5.2/24", "fdbc::1/64", "2003:f1::5dcb/64", "2003:f1:1::9c07/64", "2003:f1::b/128"})
-	if strings.Join(l.Main, ",") != "192.168.5.2/24,2003:f1::5dcb/64,2003:f1:1::9c07/64" || len(l.More) != 5 || l.More[len(l.More)-1] != "fe80::1/64" {
-		t.Errorf("main %v more %v", l.Main, l.More)
+	addrs := func(es []ipEntry) string {
+		var out []string
+		for _, e := range es {
+			out = append(out, e.Addr+strings.Join(append([]string{""}, e.Labels...), " "))
+		}
+		return strings.Join(out, ",")
 	}
-	if l := splitIPs([]string{"10.0.0.2/24", "2001:db8::1/64", "2001:db8::2/64", "fe80::1/64"}); len(l.More) != 0 || len(l.Main) != 4 {
+	// Older agents without AddrInfo: /64 first.
+	l := splitIPs(protocol.NetAdapter{IPs: []string{"fe80::1/64", "2003:f1::d9c0/128", "2003:f1::a/128", "192.168.5.2/24", "fdbc::1/64", "2003:f1::5dcb/64", "2003:f1:1::9c07/64", "2003:f1::b/128"}})
+	if addrs(l.Main) != "192.168.5.2/24,2003:f1::5dcb/64,2003:f1:1::9c07/64" || len(l.More) != 5 || l.More[len(l.More)-1].Addr != "fe80::1/64" || l.More[3].Labels[0] != "ULA" {
+		t.Errorf("main %v more %v", addrs(l.Main), addrs(l.More))
+	}
+	if l := splitIPs(protocol.NetAdapter{IPs: []string{"10.0.0.2/24", "2001:db8::1/64", "2001:db8::2/64", "fe80::1/64"}}); len(l.More) != 0 || len(l.Main) != 4 {
 		t.Errorf("single extra address collapsed: %+v", l)
+	}
+	// With AddrInfo (Windows: the temporary address is a /128).
+	l = splitIPs(protocol.NetAdapter{IPs: []string{"192.168.178.172/24", "fe80::ba74:6402:4f1d:8cb6/64", "2003:cf:f71f:8b00:7c6a:f6e9:d72b:5089/128", "2003:cf:f71f:8b00:914a:9b4c:89e:35f4/64"},
+		AddrInfo: map[string]protocol.AddrInfo{"2003:cf:f71f:8b00:7c6a:f6e9:d72b:5089": {Origin: "temporary"}, "2003:cf:f71f:8b00:914a:9b4c:89e:35f4": {Origin: "stable"}}})
+	if got := addrs(l.Main) + "|" + addrs(l.More); got != "192.168.178.172/24,2003:cf:f71f:8b00:914a:9b4c:89e:35f4/64 stable,2003:cf:f71f:8b00:7c6a:f6e9:d72b:5089/128 temporary,fe80::ba74:6402:4f1d:8cb6/64 link-local|" {
+		t.Errorf("labels: %s", got)
 	}
 }

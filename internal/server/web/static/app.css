@@ -75,6 +75,8 @@ dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .tablewrap { overflow-x: auto; }
 /* Long paths/IDs (\\.\PHYSICALDRIVE0, PCI locations) may break instead of widening the table. */
 td.mono, .controller h3, .controller .sub { overflow-wrap: anywhere; }
+.iptag { font-family: inherit; font-size: .7rem; padding: 0 .35rem; border-radius: 999px; background: var(--neutral-bg); color: var(--text); white-space: nowrap; }
+.iptag.muted { color: var(--muted); }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 600; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .02em; }
 th, td { padding: .5rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }

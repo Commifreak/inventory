@@ -161,7 +161,7 @@ func collectSystemLinux(ctx context.Context, _ *State) (any, []string, error) {
 
 	blk := lsblk(ctx)
 	info.Volumes = linuxVolumes(blk)
-	info.Network, info.Gateways = linuxNetwork()
+	info.Network, info.Gateways = linuxNetwork(ctx)
 	info.DNS = linuxDNS(ctx)
 	if out, err := runCmd(ctx, "iwgetid", "-r"); err == nil {
 		info.WiFiSSID = strings.TrimSpace(out)
@@ -398,7 +398,7 @@ func skipIface(name string) bool {
 	return false
 }
 
-func linuxNetwork() ([]protocol.NetAdapter, []string) {
+func linuxNetwork(ctx context.Context) ([]protocol.NetAdapter, []string) {
 	gwByIface := map[string][]string{}
 	if b, err := os.ReadFile("/proc/net/route"); err == nil {
 		for _, l := range strings.Split(string(b), "\n")[1:] {
@@ -443,6 +443,13 @@ func linuxNetwork() ([]protocol.NetAdapter, []string) {
 		}
 		gws = append(gws, a.Gateways...)
 		out = append(out, a)
+	}
+	// How the IPv6 addresses were assigned (temporary, stable, ...).
+	if j, err := runCmd(ctx, "ip", "-j", "-6", "addr", "show"); err == nil {
+		info := parseIPAddrJSON(j)
+		for i := range out {
+			out[i].AddrInfo = addrInfoFor(out[i].IPs, info[out[i].Name])
+		}
 	}
 	return out, uniqueStrings(gws)
 }

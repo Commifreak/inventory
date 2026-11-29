@@ -89,7 +89,11 @@ software 12 h, autostart 12 h, events 4 h.
 - **System:** OS name/version/build, display version, edition, kernel, install
   date, boot time, time zone; hardware (vendor, model, serial, UUID, BIOS, board,
   CPU, memory, virtual); volumes with usage; network adapters (IPs, MAC, gateway,
-  DNS, DHCP, Wi-Fi SSID); users (logged on, last logons, administrators).
+  DNS, DHCP, Wi-Fi SSID; IPv6 addresses labelled temporary/stable/DHCPv6/static/deprecated –
+  Linux `ip -j addr` flags, macOS `ifconfig` flags, Windows `MSFT_NetIPAddress` origins with
+  temporary = router advertisement + random suffix + prefix length 128 –, plus ULA/link-local;
+  temporary, deprecated and link-local addresses are collapsed); users (logged on, last logons,
+  administrators).
 - **Security:** Defender (state, passive mode, signature age, tamper protection);
   Secure Boot with presence of the 2023 certificates (Windows UEFI CA 2023,
   Microsoft UEFI CA 2023, Option ROM CA 2023, KEK 2K CA 2023) and Windows
