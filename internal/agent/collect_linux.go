@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -738,13 +739,44 @@ func collectSmartLinux(ctx context.Context, st *State) (any, []string, error) {
 	return data, warns, err
 }
 
-func smartLinux(ctx context.Context) (any, []string, error) {
-	var sysSerial, sysPath string
-	usb := map[string]bool{}
-	walkBlk(lsblk(ctx), func(n, disk lsblkDev, _ bool) {
-		if n.Mountpoint == "/" {
-			sysSerial, sysPath = disk.Serial, disk.Path
+// systemDisks returns the disks holding the root file system: all of them
+// when "/" is on software RAID or LVM spanning several disks.
+func systemDisks(blk []lsblkDev) systemDiskSet {
+	var set systemDiskSet
+	walkBlk(blk, func(n, disk lsblkDev, _ bool) {
+		if n.Mountpoint == "/" && !slices.Contains(set.paths, disk.Path) {
+			set.paths = append(set.paths, disk.Path)
+			if disk.Serial != "" {
+				set.serials = append(set.serials, disk.Serial)
+			}
 		}
+	})
+	return set
+}
+
+type systemDiskSet struct{ paths, serials []string }
+
+// has reports whether a disk reported by smartctl (/dev/sda, /dev/nvme0)
+// is one of the system disks (/dev/sda, /dev/nvme0n1).
+func (s systemDiskSet) has(d protocol.Disk) bool {
+	for _, sn := range s.serials {
+		if d.Serial != "" && strings.EqualFold(d.Serial, sn) {
+			return true
+		}
+	}
+	for _, p := range s.paths {
+		if d.Device != "" && (p == d.Device || strings.HasPrefix(p, d.Device+"n")) {
+			return true
+		}
+	}
+	return false
+}
+
+func smartLinux(ctx context.Context) (any, []string, error) {
+	blk := lsblk(ctx)
+	sys := systemDisks(blk)
+	usb := map[string]bool{}
+	walkBlk(blk, func(n, disk lsblkDev, _ bool) {
 		if disk.Tran == "usb" {
 			usb[disk.Path] = true
 			if disk.Serial != "" {
@@ -754,7 +786,7 @@ func smartLinux(ctx context.Context) (any, []string, error) {
 	})
 	// SD cards and eMMC have no SMART; list them so they are visible, with
 	// eMMC wear data where available. Their errors come from the kernel log.
-	mmc := mmcDisks("/sys/block", sysPath)
+	mmc := mmcDisks("/sys/block", sys)
 
 	bin := "smartctl"
 	if !hasCmd(bin) {
@@ -780,7 +812,7 @@ func smartLinux(ctx context.Context) (any, []string, error) {
 	}
 	for i := range disks {
 		d := &disks[i]
-		if (sysSerial != "" && strings.EqualFold(d.Serial, sysSerial)) || (sysPath != "" && strings.HasPrefix(sysPath, d.Device)) {
+		if sys.has(*d) {
 			d.System = true
 		}
 		if usb[d.Device] || (d.Serial != "" && usb[d.Serial]) {
@@ -794,7 +826,7 @@ func smartLinux(ctx context.Context) (any, []string, error) {
 var mmcNameRe = regexp.MustCompile(`^mmcblk\d+$`)
 
 // mmcDisks describes SD cards and eMMC devices from sysfs.
-func mmcDisks(sysBlock, sysPath string) []protocol.Disk {
+func mmcDisks(sysBlock string, sys systemDiskSet) []protocol.Disk {
 	entries, _ := os.ReadDir(sysBlock)
 	var out []protocol.Disk
 	for _, e := range entries {
@@ -805,7 +837,7 @@ func mmcDisks(sysBlock, sysPath string) []protocol.Disk {
 		dev := filepath.Join(sysBlock, name, "device")
 		typ := readTrim(filepath.Join(dev, "type")) // "SD" or "MMC"
 		d := protocol.Disk{Device: "/dev/" + name, Model: readTrim(filepath.Join(dev, "name")), Serial: readTrim(filepath.Join(dev, "serial")),
-			Protocol: typ, MediaType: "Flash", Bus: typ, System: sysPath == "/dev/"+name}
+			Protocol: typ, MediaType: "Flash", Bus: typ, System: slices.Contains(sys.paths, "/dev/"+name)}
 		if typ == "MMC" {
 			d.Bus = "eMMC"
 		}

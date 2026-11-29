@@ -257,7 +257,7 @@ func TestMMCDisks(t *testing.T) {
 	write("mmcblk1/device/life_time", "0x09 0x0a")
 	write("mmcblk1/device/pre_eol_info", "0x03")
 	write("mmcblk1boot0/size", "8192")
-	disks := mmcDisks(root, "/dev/mmcblk0")
+	disks := mmcDisks(root, systemDiskSet{paths: []string{"/dev/mmcblk0"}})
 	if len(disks) != 2 {
 		t.Fatalf("expected 2 disks, got %+v", disks)
 	}
@@ -358,5 +358,24 @@ func TestKernelReadErrorBurst(t *testing.T) {
 	// Without the map (e.g. sysfs not readable) port and disk stay apart.
 	if evs := parseKernelRecords(recs, nil); len(evs) != 2 {
 		t.Errorf("without map: %+v", evs)
+	}
+}
+
+// Root on an md RAID1 of two NVMe disks: both are system disks.
+func TestSystemDisksRAID(t *testing.T) {
+	md := lsblkDev{Name: "md127", Type: "raid1", Mountpoint: "/"}
+	blk := []lsblkDev{
+		{Name: "sda", Path: "/dev/sda", Serial: "WD-1", Children: []lsblkDev{{Name: "sda1", Children: []lsblkDev{{Name: "md126", Mountpoint: "/srv/urbackup"}}}}},
+		{Name: "nvme0n1", Path: "/dev/nvme0n1", Serial: "K09", Children: []lsblkDev{{Name: "nvme0n1p2", Children: []lsblkDev{md}}}},
+		{Name: "nvme1n1", Path: "/dev/nvme1n1", Serial: "F68", Children: []lsblkDev{{Name: "nvme1n1p1", Mountpoint: "/boot/efi"}, {Name: "nvme1n1p2", Children: []lsblkDev{md}}}},
+	}
+	sys := systemDisks(blk)
+	for dev, want := range map[string]bool{"/dev/nvme0": true, "/dev/nvme1": true, "/dev/sda": false, "/dev/nvme10": false} {
+		if got := sys.has(protocol.Disk{Device: dev}); got != want {
+			t.Errorf("%s: system %v", dev, got)
+		}
+	}
+	if !sys.has(protocol.Disk{Device: "/dev/sdx", Serial: "f68"}) {
+		t.Error("serial match")
 	}
 }
