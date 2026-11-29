@@ -156,6 +156,12 @@ func collectSystemDarwin(ctx context.Context, _ *State) (any, []string, error) {
 			info.Network = append(info.Network, a)
 		}
 	}
+	if out, err := runCmd(ctx, "ifconfig"); err == nil {
+		v6 := parseIfconfigV6(out)
+		for i := range info.Network {
+			info.Network[i].AddrInfo = addrInfoFor(info.Network[i].IPs, v6[info.Network[i].Name])
+		}
+	}
 	if out, err := runCmd(ctx, "route", "-n", "get", "default"); err == nil {
 		if m := regexp.MustCompile(`gateway: (\S+)`).FindStringSubmatch(out); m != nil {
 			info.Gateways = []string{m[1]}

@@ -161,7 +161,7 @@
   </dl>
   <div class="tablewrap"><table class="compact"><thead><tr><th>Adapter</th><th>Addresses</th><th>MAC</th></tr></thead><tbody>
   {{range .Network}}<tr class="{{if not .Up}}dim{{end}}"><td>{{.Name}}{{if .Wireless}} 📶{{end}}<div class="sub">{{.Description}}</div></td>
-    <td class="mono small">{{$ips := splitIPs .IPs}}{{range $i, $ip := $ips.Main}}{{if $i}}<br>{{end}}{{$ip}}{{end}}{{if $ips.More}}<details class="ips"><summary>+{{len $ips.More}} more</summary>{{range $ips.More}}{{.}}<br>{{end}}</details>{{end}}{{if isSet .DHCP}}<div class="sub">{{if derefB .DHCP}}DHCP{{else}}static{{end}}</div>{{end}}</td><td class="mono small">{{.MAC}}</td></tr>{{end}}
+    <td class="mono small">{{$ips := splitIPs .}}{{range $i, $ip := $ips.Main}}{{if $i}}<br>{{end}}{{template "ipentry" $ip}}{{end}}{{if $ips.More}}<details class="ips"><summary>+{{len $ips.More}} more</summary>{{range $ips.More}}{{template "ipentry" .}}<br>{{end}}</details>{{end}}{{if isSet .DHCP}}<div class="sub">{{if derefB .DHCP}}DHCP{{else}}static{{end}}</div>{{end}}</td><td class="mono small">{{.MAC}}</td></tr>{{end}}
   </tbody></table></div>
 </section>
 <div class="grid">
@@ -201,6 +201,7 @@
 {{end}}
 {{end}}
 
+{{define "ipentry"}}{{.Addr}}{{range .Labels}} <span class="iptag{{if eq . "temporary" "deprecated"}} muted{{end}}">{{.}}</span>{{end}}{{end}}
 {{define "issueattr"}}{{with .}} class="kv-{{.Severity}}" title="{{.Reason}}"{{end}}{{end}}
 {{define "issuenote"}}{{with .}}<small class="kv-note">{{.Reason}}</small>{{end}}{{end}}
 

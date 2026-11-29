@@ -134,6 +134,17 @@ type NetAdapter struct {
 	DHCP        *bool    `json:"dhcp,omitempty"`
 	Up          bool     `json:"up"`
 	Wireless    bool     `json:"wireless,omitempty"`
+	// AddrInfo tells how global IPv6 addresses were assigned, keyed by the
+	// address without prefix length.
+	AddrInfo map[string]AddrInfo `json:"addr_info,omitempty"`
+}
+
+// AddrInfo describes an IPv6 address.
+type AddrInfo struct {
+	// Origin: temporary (privacy extension, changes regularly), stable
+	// (SLAAC), dhcpv6, manual.
+	Origin     string `json:"origin,omitempty"`
+	Deprecated bool   `json:"deprecated,omitempty"`
 }
 
 type UsersInfo struct {

@@ -114,6 +114,14 @@ type win32LogicalDisk struct {
 	VolumeName string
 }
 
+type msftNetIPAddress struct {
+	IPAddress    string
+	PrefixLength uint8
+	PrefixOrigin uint8
+	SuffixOrigin uint8
+	AddressState uint8
+}
+
 type win32NetAdapterConfig struct {
 	Index                uint32
 	Description          string
@@ -322,6 +330,17 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 		info.Network = append(info.Network, a)
 	}
 	info.Gateways, info.DNS = uniqueStrings(info.Gateways), uniqueStrings(info.DNS)
+	// How the IPv6 addresses were assigned (temporary, stable, ...).
+	var v6 []msftNetIPAddress
+	if err := wmi.QueryNamespace("SELECT IPAddress, PrefixLength, PrefixOrigin, SuffixOrigin, AddressState FROM MSFT_NetIPAddress WHERE AddressFamily=23", &v6, `root\StandardCimv2`); err == nil {
+		byAddr := map[string]protocol.AddrInfo{}
+		for _, x := range v6 {
+			byAddr[x.IPAddress] = windowsAddrInfo(x.PrefixOrigin, x.SuffixOrigin, x.AddressState, x.PrefixLength)
+		}
+		for i := range info.Network {
+			info.Network[i].AddrInfo = addrInfoFor(info.Network[i].IPs, byAddr)
+		}
+	}
 	if out, err := runCmd(ctx, "netsh", "wlan", "show", "interfaces"); err == nil {
 		re := regexp.MustCompile(`(?m)^\s*SSID\s*:\s*(.+?)\s*$`)
 		if m := re.FindStringSubmatch(out); m != nil {

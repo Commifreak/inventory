@@ -350,45 +350,83 @@ func dict(kv ...any) map[string]any {
 
 // ipList is the address list of a network adapter for display.
 type ipList struct {
-	Main []string // IPv4, then the most relevant IPv6 addresses
-	More []string // further IPv6 addresses (temporary, DHCPv6, link-local), collapsed
+	Main []ipEntry // IPv4, then the most relevant IPv6 addresses
+	More []ipEntry // further IPv6 addresses (temporary, DHCPv6, link-local), collapsed
 }
 
-// splitIPs orders addresses (IPv4, global IPv6 /64, other global, ULA,
-// link-local) and keeps at most two IPv6 addresses visible.
-func splitIPs(ips []string) ipList {
-	rank := func(s string) int {
+// ipEntry is an address with labels saying what kind of address it is.
+type ipEntry struct {
+	Addr   string
+	Labels []string
+}
+
+// splitIPs orders the addresses of an adapter (IPv4, stable global IPv6,
+// other global, temporary, ULA, deprecated, link-local), labels the IPv6
+// ones (from the agent's AddrInfo where reported) and keeps at most two IPv6
+// addresses visible.
+func splitIPs(a protocol.NetAdapter) ipList {
+	type ranked struct {
+		e    ipEntry
+		rank int
+	}
+	var all []ranked
+	for _, s := range a.IPs {
 		addr, bits, _ := strings.Cut(s, "/")
 		ip := net.ParseIP(addr)
+		r := ranked{e: ipEntry{Addr: s}}
+		var info protocol.AddrInfo
+		known := false
+		if ip != nil {
+			info, known = a.AddrInfo[ip.String()]
+		}
 		switch {
 		case ip == nil:
-			return 9
+			r.rank = 9
 		case ip.To4() != nil:
-			return 0
+			r.rank = 0
 		case ip.IsLinkLocalUnicast():
-			return 4
-		case len(ip) == net.IPv6len && ip[0]&0xfe == 0xfc: // unique local
-			return 3
-		case bits == "64":
-			return 1
+			r.rank, r.e.Labels = 7, []string{"link-local"}
+		default:
+			ula := len(ip) == net.IPv6len && ip[0]&0xfe == 0xfc
+			if ula {
+				r.e.Labels = append(r.e.Labels, "ULA")
+			}
+			switch {
+			case info.Origin == "temporary":
+				r.rank = 3
+			case known: // stable, DHCPv6, static
+				r.rank = 1
+			case bits == "64": // older agents: the on-link prefix is the stable address
+				r.rank = 1
+			default:
+				r.rank = 2
+			}
+			if ula {
+				r.rank += 3
+			}
+			if l := map[string]string{"temporary": "temporary", "stable": "stable", "dhcpv6": "DHCPv6", "manual": "static"}[info.Origin]; l != "" {
+				r.e.Labels = append(r.e.Labels, l)
+			}
+			if info.Deprecated {
+				r.e.Labels = append(r.e.Labels, "deprecated")
+				r.rank = 6
+			}
 		}
-		return 2
+		all = append(all, r)
 	}
-	sorted := slices.Clone(ips)
-	slices.SortStableFunc(sorted, func(a, b string) int { return rank(a) - rank(b) })
+	slices.SortStableFunc(all, func(x, y ranked) int { return x.rank - y.rank })
 	var l ipList
 	v6 := 0
-	for _, ip := range sorted {
-		if rank(ip) == 0 {
-			l.Main = append(l.Main, ip)
-			continue
-		}
-		if v6 < 2 {
-			l.Main = append(l.Main, ip)
+	for _, r := range all {
+		switch {
+		case r.rank == 0:
+			l.Main = append(l.Main, r.e)
+		case v6 < 2 && r.rank < 6:
+			l.Main = append(l.Main, r.e)
 			v6++
-			continue
+		default:
+			l.More = append(l.More, r.e)
 		}
-		l.More = append(l.More, ip)
 	}
 	if len(l.More) == 1 { // "+1 more" is not worth a click
 		l.Main, l.More = append(l.Main, l.More...), nil
