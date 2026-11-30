@@ -24,6 +24,7 @@ func TestRAIDRules(t *testing.T) {
 			LastCheck: now.AddDate(0, 0, -10), LogSince: now.AddDate(0, 0, -120)},
 		// Healthy, but last check 60 days ago, with mismatches.
 		{Name: "md127", Level: "raid1", State: "clean", RaidDisks: 2, SyncAction: "idle", LastSyncAction: "check", MismatchCount: &three,
+			NextCheck: now.AddDate(0, 0, 6), CheckSchedule: "systemd timer mdcheck_start",
 			Members:   []protocol.RAIDMember{{Device: "nvme0n1p2", State: "in_sync"}, {Device: "nvme1n1p2", State: "in_sync"}},
 			LastCheck: now.AddDate(0, 0, -60), LogSince: now.AddDate(0, 0, -120)},
 		// Journal only 20 days back: scrub age unknown, no alert.
@@ -68,7 +69,7 @@ func TestRAIDRules(t *testing.T) {
 	adm, _ := login(t, ts, "admin", "initial-password-1")
 	adm.post("/account/password", url.Values{"current": {"initial-password-1"}, "new": {"changed-password-1"}, "confirm": {"changed-password-1"}})
 	_, p := adm.get("/devices/" + er.DeviceID + "?tab=disks")
-	for _, w := range []string{"Software RAID", "md126", "rebuilding 25%", "sdb1", "(faulty)", "none since", "60 days ago", "7 read errors, 8 bad sectors"} {
+	for _, w := range []string{"Software RAID", "md126", "rebuilding 25%", "sdb1", "(faulty)", "none since", "60 days ago", "7 read errors, 8 bad sectors", "in 6 days · systemd timer mdcheck_start", "unknown"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("disks tab lacks %q", w)
 		}

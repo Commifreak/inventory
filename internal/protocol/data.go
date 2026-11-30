@@ -308,6 +308,12 @@ type RAIDArray struct {
 	LastCheck      time.Time `json:"last_check,omitzero"`
 	LastCheckStart time.Time `json:"last_check_start,omitzero"`
 	LogSince       time.Time `json:"log_since,omitzero"`
+	// NextCheck is the next scheduled check of the system's md checks
+	// (systemd timer mdcheck_start or the checkarray cron job);
+	// CheckSchedule names the source ("none" = no automatic check found,
+	// "" = unknown).
+	NextCheck     time.Time `json:"next_check,omitzero"`
+	CheckSchedule string    `json:"check_schedule,omitempty"`
 }
 
 // RAIDMember is a device of an md array.

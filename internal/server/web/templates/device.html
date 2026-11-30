@@ -212,17 +212,18 @@
 {{with $d.RAID}}
 <section class="card">
   <h2>Software RAID</h2>
-  <div class="tablewrap"><table class="compact"><thead><tr><th>Array</th><th>State</th><th>Devices</th><th>Last check (scrub)</th><th>Mismatches</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Array</th><th>State</th><th>Devices</th><th>Last check (scrub)</th><th>Next check</th><th>Mismatches</th></tr></thead><tbody>
   {{range .}}<tr>
     <td><b>{{.Name}}</b> <span class="sub">{{.Level}}{{if .SizeBytes}} · {{bytes .SizeBytes}}{{end}}</span></td>
     <td>{{with .Issue}}<span class="badge st-{{.Severity}}">{{.Severity}}</span><div class="sub st-text-{{.Severity}}">{{.Reason}}</div>{{else}}<span class="badge st-ok">{{if .State}}{{.State}}{{else}}ok{{end}}</span>{{end}}
       {{if and .SyncAction (ne .SyncAction "idle") (not .Issue)}}<div class="sub">{{if eq .SyncAction "check"}}check (scrub) running{{else if eq .SyncAction "recover"}}rebuilding{{else}}{{.SyncAction}} running{{end}}{{with .SyncPercent}} · {{printf "%g" (deref .)}} %{{end}}</div>{{end}}</td>
     <td>{{range $i, $m := .Members}}{{if $i}}, {{end}}<span class="mono{{if contains $m.State "faulty"}} err-text{{end}}">{{$m.Device}}</span>{{if ne $m.State "in_sync"}} <span class="sub">({{$m.State}})</span>{{end}}{{with $m.Note}} <span class="small warn-text">{{.}}</span>{{end}}{{end}}</td>
     <td>{{if not .Redundant}}<span class="muted">–</span>{{else if not .LastCheck.IsZero}}{{.LastCheck.Format "2006-01-02"}}<div class="sub">{{daysSince .LastCheck}} days ago</div>{{else if .LogSince.IsZero}}<span class="muted">unknown (no system journal)</span>{{else}}<span class="warn-text">none since {{.LogSince.Format "2006-01-02"}}</span>{{end}}</td>
+    <td>{{if not .Redundant}}<span class="muted">–</span>{{else if or (eq .SyncAction "check") (eq .SyncAction "repair")}}running now{{else if not .NextCheck.IsZero}}{{.NextCheck.Format "2006-01-02 15:04"}}<div class="sub">{{with daysUntil .NextCheck}}in {{.}} day{{if ne . 1}}s{{end}}{{else}}today{{end}} · {{.CheckSchedule}}</div>{{else if eq .CheckSchedule "none"}}<span class="warn-text">not scheduled</span>{{else}}<span class="muted">unknown</span>{{end}}</td>
     <td>{{if and .Redundant .MismatchCount}}{{deref .MismatchCount}}{{else}}<span class="muted">–</span>{{end}}</td>
   </tr>{{end}}
   </tbody></table></div>
-  <p class="hint">Linux software RAID (md). Checks (scrubs) find unreadable sectors while the other copy still exists; Ubuntu/Debian run them monthly. Start one by hand: <code>echo check | sudo tee /sys/block/mdX/md/sync_action</code>.</p>
+  <p class="hint">Linux software RAID (md). Checks (scrubs) find unreadable sectors while the other copy still exists; Ubuntu/Debian run them monthly (first Sunday; newer versions in 6-hour steps over several nights, so a check may take a few days to complete). Start one by hand: <code>echo check | sudo tee /sys/block/mdX/md/sync_action</code>.</p>
 </section>
 {{end}}
 {{range $d.Disks}}
