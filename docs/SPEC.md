@@ -111,7 +111,10 @@ software 12 h, autostart 12 h, events 4 h.
   reported with the SMART data (also without smartctl), shown on the Disks tab. Rules: RAID
   degraded (critical: missing/failed member or inactive array; also makes the device's disk
   status critical), RAID not checked (no completed scrub for 45 days – only if the journal
-  reaches back that far and no check is running), RAID mismatches (after a finished check).
+  reaches back that far and no check is running), RAID mismatches (after a finished check),
+  RAID member read errors (md's per-device `errors`: corrected read errors since assembly, md
+  fails a device at 20 – early warning, mail on every increase) and RAID bad blocks (md's bad
+  block log per device; overlapping ranges on all copies = data lost; mail when it grows).
   Windows Storage Spaces and hardware RAID are not covered.
 - **Memory, slots, storage controllers:** memory slots and modules (SMBIOS type
   16/17 – Windows `GetSystemFirmwareTable`, Linux `/sys/firmware/dmi/tables/DMI`;

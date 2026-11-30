@@ -47,11 +47,39 @@ func mdArrays(sys string) []protocol.RAIDArray {
 		members, _ := filepath.Glob(filepath.Join(md, "dev-*"))
 		sort.Strings(members)
 		for _, m := range members {
-			a.Members = append(a.Members, protocol.RAIDMember{Device: strings.TrimPrefix(filepath.Base(m), "dev-"), State: readTrim(filepath.Join(m, "state"))})
+			mem := protocol.RAIDMember{Device: strings.TrimPrefix(filepath.Base(m), "dev-"), State: readTrim(filepath.Join(m, "state"))}
+			if n, err := strconv.ParseInt(readTrim(filepath.Join(m, "errors")), 10, 64); err == nil {
+				mem.Errors = &n
+			}
+			mem.BadBlocks, mem.BadSectors = parseMDBadBlocks(readTrim(filepath.Join(m, "bad_blocks")))
+			a.Members = append(a.Members, mem)
 		}
 		out = append(out, a)
 	}
 	return out
+}
+
+// parseMDBadBlocks reads a member's bad_blocks file ("sector length" per
+// line); at most 20 ranges are kept, the total counts all.
+func parseMDBadBlocks(s string) ([]protocol.RAIDBadBlock, int64) {
+	var out []protocol.RAIDBadBlock
+	var total int64
+	for _, l := range strings.Split(s, "\n") {
+		f := strings.Fields(l)
+		if len(f) != 2 {
+			continue
+		}
+		sec, e1 := strconv.ParseInt(f[0], 10, 64)
+		n, e2 := strconv.ParseInt(f[1], 10, 64)
+		if e1 != nil || e2 != nil {
+			continue
+		}
+		total += n
+		if len(out) < 20 {
+			out = append(out, protocol.RAIDBadBlock{Sector: sec, Length: n})
+		}
+	}
+	return out, total
 }
 
 var (

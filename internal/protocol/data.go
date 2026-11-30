@@ -314,6 +314,21 @@ type RAIDArray struct {
 type RAIDMember struct {
 	Device string `json:"device"` // sda1
 	State  string `json:"state"`  // in_sync, faulty, spare, write_mostly, ...
+	// Errors counts read errors md corrected (or survived) on this device
+	// since the array was assembled; at max_read_errors (default 20) md
+	// fails the device.
+	Errors *int64 `json:"errors,omitempty"`
+	// BadBlocks are ranges md recorded as unreadable on this device (bad
+	// block log); BadSectors is their total size in sectors.
+	BadBlocks  []RAIDBadBlock `json:"bad_blocks,omitempty"`
+	BadSectors int64          `json:"bad_sectors,omitempty"`
+}
+
+// RAIDBadBlock is a range of the md bad block log (array-relative sectors
+// of the member's data area).
+type RAIDBadBlock struct {
+	Sector int64 `json:"sector"`
+	Length int64 `json:"length"`
 }
 
 // Redundant reports whether the RAID level keeps copies or parity (and can

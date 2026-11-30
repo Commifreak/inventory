@@ -20,7 +20,8 @@ func TestMDArrays(t *testing.T) {
 	w("block/md126/size", "5763977216")
 	for k, v := range map[string]string{"level": "raid1", "array_state": "clean", "raid_disks": "2", "degraded": "1",
 		"sync_action": "recover", "last_sync_action": "check", "sync_completed": "1441000000 / 5763977216", "mismatch_cnt": "0",
-		"dev-sda1/state": "in_sync", "dev-sdb1/state": "faulty"} {
+		"dev-sda1/state": "in_sync", "dev-sdb1/state": "faulty", "dev-sda1/errors": "7", "dev-sdb1/errors": "21",
+		"dev-sda1/bad_blocks": "5703240832 8\n5703241000 16", "dev-sdb1/bad_blocks": ""} {
 		w("block/md126/md/"+k, v)
 	}
 	// md127: IMSM container (left out).
@@ -32,7 +33,9 @@ func TestMDArrays(t *testing.T) {
 	a := arrays[0]
 	if a.Name != "md126" || a.Level != "raid1" || a.RaidDisks != 2 || a.Degraded != 1 || a.SizeBytes != 5763977216*512 || !a.Redundant() ||
 		a.SyncAction != "recover" || a.SyncPercent == nil || *a.SyncPercent != 25 || a.MismatchCount == nil || *a.MismatchCount != 0 ||
-		len(a.Members) != 2 || a.Members[1].Device != "sdb1" || a.Members[1].State != "faulty" {
+		len(a.Members) != 2 || a.Members[1].Device != "sdb1" || a.Members[1].State != "faulty" ||
+		a.Members[0].Errors == nil || *a.Members[0].Errors != 7 || a.Members[0].BadSectors != 24 || len(a.Members[0].BadBlocks) != 2 ||
+		a.Members[0].BadBlocks[0].Sector != 5703240832 || a.Members[1].BadSectors != 0 {
 		t.Errorf("array: %+v", a)
 	}
 }
