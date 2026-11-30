@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestMDArrays(t *testing.T) {
@@ -59,5 +60,28 @@ func TestParseMDCheckLogColonOffset(t *testing.T) {
 	_, done, since := parseMDCheckLog(out)
 	if since.IsZero() || done["md126"].Format("2006-01-02 15:04") != "2026-11-01 07:12" {
 		t.Errorf("done %v since %v", done, since)
+	}
+}
+
+func TestNextMDCheck(t *testing.T) {
+	next, ok, found := parseTimerShow("LoadState=loaded\nActiveState=active\nNextElapseUSecRealtime=@1765069020\n")
+	if !found || !ok || next.Unix() != 1765069020 {
+		t.Errorf("timer: %v %v %v", next, ok, found)
+	}
+	if _, ok, found := parseTimerShow("LoadState=loaded\nActiveState=inactive\nNextElapseUSecRealtime=\n"); !found || ok {
+		t.Error("inactive timer")
+	}
+	if _, _, found := parseTimerShow("LoadState=not-found\nActiveState=inactive\n"); found {
+		t.Error("missing timer")
+	}
+	cron := "# comment\n57 0 * * 0 root if [ -x /usr/share/mdadm/checkarray ] && [ $(date +\\%d) -le 7 ]; then /usr/share/mdadm/checkarray --cron --all --idle --quiet; fi\n"
+	now := time.Date(2026, 11, 30, 20, 0, 0, 0, time.UTC) // Monday
+	got, ok := nextCheckarrayCron(cron, now)
+	if !ok || got.Format("2006-01-02 15:04 Mon") != "2026-12-06 00:57 Sun" {
+		t.Errorf("cron next: %v", got)
+	}
+	now = time.Date(2026, 12, 7, 1, 0, 0, 0, time.UTC) // after the first Sunday of December
+	if got, _ := nextCheckarrayCron(cron, now); got.Format("2006-01-02") != "2027-01-03" {
+		t.Errorf("cron next month: %v", got)
 	}
 }

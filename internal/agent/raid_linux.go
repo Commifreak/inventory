@@ -136,5 +136,91 @@ func linuxRAID(ctx context.Context) []protocol.RAIDArray {
 	}
 	arrays := mdArrays("/sys")
 	addMDCheckHistory(ctx, arrays)
+	next, source := nextMDCheck(ctx, time.Now())
+	for i := range arrays {
+		arrays[i].NextCheck, arrays[i].CheckSchedule = next, source
+	}
 	return arrays
+}
+
+// nextMDCheck finds the next automatic md check: the systemd timer
+// mdcheck_start (newer Debian/Ubuntu) or the checkarray cron job (older).
+func nextMDCheck(ctx context.Context, now time.Time) (time.Time, string) {
+	if hasCmd("systemctl") {
+		out, err := runCmd(ctx, "systemctl", "show", "mdcheck_start.timer", "--timestamp=unix", "--property=LoadState,ActiveState,NextElapseUSecRealtime")
+		if err != nil { // systemd < 248: no --timestamp
+			out, err = runCmd(ctx, "systemctl", "show", "mdcheck_start.timer", "--property=LoadState,ActiveState,NextElapseUSecRealtime")
+		}
+		if err == nil {
+			if t, ok, found := parseTimerShow(out); found {
+				if ok {
+					return t, "systemd timer mdcheck_start"
+				}
+				return time.Time{}, "none"
+			}
+		}
+	}
+	if b, err := os.ReadFile("/etc/cron.d/mdadm"); err == nil {
+		if t, ok := nextCheckarrayCron(string(b), now); ok {
+			return t, "cron job checkarray"
+		}
+	}
+	return time.Time{}, "none"
+}
+
+// parseTimerShow reads "systemctl show" of the timer: found = the unit
+// exists; ok = it is active with a next elapse time.
+func parseTimerShow(out string) (next time.Time, ok, found bool) {
+	props := map[string]string{}
+	for _, l := range strings.Split(out, "\n") {
+		if k, v, cut := strings.Cut(strings.TrimSpace(l), "="); cut {
+			props[k] = v
+		}
+	}
+	if props["LoadState"] != "loaded" {
+		return time.Time{}, false, false
+	}
+	v := props["NextElapseUSecRealtime"]
+	if props["ActiveState"] != "active" || v == "" || v == "n/a" {
+		return time.Time{}, false, true
+	}
+	if sec, err := strconv.ParseInt(strings.TrimPrefix(v, "@"), 10, 64); err == nil && strings.HasPrefix(v, "@") {
+		return time.Unix(sec, 0), true, true
+	}
+	if t, err := time.ParseInLocation("Mon 2006-01-02 15:04:05 MST", v, time.Local); err == nil {
+		return t, true, true
+	}
+	return time.Time{}, false, true
+}
+
+// nextCheckarrayCron computes the next run of the Debian checkarray cron
+// line ("57 0 * * 0 root if [ -x /usr/share/mdadm/checkarray ] && [ $(date
+// +\%d) -le 7 ]; then ..."): minute, hour and weekday from the line; "-le
+// 7" restricts it to the first such weekday of the month.
+func nextCheckarrayCron(cron string, now time.Time) (time.Time, bool) {
+	for _, l := range strings.Split(cron, "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || strings.HasPrefix(l, "#") || !strings.Contains(l, "checkarray") {
+			continue
+		}
+		f := strings.Fields(l)
+		if len(f) < 6 {
+			continue
+		}
+		min, e1 := strconv.Atoi(f[0])
+		hour, e2 := strconv.Atoi(f[1])
+		wd, e3 := strconv.Atoi(f[4])
+		if e1 != nil || e2 != nil || e3 != nil || wd < 0 || wd > 7 {
+			continue
+		}
+		firstWeek := strings.Contains(l, "-le 7")
+		d := time.Date(now.Year(), now.Month(), now.Day(), hour, min, 0, 0, now.Location())
+		for i := 0; i < 400; i++ {
+			c := d.AddDate(0, 0, i)
+			if int(c.Weekday()) == wd%7 && c.After(now) && (!firstWeek || c.Day() <= 7) {
+				return c, true
+			}
+		}
+	}
+	return time.Time{}, false
 }
