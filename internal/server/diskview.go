@@ -83,13 +83,32 @@ func raidIssue(a protocol.RAIDArray) *diskIssue {
 // RAIDView is a software RAID array as shown on the Disks tab.
 type RAIDView struct {
 	protocol.RAIDArray
-	Issue *diskIssue
+	Issue   *diskIssue
+	Members []RAIDMemberView
+}
+
+// RAIDMemberView is a member device with a note on read errors and bad
+// blocks.
+type RAIDMemberView struct {
+	protocol.RAIDMember
+	Note string
 }
 
 func raidViews(arrays []protocol.RAIDArray) []RAIDView {
 	var out []RAIDView
 	for _, a := range arrays {
-		out = append(out, RAIDView{RAIDArray: a, Issue: raidIssue(a)})
+		v := RAIDView{RAIDArray: a, Issue: raidIssue(a)}
+		for _, m := range a.Members {
+			var notes []string
+			if m.Errors != nil && *m.Errors > 0 {
+				notes = append(notes, fmt.Sprintf("%d read error%s", *m.Errors, map[bool]string{true: "", false: "s"}[*m.Errors == 1]))
+			}
+			if m.BadSectors > 0 {
+				notes = append(notes, fmt.Sprintf("%d bad sector%s", m.BadSectors, map[bool]string{true: "", false: "s"}[m.BadSectors == 1]))
+			}
+			v.Members = append(v.Members, RAIDMemberView{RAIDMember: m, Note: strings.Join(notes, ", ")})
+		}
+		out = append(out, v)
 	}
 	return out
 }

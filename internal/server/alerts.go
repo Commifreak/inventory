@@ -76,6 +76,10 @@ var RuleCatalog = []RuleDef{
 		DefaultEnabled: true, DefaultSeverity: SevCritical},
 	{ID: "raid_scrub", Group: "Disks", Title: "RAID not checked", Description: "No completed check (scrub) of a Linux software RAID array within the given time, according to the system journal. Regular checks find unreadable sectors while the other copy still exists (Ubuntu/Debian: monthly).",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Not checked for", "days", 45}}},
+	{ID: "raid_read_errors", Group: "Disks", Title: "RAID member read errors", Description: "md corrected read errors on a device of a Linux software RAID array (count since the array was assembled). md fails the device at 20 by default – a growing count is an early sign of a failing disk. Mailed again on every increase.",
+		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"max", "Allowed", "errors", 0}}},
+	{ID: "raid_bad_blocks", Group: "Disks", Title: "RAID bad blocks", Description: "md recorded unreadable blocks of a Linux software RAID device in its bad block log: that data exists only on the other copy – or is lost if it is bad there too. Mailed again when the list grows.",
+		DefaultEnabled: true, DefaultSeverity: SevWarning},
 	{ID: "raid_mismatch", Group: "Disks", Title: "RAID mismatches", Description: "The last check of a Linux software RAID array found blocks that differ between the copies (mismatch_cnt above the threshold).",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"max", "Allowed", "blocks", 0}}},
 	{ID: "disk_space", Group: "Disks", Title: "Low disk space", Description: "Free space on a local volume below the threshold.",
@@ -654,6 +658,35 @@ func (s *Server) evalRAID(ev *evaluation, rule func(string) (RuleConfig, bool), 
 			}
 		}
 	}
+	if rc, on := rule("raid_read_errors"); on {
+		ev.ok("raid_read_errors")
+		for _, a := range arrays {
+			for _, m := range a.Members {
+				if m.Errors != nil && float64(*m.Errors) > rc.Params["max"] {
+					ev.add(rc, "raid_read_errors", a.Name+"/"+m.Device, "%s: %s had %d read errors since the array was assembled (md fails a device at 20 by default).", a.Name, m.Device, *m.Errors)
+					ev.findings[len(ev.findings)-1].level = counterLevel(*m.Errors)
+				}
+			}
+		}
+	}
+	if rc, on := rule("raid_bad_blocks"); on {
+		ev.ok("raid_bad_blocks")
+		for _, a := range arrays {
+			for i, m := range a.Members {
+				if m.BadSectors <= 0 {
+					continue
+				}
+				msg := fmt.Sprintf("%s: %s has %d sectors in md's bad block log – this data exists only on the other copy", a.Name, m.Device, m.BadSectors)
+				for j, o := range a.Members {
+					if j != i && badBlocksOverlap(m.BadBlocks, o.BadBlocks) {
+						msg = fmt.Sprintf("%s: %s has %d sectors in md's bad block log, some also bad on %s – that data is lost", a.Name, m.Device, m.BadSectors, o.Device)
+					}
+				}
+				ev.add(rc, "raid_bad_blocks", a.Name+"/"+m.Device, "%s.", msg)
+				ev.findings[len(ev.findings)-1].level = counterLevel(m.BadSectors)
+			}
+		}
+	}
 	if rc, on := rule("raid_mismatch"); on {
 		ev.ok("raid_mismatch")
 		for _, a := range arrays {
@@ -666,6 +699,18 @@ func (s *Server) evalRAID(ev *evaluation, rule func(string) (RuleConfig, bool), 
 			}
 		}
 	}
+}
+
+// badBlocksOverlap reports whether two bad block lists share sectors.
+func badBlocksOverlap(a, b []protocol.RAIDBadBlock) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if x.Sector < y.Sector+y.Length && y.Sector < x.Sector+x.Length {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // evalCounter evaluates a rule on a lifetime SMART counter of every disk.

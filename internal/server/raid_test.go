@@ -29,6 +29,11 @@ func TestRAIDRules(t *testing.T) {
 		// Journal only 20 days back: scrub age unknown, no alert.
 		{Name: "md1", Level: "raid1", State: "clean", RaidDisks: 2, SyncAction: "idle", LogSince: now.AddDate(0, 0, -20),
 			Members: []protocol.RAIDMember{{Device: "sdc1", State: "in_sync"}, {Device: "sdd1", State: "in_sync"}}},
+		// Read errors and bad blocks (overlapping on both members: lost).
+		{Name: "md3", Level: "raid1", State: "clean", RaidDisks: 2, SyncAction: "idle", LastCheck: now.AddDate(0, 0, -5), LogSince: now.AddDate(0, 0, -120),
+			Members: []protocol.RAIDMember{
+				{Device: "sde1", State: "in_sync", Errors: ptr(int64(7)), BadBlocks: []protocol.RAIDBadBlock{{Sector: 1000, Length: 8}}, BadSectors: 8},
+				{Device: "sdf1", State: "in_sync", Errors: ptr(int64(0)), BadBlocks: []protocol.RAIDBadBlock{{Sector: 1004, Length: 8}}, BadSectors: 8}}},
 		// RAID0: never degraded/checked.
 		{Name: "md2", Level: "raid0", State: "clean", RaidDisks: 2, LogSince: now.AddDate(0, 0, -120)},
 	}
@@ -43,9 +48,12 @@ func TestRAIDRules(t *testing.T) {
 		got[a.Rule+"/"+a.Subject] = a.Message
 	}
 	want := map[string]string{
-		"raid_degraded/md126": "degraded: 1 of 2 devices missing or failed (sdb1 faulty), rebuilding 25%",
-		"raid_scrub/md127":    "last completed check (scrub) " + now.AddDate(0, 0, -60).Format("2006-01-02") + ", 60 days ago",
-		"raid_mismatch/md127": "found 3 mismatched blocks",
+		"raid_degraded/md126":       "degraded: 1 of 2 devices missing or failed (sdb1 faulty), rebuilding 25%",
+		"raid_scrub/md127":          "last completed check (scrub) " + now.AddDate(0, 0, -60).Format("2006-01-02") + ", 60 days ago",
+		"raid_mismatch/md127":       "found 3 mismatched blocks",
+		"raid_read_errors/md3/sde1": "sde1 had 7 read errors",
+		"raid_bad_blocks/md3/sde1":  "8 sectors in md's bad block log, some also bad on sdf1 – that data is lost",
+		"raid_bad_blocks/md3/sdf1":  "some also bad on sde1",
 	}
 	for k, w := range want {
 		if !strings.Contains(got[k], w) {
@@ -60,7 +68,7 @@ func TestRAIDRules(t *testing.T) {
 	adm, _ := login(t, ts, "admin", "initial-password-1")
 	adm.post("/account/password", url.Values{"current": {"initial-password-1"}, "new": {"changed-password-1"}, "confirm": {"changed-password-1"}})
 	_, p := adm.get("/devices/" + er.DeviceID + "?tab=disks")
-	for _, w := range []string{"Software RAID", "md126", "rebuilding 25%", "sdb1", "(faulty)", "none since", "60 days ago"} {
+	for _, w := range []string{"Software RAID", "md126", "rebuilding 25%", "sdb1", "(faulty)", "none since", "60 days ago", "7 read errors, 8 bad sectors"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("disks tab lacks %q", w)
 		}
