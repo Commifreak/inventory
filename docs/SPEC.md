@@ -107,7 +107,8 @@ software 12 h, autostart 12 h, events 4 h.
   tooltip per day – only for values that changed, the others are listed as unchanged.
 - **Software RAID (Linux md):** per array level, size, state, members with their state
   (faulty, spare, …), running check/resync/rebuild with progress, `mismatch_cnt` (sysfs) and
-  the last completed check (scrub) from the kernel messages of the journal (120 days), the next
+  the last completed check (scrub) from the kernel messages of the journal (120 days, all boots
+  if the journal is persistent), the next
   scheduled check (systemd timer `mdcheck_start`, else the `checkarray` cron job; "not scheduled");
   reported with the SMART data (also without smartctl), shown on the Disks tab. Rules: RAID
   degraded (critical: missing/failed member or inactive array; also makes the device's disk
@@ -136,7 +137,7 @@ software 12 h, autostart 12 h, events 4 h.
   cron `@reboot`, XDG autostart, rc.local; launchd.
 - **Events:** bluescreens (bug check 1001), disk/file system errors (disk 7, 11,
   51, 52, 153; Ntfs 55; stornvme/storahci 129); Linux kernel log from the
-  journal merged with `dmesg` (works with volatile journals/log2ram and without
+  journal (all boots, `_TRANSPORT=kernel`; `-k` would only read the current one) merged with `dmesg` (works with volatile journals/log2ram and without
   journald): I/O and file system errors, SD card/eMMC errors (`mmc`/`mmcblk`),
   USB SSD resets, OOM kills, Raspberry Pi undervoltage; macOS kernel panics. The lines of
   one error burst (per disk and minute; libata ports `ataN` are mapped to their disk via
