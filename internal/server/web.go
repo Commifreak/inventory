@@ -109,6 +109,12 @@ func newWebUI(s *Server) (*webUI, error) {
 			}
 			return fmt.Sprintf("%g", f)
 		},
+		"fnumP": func(f *float64) string {
+			if f == nil {
+				return "–"
+			}
+			return fmtNum(math.Round(*f*10) / 10)
+		},
 		"ruleCatalog": func() []RuleDef { return RuleCatalog },
 		"hasString":   func(list []string, v string) bool { return slices.Contains(list, v) },
 		"hasID":       func(list []int64, v int64) bool { return slices.Contains(list, v) },
