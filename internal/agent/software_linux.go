@@ -260,7 +260,8 @@ func collectEventsLinux(ctx context.Context, st *State) (any, []string, error) {
 	var warns []string
 	sources := 0
 	if hasCmd("journalctl") {
-		out, err := runCmd(ctx, "journalctl", "-k", "--no-pager", "-o", "json", "--output-fields=MESSAGE,__REALTIME_TIMESTAMP", "--since", since.Format("2006-01-02 15:04:05"))
+		// _TRANSPORT=kernel instead of -k: -k implies -b (current boot only).
+		out, err := runCmd(ctx, "journalctl", "_TRANSPORT=kernel", "--no-pager", "-o", "json", "--output-fields=MESSAGE,__REALTIME_TIMESTAMP", "--since", since.Format("2006-01-02 15:04:05"))
 		if err == nil {
 			recs = append(recs, journalRecords(strings.Split(out, "\n"))...)
 			sources++

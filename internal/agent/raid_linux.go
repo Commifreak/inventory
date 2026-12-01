@@ -118,7 +118,8 @@ func addMDCheckHistory(ctx context.Context, arrays []protocol.RAIDArray) {
 	if len(arrays) == 0 || !hasCmd("journalctl") {
 		return
 	}
-	out, err := runCmd(ctx, "journalctl", "-k", "-q", "--no-pager", "-o", "short-iso", "--since=-120d")
+	// _TRANSPORT=kernel instead of -k: -k implies -b (current boot only).
+	out, err := runCmd(ctx, "journalctl", "_TRANSPORT=kernel", "-q", "--no-pager", "-o", "short-iso", "--since=-120d")
 	if err != nil {
 		return
 	}
