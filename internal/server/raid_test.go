@@ -16,7 +16,7 @@ func TestRAIDRules(t *testing.T) {
 	toks, _ := s.store.ListTokens(ctx)
 	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "NAS", OS: "linux", Arch: "amd64", HardwareID: "HW"})
 	now := time.Now()
-	pct, zero, three := 25.0, int64(0), int64(3)
+	pct, resync, zero, three := 25.0, 5.7, int64(0), int64(3)
 	arrays := []protocol.RAIDArray{
 		// Degraded and rebuilding; checked recently.
 		{Name: "md126", Level: "raid1", State: "clean", RaidDisks: 2, Degraded: 1, SyncAction: "recover", SyncPercent: &pct, MismatchCount: &zero,
@@ -27,8 +27,8 @@ func TestRAIDRules(t *testing.T) {
 			NextCheck: now.AddDate(0, 0, 6), CheckSchedule: "systemd timer mdcheck_start",
 			Members:   []protocol.RAIDMember{{Device: "nvme0n1p2", State: "in_sync"}, {Device: "nvme1n1p2", State: "in_sync"}},
 			LastCheck: now.AddDate(0, 0, -60), LogSince: now.AddDate(0, 0, -120)},
-		// Journal only 20 days back: scrub age unknown, no alert.
-		{Name: "md1", Level: "raid1", State: "clean", RaidDisks: 2, SyncAction: "idle", LogSince: now.AddDate(0, 0, -20),
+		// Initial resync running; journal only 20 days back: scrub age unknown, no alert.
+		{Name: "md1", Level: "raid1", State: "active", RaidDisks: 2, SyncAction: "resync", SyncPercent: &resync, LogSince: now.AddDate(0, 0, -20),
 			Members: []protocol.RAIDMember{{Device: "sdc1", State: "in_sync"}, {Device: "sdd1", State: "in_sync"}}},
 		// Read errors and bad blocks (overlapping on both members: lost).
 		{Name: "md3", Level: "raid1", State: "clean", RaidDisks: 2, SyncAction: "idle", LastCheck: now.AddDate(0, 0, -5), LogSince: now.AddDate(0, 0, -120),
@@ -69,10 +69,13 @@ func TestRAIDRules(t *testing.T) {
 	adm, _ := login(t, ts, "admin", "initial-password-1")
 	adm.post("/account/password", url.Values{"current": {"initial-password-1"}, "new": {"changed-password-1"}, "confirm": {"changed-password-1"}})
 	_, p := adm.get("/devices/" + er.DeviceID + "?tab=disks")
-	for _, w := range []string{"Software RAID", "md126", "rebuilding 25%", "sdb1", "(faulty)", "none since", "60 days ago", "7 read errors, 8 bad sectors", "in 6 days · systemd timer mdcheck_start", "unknown"} {
+	for _, w := range []string{"Software RAID", "md126", "rebuilding 25%", "sdb1", "(faulty)", "none since", "60 days ago", "7 read errors, 8 bad sectors", "in 6 days · systemd timer mdcheck_start", "unknown", "resync running · 5.7 %"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("disks tab lacks %q", w)
 		}
+	}
+	if strings.Contains(p, "%!") {
+		t.Error("disks tab has a formatting error")
 	}
 	if d, _ := s.store.DeviceByID(ctx, er.DeviceID); d != nil {
 		snaps, _ := s.store.Snapshots(ctx, d.ID)
