@@ -74,6 +74,46 @@ func TestPowerLossIncreasing(t *testing.T) {
 	}
 }
 
+// HDDs report ATA 192 (power-off retract count); Seagate drives also count
+// normal head parking there. Only retracts with a following power-on count.
+func TestPowerLossHDD(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := context.Background()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "NAS", OS: "linux", Arch: "amd64", HardwareID: "HW"})
+	report := func(retracts int64, cycles *int64, at time.Time) {
+		rep := protocol.Report{AgentVersion: "0.0.9", Sections: map[string]protocol.Section{protocol.CollectSMART: {CollectedAt: at, Data: protocol.SmartData{Disks: []protocol.Disk{
+			{Device: "/dev/sda", Serial: "HDD1", Protocol: "ATA", MediaType: "HDD", HealthPassed: ptr(true), UnsafeShutdowns: ptr(retracts), PowerCycles: cycles}}}}}}
+		postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, rep, nil)
+		s.runAlerts(ctx, nil)
+	}
+	msg := func() string {
+		alerts, _ := s.store.OpenAlertsForDevice(ctx, er.DeviceID)
+		for _, a := range alerts {
+			if a.Rule == "power_loss" {
+				return a.Message
+			}
+		}
+		return ""
+	}
+	// Head parking at idle: retracts grow, the disk was never powered off.
+	report(0, ptr(int64(1)), time.Now().AddDate(0, 0, -3))
+	report(4, ptr(int64(1)), time.Now().AddDate(0, 0, -2))
+	if m := msg(); m != "" {
+		t.Fatalf("alert for head parking: %s", m)
+	}
+	// Three hard power-offs: retracts and power cycles grow.
+	report(9, ptr(int64(4)), time.Now().AddDate(0, 0, -1))
+	if m := msg(); !strings.Contains(m, "3 unexpected power loss(es)") {
+		t.Fatalf("no power loss alert: %q", m)
+	}
+	// Without a power cycle count nothing counts.
+	report(20, nil, time.Now())
+	if m := msg(); m != "" {
+		t.Fatalf("alert without power cycles: %s", m)
+	}
+}
+
 func TestReallocatedNewOrFirst(t *testing.T) {
 	s, ts, _ := newTestServer(t)
 	ctx := context.Background()

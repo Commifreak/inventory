@@ -64,7 +64,7 @@ var RuleCatalog = []RuleDef{
 		DefaultEnabled: true, DefaultSeverity: SevWarning, DiskScope: true, Params: []ParamDef{{"days", "Within", "days", 7}}},
 	{ID: "smart_crc", Group: "Disks", Title: "Interface CRC errors increasing", Description: "The interface CRC error count (ATA attribute 199) grew within the given time – usually a bad cable, connector or slot rather than the disk itself. Errors counted before do not alert.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, DiskScope: true, Params: []ParamDef{{"days", "Within", "days", 7}}},
-	{ID: "power_loss", Group: "Disks", Title: "Unexpected power losses increasing", Description: "The disk counted unexpected power losses (NVMe unsafe shutdowns, ATA 174/192) within the given time – power cuts, a failing power supply or a device switched off hard. Earlier counts do not alert.",
+	{ID: "power_loss", Group: "Disks", Title: "Unexpected power losses increasing", Description: "The disk counted unexpected power losses (NVMe unsafe shutdowns, ATA 174/192) within the given time – power cuts, a failing power supply or a device switched off hard. Earlier counts do not alert. On HDDs (ATA 192, power-off retract count) only as many as the disk was powered on again count – Seagate drives also count normal head parking there.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, DiskScope: true, Params: []ParamDef{{"days", "Within", "days", 7}, {"min", "At least", "power losses", 3}}},
 	{ID: "smart_temperature", Group: "Disks", Title: "Disk temperature", Description: "Drive temperature at or above the threshold.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, DiskScope: true, Params: []ParamDef{{"celsius", "Threshold", "°C", 65}}},
@@ -386,6 +386,9 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 			func(dk protocol.Disk) *int64 { return dk.UnsafeShutdowns },
 			func(h store.SmartPoint) *int64 { return h.UnsafeShutdowns },
 			func(dk protocol.Disk, rc RuleConfig, cur, grew int64, _ bool) string {
+				if grew > 0 && dk.MediaType == "HDD" {
+					grew = s.hddPowerLosses(ctx, d.ID, dk, now.Add(-time.Duration(p(rc, "days")*24*float64(time.Hour))), grew)
+				}
 				if grew <= 0 || float64(grew) < p(rc, "min") {
 					return ""
 				}
@@ -829,6 +832,22 @@ func (s *Server) counterChange(ctx context.Context, deviceID, serial string, sin
 		low = *before
 	}
 	return cur - low, fresh, nil
+}
+
+// hddPowerLosses limits the growth of an HDD's power loss count to the
+// growth of its power cycle count. HDDs report ATA 192 (power-off retract
+// count), and Seagate drives also count the normal head parking at idle
+// there; a real power loss is always followed by a power-on. Without power
+// cycle data (old agents, no history yet) nothing counts.
+func (s *Server) hddPowerLosses(ctx context.Context, deviceID string, dk protocol.Disk, since time.Time, grew int64) int64 {
+	if dk.PowerCycles == nil {
+		return 0
+	}
+	cycles, _, err := s.counterChange(ctx, deviceID, dk.Serial, since, *dk.PowerCycles, func(h store.SmartPoint) *int64 { return h.PowerCycles })
+	if err != nil {
+		return grew // keep the previous behaviour instead of resolving the alert
+	}
+	return min(grew, cycles)
 }
 
 // diskErrors reports whether a disk has reallocated, pending or
