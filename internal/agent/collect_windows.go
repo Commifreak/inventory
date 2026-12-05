@@ -220,6 +220,9 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 		BootTime:       BootTime(),
 		Timezone:       regString(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\TimeZoneInformation`, "TimeZoneKeyName"),
 	}
+	info.OS.TimeSync = windowsTimeSync(
+		func(path, name string) string { return regString(registry.LOCAL_MACHINE, path, name) },
+		func(path, name string) (uint64, bool) { return regDWord(registry.LOCAL_MACHINE, path, name) })
 	if inst, ok := regDWord(registry.LOCAL_MACHINE, cv, "InstallDate"); ok && inst > 0 {
 		info.OS.InstallDate = time.Unix(int64(inst), 0)
 	}

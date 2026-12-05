@@ -80,6 +80,7 @@ func collectSystemDarwin(ctx context.Context, _ *State) (any, []string, error) {
 			info.OS.Timezone = tz[i+9:]
 		}
 	}
+	info.OS.TimeSync = darwinTimeSync(ctx)
 	mem, _ := strconv.ParseUint(sysctl(ctx, "hw.memsize"), 10, 64)
 	cores, _ := strconv.Atoi(sysctl(ctx, "hw.physicalcpu"))
 	threads, _ := strconv.Atoi(sysctl(ctx, "hw.logicalcpu"))
@@ -398,4 +399,21 @@ func collectEventsDarwin(ctx context.Context, st *State) (any, []string, error) 
 		}
 	}
 	return protocol.EventsData{Since: since, Events: evs}, nil, nil
+}
+
+// darwinTimeSync reports network time (System Settings → Date & Time) and
+// its server(s); /etc/ntp.conf may list more than the settings show.
+func darwinTimeSync(ctx context.Context) *protocol.TimeSync {
+	using, _ := runCmd(ctx, "systemsetup", "-getusingnetworktime")
+	server, _ := runCmd(ctx, "systemsetup", "-getnetworktimeserver")
+	enabled, host := parseMacNetworkTime(using, server)
+	ts := &protocol.TimeSync{Service: "timed", Enabled: enabled}
+	addTimeServers(ts, "config", host)
+	if b, err := os.ReadFile("/etc/ntp.conf"); err == nil {
+		addTimeServers(ts, "config", ntpConfServers(string(b))...)
+	}
+	if ts.Enabled == nil && len(ts.Servers) == 0 {
+		return nil
+	}
+	return ts
 }
