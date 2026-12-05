@@ -87,7 +87,10 @@ software 12 h, autostart 12 h, events 4 h.
 ## Collected data
 
 - **System:** OS name/version/build, display version, edition, kernel, install
-  date, boot time, time zone; hardware (vendor, model, serial, UUID, BIOS, board,
+  date, boot time, time zone; configured time synchronisation (not the server in use: service,
+  on/off, servers with their origin – Windows W32Time incl. group policy and domain hierarchy,
+  Linux chrony/systemd-timesyncd/ntpd incl. DHCP and fallback servers, macOS network time;
+  timesyncd is only queried while running, since a D-Bus call could start it); hardware (vendor, model, serial, UUID, BIOS, board,
   CPU, memory, virtual); volumes with usage; network adapters (IPs, MAC, gateway,
   DNS, DHCP, Wi-Fi SSID; IPv6 addresses labelled temporary/stable/DHCPv6/static/deprecated –
   Linux `ip -j addr` flags, macOS `ifconfig` flags, Windows `MSFT_NetIPAddress` origins with

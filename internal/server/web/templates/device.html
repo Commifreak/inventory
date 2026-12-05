@@ -58,6 +58,12 @@
       {{if not .OS.InstallDate.IsZero}}<dt>Installed</dt><dd>{{fmtDate .OS.InstallDate}}</dd>{{end}}
       <dt>Booted</dt><dd>{{fmtTime .OS.BootTime}} <span class="muted">({{ago .OS.BootTime}})</span></dd>
       {{if .OS.Timezone}}<dt>Time zone</dt><dd>{{.OS.Timezone}}</dd>{{end}}
+      {{with .OS.TimeSync}}<dt>Time sync</dt><dd>
+        {{- if .Servers}}{{range $i, $s := .Servers}}{{if $i}}, {{end}}<span class="mono">{{$s.Name}}</span>{{if eq $s.Source "policy"}} <span class="muted">(group policy)</span>{{else if eq $s.Source "dhcp"}} <span class="muted">(DHCP)</span>{{else if eq $s.Source "network"}} <span class="muted">(network/DHCP)</span>{{else if eq $s.Source "fallback"}} <span class="muted">(fallback)</span>{{end}}{{end}}
+        {{- else if eq .Mode "domain"}}domain hierarchy (domain controllers)
+        {{- else if eq .Mode "none"}}no time synchronisation
+        {{- else}}<span class="muted">no servers configured</span>{{end}}
+        <div class="sub">{{.Service}}{{if eq .Mode "all"}} · domain hierarchy and these servers{{end}}{{if and .Enabled (not (derefB .Enabled))}} <span class="badge st-warning">off</span>{{end}}</div></dd>{{end}}
     </dl>
   </section>
   <section class="card">

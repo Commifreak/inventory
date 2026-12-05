@@ -37,6 +37,27 @@ type OSInfo struct {
 	InstallDate    time.Time `json:"install_date,omitzero"`
 	BootTime       time.Time `json:"boot_time"`
 	Timezone       string    `json:"timezone,omitempty"`
+	// TimeSync is the configured time synchronisation (not the server in use).
+	TimeSync *TimeSync `json:"time_sync,omitempty"`
+}
+
+// TimeSync describes the configured network time synchronisation.
+type TimeSync struct {
+	Service string `json:"service,omitempty"` // w32time, chrony, systemd-timesyncd, ntpd, ntpsec, timed (macOS)
+	Enabled *bool  `json:"enabled,omitempty"` // service/network time enabled
+	// Mode (Windows W32Time "Type"): ntp (configured servers), domain
+	// (domain hierarchy), all (both), none.
+	Mode    string       `json:"mode,omitempty"`
+	Servers []TimeServer `json:"servers,omitempty"`
+}
+
+// TimeServer is a configured time server and where it is configured.
+type TimeServer struct {
+	Name string `json:"name"`
+	// Source: config (configuration file/registry/system settings), policy
+	// (group policy), dhcp, network (per-interface configuration),
+	// fallback (used only without other servers).
+	Source string `json:"source,omitempty"`
 }
 
 type HardwareInfo struct {

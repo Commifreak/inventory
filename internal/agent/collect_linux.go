@@ -116,6 +116,7 @@ func collectSystemLinux(ctx context.Context, _ *State) (any, []string, error) {
 	} else if tz := readTrim("/etc/timezone"); tz != "" {
 		info.OS.Timezone = tz
 	}
+	info.OS.TimeSync = linuxTimeSync(ctx, "/")
 
 	// Hardware
 	hw := protocol.HardwareInfo{
