@@ -169,7 +169,11 @@ undervoltage (Raspberry Pi; kernel events or undervoltage present right now),
 no active antivirus / third-party antivirus outdated (Windows Security Center),
 firewall disabled (per profile), malware not removed / malware detected (Defender
 detections), new local administrator, new autostart entry (non-OS, RunOnce
-ignored), new Defender exclusion. "New" items are detected server-side against
+ignored), new Defender exclusion, new software installed (off by default; Windows
+uninstall entries and macOS apps only – Linux packages and Homebrew pull in dependencies; a
+program counts by its name without version numbers, across users and architectures, so updates,
+a second user's copy and reinstalls do not alert; runtimes, redistributables and Windows updates
+are ignored). "New" items are detected server-side against
 everything ever seen on the device (`seen_items`; the first report is the
 baseline, so entries that come and go with user logons do not alert) and stored
 as events. Every rule can be disabled per device (Alerts tab), e.g. for a
@@ -178,7 +182,7 @@ firewall that is off on purpose.
 Notifications: one mail per device and evaluation with new/still open/resolved
 alerts (HTML with a plain text alternative, inline styles, light and dark colours), reminders every N hours (default 24) for state alerts, optional resolve mails, per-device mute.
 Event alerts (bluescreens, disk error events, OOM kills, undervoltage, malware detections, new
-administrators/autostart entries/Defender exclusions) get no reminders – the events are in the
+administrators/autostart entries/Defender exclusions/software) get no reminders – the events are in the
 past and the alert closes when they leave the rule's time window; events received after the last
 notification are mailed as "New events" with only the new entries. SSD wear only grows and cannot
 be fixed: no reminders either, but another mail ("Increased") every further 10 percentage points

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -15,7 +16,8 @@ import (
 
 // Security change detection: items ever seen per device are remembered
 // (seen_items); items that show up later become events, which the event
-// based alert rules (admin_added, autostart_added, defender_exclusion_added)
+// based alert rules (admin_added, autostart_added, defender_exclusion_added,
+// software_installed)
 // pick up. The first report only records the baseline.
 
 func (s *Server) addChangeEvents(ctx context.Context, tx *sql.Tx, deviceID, seenKind, eventKind string, items []string, describe func(string) string, at, now time.Time) error {
@@ -97,6 +99,77 @@ func (s *Server) autostartChanges(ctx context.Context, tx *sql.Tx, deviceID stri
 		msg += ")"
 		if it.Command != "" {
 			msg += " – " + it.Command
+		}
+		return msg
+	}, at, now)
+}
+
+var (
+	// Version numbers in program names ("7-Zip 23.01 (x64)", "Python 3.12.1",
+	// "Java 8 Update 401"): an update must not look like new software.
+	softwareVersionRe = regexp.MustCompile(`(?i)\bv?\d+(\.\d+)+\b|\bupdate \d+\b`)
+	// Components that installers and Windows Update pull in without the
+	// user installing a program: runtimes, redistributables, updates.
+	softwareIgnoreRe = regexp.MustCompile(`(?i)redistributable|\bruntime\b|^microsoft \.net|^microsoft asp\.net core|^update for |\(kb\d+\)|^microsoft update health tools`)
+	softwareSpaceRe  = regexp.MustCompile(`\s+`)
+)
+
+// softwareIdentity is the name a program is recognised by across versions,
+// users and architectures; "" for components that never alert.
+func softwareIdentity(it protocol.SoftwareItem) string {
+	if softwareIgnoreRe.MatchString(it.Name) {
+		return ""
+	}
+	n := it.Name
+	if it.Version != "" {
+		n = strings.ReplaceAll(n, it.Version, "")
+	}
+	n = softwareVersionRe.ReplaceAllString(n, "")
+	n = strings.NewReplacer("()", "", "( )", "").Replace(n)
+	n = strings.Trim(softwareSpaceRe.ReplaceAllString(n, " "), " -–")
+	if n == "" {
+		return ""
+	}
+	return it.Source + "|" + strings.ToLower(n)
+}
+
+// softwareInstalled reports programs never seen on a Windows or macOS
+// device before (registry uninstall entries, macOS apps). Store apps are not
+// collected; Homebrew and Linux packages pull in many dependencies and are
+// left out.
+func (s *Server) softwareInstalled(ctx context.Context, tx *sql.Tx, d *store.Device, v protocol.SoftwareData, at, now time.Time) error {
+	if d.OS != "windows" && d.OS != "darwin" {
+		return nil
+	}
+	var keys []string
+	byKey := map[string]protocol.SoftwareItem{}
+	for _, it := range v.Items {
+		if it.Source != "registry" && it.Source != "app" {
+			continue
+		}
+		k := softwareIdentity(it)
+		if k == "" {
+			continue
+		}
+		if _, ok := byKey[k]; !ok {
+			keys = append(keys, k)
+			byKey[k] = it
+		}
+	}
+	if len(keys) == 0 { // an empty inventory is never a baseline
+		return nil
+	}
+	return s.addChangeEvents(ctx, tx, d.ID, "software", protocol.EventSoftwareInstalled, keys, func(k string) string {
+		it := byKey[k]
+		msg := "New software: " + it.Name
+		if it.Version != "" && !strings.Contains(it.Name, it.Version) {
+			msg += " " + it.Version
+		}
+		if it.Publisher != "" && it.Source == "registry" {
+			msg += " (" + it.Publisher + ")"
+		}
+		if it.Scope != "" && it.Scope != "machine" {
+			msg += ", " + it.Scope
 		}
 		return msg
 	}, at, now)

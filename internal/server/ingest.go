@@ -103,6 +103,9 @@ func (s *Server) derive(ctx context.Context, tx *sql.Tx, d *store.Device, name s
 		if err := s.diffSoftware(ctx, tx, d.ID, v, sec.CollectedAt); err != nil {
 			return nil, err
 		}
+		if err := s.softwareInstalled(ctx, tx, d, v, sec.CollectedAt, now); err != nil {
+			return nil, err
+		}
 		return json.Marshal(v)
 
 	case protocol.CollectEvents:
