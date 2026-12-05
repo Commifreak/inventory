@@ -133,6 +133,8 @@ var RuleCatalog = []RuleDef{
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 168}}},
 	{ID: "defender_exclusion_added", Group: "Events", Title: "New Defender exclusion", Description: "A path, file type, process or IP address was excluded from Microsoft Defender scanning within the given time – a common malware technique.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 336}}},
+	{ID: "software_installed", Group: "Events", Title: "New software installed", Description: "Software that was never seen on the device before was installed within the given time (Windows and macOS apps; updates, runtimes and Windows updates do not count). Off by default.",
+		DefaultEnabled: false, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 168}}},
 	{ID: "oom", Group: "Events", Title: "Out of memory", Description: "The kernel killed processes because memory ran out (Linux).",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 24}}},
 }
@@ -597,6 +599,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		{"admin_added", protocol.EventAdminAdded, "new local administrator(s)", true},
 		{"autostart_added", protocol.EventAutostartAdded, "new autostart entry/entries", true},
 		{"defender_exclusion_added", protocol.EventDefenderExclusion, "new Defender exclusion(s)", true},
+		{"software_installed", protocol.EventSoftwareInstalled, "newly installed program(s)", true},
 	} {
 		rc, on := rule(it.rule)
 		if !on {

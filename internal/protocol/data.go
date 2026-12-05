@@ -513,6 +513,7 @@ const (
 	EventAdminAdded        = "admin_added"        // new local administrator
 	EventAutostartAdded    = "autostart_added"    // new non-Windows autostart entry
 	EventDefenderExclusion = "defender_exclusion" // new Defender exclusion
+	EventSoftwareInstalled = "software_installed" // software never seen on the device (Windows, macOS)
 )
 
 type CriticalEvent struct {
