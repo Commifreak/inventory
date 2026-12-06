@@ -171,22 +171,27 @@ func windowsBootPerf(out string) (*protocol.BootPerf, error) {
 	if len(bp.Boots) > maxBoots {
 		bp.Boots = bp.Boots[:maxBoots]
 	}
-	// Degradations of the latest measured boot: logged after it started.
-	if len(bp.Boots) > 0 {
-		start := bp.Boots[0].Time
+	// Degradations of the latest boot Windows flagged any for: they are
+	// logged after the boot started and before the next one.
+	for i, b := range bp.Boots {
+		var found []protocol.BootDelay
 		for _, d := range degrs {
-			if d.at.Before(start) {
+			if d.at.Before(b.Time) || (i > 0 && !d.at.Before(bp.Boots[i-1].Time)) {
 				continue
 			}
-			if i := slices.IndexFunc(bp.Slowest, func(s protocol.BootDelay) bool { return s.Name == d.d.Name && s.Kind == d.d.Kind }); i >= 0 {
-				bp.Slowest[i].Ms = max(bp.Slowest[i].Ms, d.d.Ms)
+			if j := slices.IndexFunc(found, func(s protocol.BootDelay) bool { return s.Name == d.d.Name && s.Kind == d.d.Kind }); j >= 0 {
+				found[j].Ms = max(found[j].Ms, d.d.Ms)
 			} else {
-				bp.Slowest = append(bp.Slowest, d.d)
+				found = append(found, d.d)
 			}
 		}
-		slices.SortStableFunc(bp.Slowest, func(a, b protocol.BootDelay) int { return cmp.Compare(b.Ms, a.Ms) })
-		if len(bp.Slowest) > maxSlowest {
-			bp.Slowest = bp.Slowest[:maxSlowest]
+		if len(found) > 0 {
+			slices.SortStableFunc(found, func(a, b protocol.BootDelay) int { return cmp.Compare(b.Ms, a.Ms) })
+			if len(found) > maxSlowest {
+				found = found[:maxSlowest]
+			}
+			bp.Slowest, bp.SlowestBoot = found, b.Time
+			break
 		}
 	}
 	return bp, nil
