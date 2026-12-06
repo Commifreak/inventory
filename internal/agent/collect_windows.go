@@ -220,6 +220,7 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 		BootTime:       BootTime(),
 		Timezone:       regString(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\TimeZoneInformation`, "TimeZoneKeyName"),
 	}
+	info.Boot = windowsBootPerfCollect(ctx, warn)
 	info.OS.TimeSync = windowsTimeSync(
 		func(path, name string) string { return regString(registry.LOCAL_MACHINE, path, name) },
 		func(path, name string) (uint64, bool) { return regDWord(registry.LOCAL_MACHINE, path, name) })
@@ -521,3 +522,24 @@ const (
 	efiGlobal = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
 	efiImgDB  = "d719b2cb-3d3a-4596-a3bc-dad00e67656f"
 )
+
+// windowsBootPerfCollect reads the boot measurements of Windows and whether
+// fast startup (hybrid shutdown) is on.
+func windowsBootPerfCollect(ctx context.Context, warn func(string, error)) *protocol.BootPerf {
+	out, err := runCmd(ctx, "wevtutil", "qe", "Microsoft-Windows-Diagnostics-Performance/Operational",
+		"/q:*[System[(EventID>=100 and EventID<=110)]]", "/c:400", "/rd:true", "/f:xml", "/uni:true")
+	if err != nil {
+		warn("boot performance", err)
+		return nil
+	}
+	bp, err := windowsBootPerf(decodeUTF16([]byte(out)))
+	if err != nil {
+		warn("boot performance", err)
+		return nil
+	}
+	hiberboot, _ := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Session Manager\Power`, "HiberbootEnabled")
+	hibernate, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Power`, "HibernateEnabled")
+	fast := hiberboot == 1 && (!ok || hibernate != 0)
+	bp.FastStartup = &fast
+	return bp
+}

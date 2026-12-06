@@ -35,11 +35,8 @@ type evtXML struct {
 // ParseWindowsEvents converts wevtutil RenderedXml output.
 func ParseWindowsEvents(out string) ([]protocol.CriticalEvent, error) {
 	var x evtXML
-	dec := xml.NewDecoder(strings.NewReader("<Events>" + out + "</Events>"))
-	dec.Strict = false
-	dec.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
-	if err := dec.Decode(&x); err != nil {
-		return nil, fmt.Errorf("parse events: %w", err)
+	if err := decodeEvtXML(out, &x); err != nil {
+		return nil, err
 	}
 	var evs []protocol.CriticalEvent
 	for _, e := range x.Events {
@@ -71,6 +68,17 @@ func ParseWindowsEvents(out string) ([]protocol.CriticalEvent, error) {
 			Message: truncateStr(msg, 1000), Key: "evt|" + strconv.FormatInt(e.System.EventRecordID, 10)})
 	}
 	return evs, nil
+}
+
+// decodeEvtXML parses the concatenated <Event> elements of wevtutil.
+func decodeEvtXML(out string, x *evtXML) error {
+	dec := xml.NewDecoder(strings.NewReader("<Events>" + out + "</Events>"))
+	dec.Strict = false
+	dec.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	if err := dec.Decode(x); err != nil {
+		return fmt.Errorf("parse events: %w", err)
+	}
+	return nil
 }
 
 // decodeUTF16 decodes little endian UTF-16 (with or without BOM). Input that

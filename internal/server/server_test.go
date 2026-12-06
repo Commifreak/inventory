@@ -110,6 +110,10 @@ func sampleReport(now time.Time) protocol.Report {
 		protocol.CollectSystem: {CollectedAt: now, Data: protocol.SystemInfo{
 			OS: protocol.OSInfo{Family: "windows", Name: "Windows 10 Pro", Version: "10.0.19045.5000", DisplayVersion: "22H2", Arch: "amd64", BootTime: now.Add(-time.Hour),
 				TimeSync: &protocol.TimeSync{Service: "w32time", Mode: "ntp", Enabled: ptr(true), Servers: []protocol.TimeServer{{Name: "ntp1.example.org", Source: "policy"}, {Name: "ntp2.example.org", Source: "policy"}}}},
+			Boot: &protocol.BootPerf{FastStartup: ptr(true), Boots: []protocol.BootRecord{
+				{Time: now.Add(-time.Hour), TotalMs: 61000, Phases: []protocol.BootPhase{{Name: "main path", Ms: 25000}, {Name: "post boot", Ms: 36000}}},
+				{Time: now.AddDate(0, 0, -3), TotalMs: 48200, AfterUpdate: true}, {Time: now.AddDate(0, 0, -9), TotalMs: 39800}},
+				Slowest: []protocol.BootDelay{{Name: "Windows Search", Kind: "service", Ms: 4200}, {Name: "Microsoft OneDrive", Kind: "app", Ms: 2500}}},
 			Hardware: protocol.HardwareInfo{Manufacturer: "LENOVO", Model: "ThinkPad", CPU: "Intel i5", MemoryBytes: 16 << 30,
 				MemorySlots: 2, MemoryMaxBytes: 64 << 30, MemoryModules: []protocol.MemoryModule{
 					{Locator: "DIMM A", Installed: true, SizeBytes: 16 << 30, Type: "DDR4", FormFactor: "SODIMM", SpeedMTs: 3200, ConfiguredMTs: 2933, Manufacturer: "Samsung", PartNumber: "M471A2K43DB1-CWE"},
@@ -342,6 +346,10 @@ func TestEndToEnd(t *testing.T) {
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "Time sync") || !strings.Contains(p, "ntp2.example.org</span> <span class=\"muted\">(group policy)") {
 		t.Errorf("time sync missing on the overview")
+	}
+	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "Boot performance") || !strings.Contains(p, "1 min 1 s") ||
+		!strings.Contains(p, "main path 25.0 s · post boot 36.0 s") || !strings.Contains(p, "48.2 s") || !strings.Contains(p, "Windows Search") || !strings.Contains(p, "Fast startup is on") {
+		t.Errorf("boot performance missing on the overview")
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=disks"); !strings.Contains(p, "Storage controllers") || !strings.Contains(p, "Only occupied ports are known") ||
 		!strings.Contains(p, "6.0 Gbps") || !strings.Contains(p, "M.2_2") || strings.Contains(p, "PCIEX16_1") {

@@ -90,7 +90,14 @@ software 12 h, autostart 12 h, events 4 h.
   date, boot time, time zone; configured time synchronisation (not the server in use: service,
   on/off, servers with their origin – Windows W32Time incl. group policy and domain hierarchy,
   Linux chrony/systemd-timesyncd/ntpd incl. DHCP and fallback servers, macOS network time;
-  timesyncd is only queried while running, since a D-Bus call could start it); hardware (vendor, model, serial, UUID, BIOS, board,
+  timesyncd is only queried while running, since a D-Bus call could start it); boot performance
+  (Windows: Diagnostics-Performance events – 100 = boot duration with main path/post boot phases
+  and "after updates", 101–110 = apps/drivers/services/devices Windows flagged as slowing the
+  latest boot – plus whether fast startup is on, since shutdown + power on is then a resume and not
+  measured; Linux: systemd's "Startup finished" messages of PID 1 from the journal (90 days) with
+  firmware/loader/kernel/initrd/userspace and the slowest units of the current boot from
+  `systemd-analyze blame`; up to 20 boots, shown as a card with trend on the Overview tab, no
+  alert); hardware (vendor, model, serial, UUID, BIOS, board,
   CPU, memory, virtual); volumes with usage; network adapters (IPs, MAC, gateway,
   DNS, DHCP, Wi-Fi SSID; IPv6 addresses labelled temporary/stable/DHCPv6/static/deprecated –
   Linux `ip -j addr` flags, macOS `ifconfig` flags, Windows `MSFT_NetIPAddress` origins with
