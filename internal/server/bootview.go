@@ -17,6 +17,8 @@ type BootView struct {
 	Trend       trend
 	Slowest     []BootDelayView
 	SlowestHint string
+	SlowestFrom string // the slowest items belong to an earlier boot
+	NoneHint    string // nothing flagged
 	FastStartup bool
 	Windows     bool
 }
@@ -64,7 +66,19 @@ func bootView(bp *protocol.BootPerf, family string) *BootView {
 		v.Slowest = append(v.Slowest, BootDelayView{Name: d.Name, Kind: d.Kind, Time: fmtMs(d.Ms)})
 	}
 	if v.Windows {
-		v.SlowestHint = "What Windows flagged as slowing down the latest measured boot, with the delay it caused."
+		v.SlowestHint = "What Windows flagged as slowing down the boot, with the delay it caused. Windows only reports boots it considers slow."
+		if len(v.Slowest) == 0 && v.Count > 0 {
+			v.NoneHint = "Windows flagged nothing as slowing down the measured boots."
+		}
+		if !bp.SlowestBoot.IsZero() && v.Count > 0 && !bp.SlowestBoot.Equal(v.Last.Time) {
+			from := "From the boot on " + fmtTime(bp.SlowestBoot)
+			for _, b := range bp.Boots {
+				if b.Time.Equal(bp.SlowestBoot) {
+					from += " (" + fmtMs(b.TotalMs) + ")"
+				}
+			}
+			v.SlowestFrom = from + " – Windows flagged nothing for the latest boot."
+		}
 	} else {
 		v.SlowestHint = "Units that took longest to start in the current boot (systemd-analyze blame); they partly start in parallel."
 	}

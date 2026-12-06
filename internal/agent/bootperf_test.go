@@ -75,4 +75,25 @@ func TestWindowsBootPerf(t *testing.T) {
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("slowest: %v, want %v", got, want)
 	}
+	if !bp.SlowestBoot.Equal(bp.Boots[0].Time) {
+		t.Errorf("slowest boot %v, want the latest", bp.SlowestBoot)
+	}
+
+	// Nothing flagged for the latest boot: the latest boot with findings.
+	quiet := ev(100, "2026-12-06T09:01:00.0Z", d("BootStartTime", "2026-12-06T09:00:00.0000000Z")+d("BootTime", "50000")) + out
+	bp, err = windowsBootPerf(quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bp.Boots) != 3 || len(bp.Slowest) != 2 || !bp.SlowestBoot.Equal(bp.Boots[1].Time) {
+		t.Errorf("fallback: %d boots, slowest %+v of %v", len(bp.Boots), bp.Slowest, bp.SlowestBoot)
+	}
+	// Only the oldest boot has findings.
+	old := ev(100, "2026-12-05T08:03:09.0Z", d("BootStartTime", "2026-12-05T08:00:00.0000000Z")+d("BootTime", "61000")) +
+		ev(102, "2026-11-28T07:02:10.0Z", d("Name", "old.sys")+d("FriendlyName", "Old driver")+d("DegradationTime", "9000")) +
+		ev(100, "2026-11-28T07:02:00.0Z", d("BootStartTime", "2026-11-28T07:00:00.0000000Z")+d("BootTime", "120000"))
+	bp, _ = windowsBootPerf(old)
+	if len(bp.Slowest) != 1 || bp.Slowest[0].Name != "Old driver" || !bp.SlowestBoot.Equal(bp.Boots[1].Time) {
+		t.Errorf("oldest boot's findings: %+v of %v", bp.Slowest, bp.SlowestBoot)
+	}
 }

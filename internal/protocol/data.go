@@ -27,10 +27,13 @@ type SystemInfo struct {
 // BootPerf lists the measured startups and what slowed the latest one.
 type BootPerf struct {
 	Boots []BootRecord `json:"boots,omitempty"` // newest first
-	// Slowest: Windows: what Windows flagged as slowing the latest measured
-	// boot (Diagnostics-Performance events 101-110, delay in ms); Linux: the
+	// Slowest: Windows: what Windows flagged as slowing a boot
+	// (Diagnostics-Performance events 101-110, delay in ms); Linux: the
 	// units that took longest to start in the current boot.
 	Slowest []BootDelay `json:"slowest,omitempty"`
+	// SlowestBoot (Windows) is the boot Slowest belongs to: the latest one
+	// Windows flagged anything for, not necessarily the latest boot.
+	SlowestBoot time.Time `json:"slowest_boot,omitzero"`
 	// FastStartup (Windows): shutdown + power on resumes from hibernation
 	// and is not measured as a boot.
 	FastStartup *bool `json:"fast_startup,omitempty"`

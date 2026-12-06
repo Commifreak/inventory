@@ -92,8 +92,9 @@ software 12 h, autostart 12 h, events 4 h.
   Linux chrony/systemd-timesyncd/ntpd incl. DHCP and fallback servers, macOS network time;
   timesyncd is only queried while running, since a D-Bus call could start it); boot performance
   (Windows: Diagnostics-Performance events – 100 = boot duration with main path/post boot phases
-  and "after updates", 101–110 = apps/drivers/services/devices Windows flagged as slowing the
-  latest boot – plus whether fast startup is on, since shutdown + power on is then a resume and not
+  and "after updates", 101–110 = apps/drivers/services/devices Windows flagged as slowing a boot;
+  Windows only reports boots it considers slow, so the card shows the findings of the latest
+  boot that has any, with its date, or says that nothing was flagged – plus whether fast startup is on, since shutdown + power on is then a resume and not
   measured; Windows Server has no such log; Linux: systemd's "Startup finished" messages of PID 1 from the journal (90 days) with
   firmware/loader/kernel/initrd/userspace and the slowest units of the current boot from
   `systemd-analyze blame`; up to 20 boots, shown as a card with trend on the Overview tab, no
