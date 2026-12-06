@@ -161,9 +161,18 @@ func windowsBootPerf(out string) (*protocol.BootPerf, error) {
 			bp.Boots = append(bp.Boots, r)
 		case id > 100 && id <= 110:
 			name := cmp.Or(data["FriendlyName"], data["Name"], diagPerfKinds[id])
+			// Name is the file or service name ("services.exe", "WSearch");
+			// FriendlyName is localized and often vague.
+			file := data["Name"]
+			if i := strings.LastIndexAny(file, `\/`); i >= 0 {
+				file = file[i+1:]
+			}
+			if strings.EqualFold(file, name) {
+				file = ""
+			}
 			delay := cmp.Or(ms("DegradationTime"), ms("TotalTime"))
 			if delay > 0 {
-				degrs = append(degrs, degr{created, protocol.BootDelay{Name: name, Kind: diagPerfKinds[id], Ms: delay}})
+				degrs = append(degrs, degr{created, protocol.BootDelay{Name: name, File: file, Kind: diagPerfKinds[id], Ms: delay}})
 			}
 		}
 	}

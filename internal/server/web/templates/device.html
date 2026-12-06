@@ -89,7 +89,7 @@
     {{with .Slowest}}<h3>Slowest at startup</h3>{{with $b.SlowestFrom}}
     <p class="sub">{{.}}</p>{{end}}
     <div class="tablewrap"><table class="compact"><tbody>
-      {{range .}}<tr><td>{{.Name}}{{if and .Kind (ne .Kind "unit")}} <span class="muted small">{{.Kind}}</span>{{end}}</td><td>{{.Time}}</td></tr>{{end}}
+      {{range .}}<tr><td>{{.Name}}{{with .File}} <span class="mono small muted">{{.}}</span>{{end}}{{if and .Kind (ne .Kind "unit")}} <span class="muted small">{{.Kind}}</span>{{end}}</td><td class="nowrap">{{.Time}}</td></tr>{{end}}
     </tbody></table></div>
     <p class="hint">{{$b.SlowestHint}}</p>{{end}}
     {{with .NoneHint}}<p class="hint">{{.}}</p>{{end}}
