@@ -54,6 +54,8 @@ type BootPhase struct {
 
 type BootDelay struct {
 	Name string `json:"name"`
+	// File (Windows): file or service name next to the localized Name.
+	File string `json:"file,omitempty"`
 	Kind string `json:"kind,omitempty"` // app, driver, service, device, unit, …
 	Ms   int64  `json:"ms"`             // delay (Windows) or start time (Linux)
 }

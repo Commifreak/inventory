@@ -24,7 +24,7 @@ type BootView struct {
 }
 
 type BootDelayView struct {
-	Name, Kind, Time string
+	Name, File, Kind, Time string
 }
 
 // fmtMs formats a duration in milliseconds ("850 ms", "4.2 s", "1 min 21 s").
@@ -63,7 +63,7 @@ func bootView(bp *protocol.BootPerf, family string) *BootView {
 		}
 	}
 	for _, d := range bp.Slowest {
-		v.Slowest = append(v.Slowest, BootDelayView{Name: d.Name, Kind: d.Kind, Time: fmtMs(d.Ms)})
+		v.Slowest = append(v.Slowest, BootDelayView{Name: d.Name, File: d.File, Kind: d.Kind, Time: fmtMs(d.Ms)})
 	}
 	if v.Windows {
 		v.SlowestHint = "What Windows flagged as slowing down the boot, with the delay it caused. Windows only reports boots it considers slow."

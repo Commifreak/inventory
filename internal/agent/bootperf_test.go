@@ -51,7 +51,7 @@ func TestWindowsBootPerf(t *testing.T) {
 	}
 	d := func(k, v string) string { return `<Data Name='` + k + `'>` + v + `</Data>` }
 	out := ev(103, "2026-12-05T08:03:10.0Z", d("Name", "WSearch")+d("FriendlyName", "Windows Search")+d("TotalTime", "9000")+d("DegradationTime", "4200")) +
-		ev(101, "2026-12-05T08:03:10.0Z", d("Name", "OneDrive.exe")+d("FriendlyName", "Microsoft OneDrive")+d("TotalTime", "3500")+d("DegradationTime", "1800")) +
+		ev(101, "2026-12-05T08:03:10.0Z", d("Name", `C:\Users\a\AppData\Local\Microsoft\OneDrive\OneDrive.exe`)+d("FriendlyName", "Microsoft OneDrive")+d("TotalTime", "3500")+d("DegradationTime", "1800")) +
 		ev(101, "2026-12-05T08:03:11.0Z", d("Name", "OneDrive.exe")+d("FriendlyName", "Microsoft OneDrive")+d("TotalTime", "3500")+d("DegradationTime", "2500")) +
 		ev(100, "2026-12-05T08:03:09.0Z", d("BootStartTime", "2026-12-05T08:00:00.0000000Z")+d("BootTime", "61000")+d("MainPathBootTime", "25000")+d("BootPostBootTime", "36000")+d("BootIsRebootAfterInstall", "false")) +
 		ev(102, "2026-11-28T07:02:10.0Z", d("Name", "old.sys")+d("FriendlyName", "Old driver")+d("DegradationTime", "9000")) +
@@ -71,6 +71,9 @@ func TestWindowsBootPerf(t *testing.T) {
 	var got []string
 	for _, s := range bp.Slowest {
 		got = append(got, s.Name+"/"+s.Kind+"/"+strconv.FormatInt(s.Ms, 10))
+		if s.Name == "Microsoft OneDrive" && s.File != "OneDrive.exe" {
+			t.Errorf("file name: %q", s.File)
+		}
 	}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("slowest: %v, want %v", got, want)
