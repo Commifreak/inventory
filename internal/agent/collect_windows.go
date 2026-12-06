@@ -529,7 +529,10 @@ func windowsBootPerfCollect(ctx context.Context, warn func(string, error)) *prot
 	out, err := runCmd(ctx, "wevtutil", "qe", "Microsoft-Windows-Diagnostics-Performance/Operational",
 		"/q:*[System[(EventID>=100 and EventID<=110)]]", "/c:400", "/rd:true", "/f:xml", "/uni:true")
 	if err != nil {
-		warn("boot performance", err)
+		// 15007 (ERROR_EVT_CHANNEL_NOT_FOUND): Windows Server has no such log.
+		if !strings.Contains(err.Error(), "exit status 15007") {
+			warn("boot performance", err)
+		}
 		return nil
 	}
 	bp, err := windowsBootPerf(decodeUTF16([]byte(out)))
