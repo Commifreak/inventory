@@ -43,4 +43,62 @@
       tr.style.display = !q || tr.textContent.toLowerCase().indexOf(q) >= 0 ? "" : "none";
     });
   });
+
+  // Explanations (.tip with data-tip): hover or focus shows them, a click or
+  // tap pins them until the next click elsewhere, Escape or scrolling.
+  var box = null, current = null, pinned = false;
+  function show(el) {
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "tipbox";
+      box.setAttribute("role", "tooltip");
+      document.body.appendChild(box);
+    }
+    if (current && current !== el) current.removeAttribute("aria-expanded");
+    current = el;
+    el.setAttribute("aria-expanded", "true");
+    box.textContent = el.getAttribute("data-tip");
+    box.hidden = false;
+    var r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+    var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+    var top = r.top - h - 8;
+    if (top < 8) top = r.bottom + 8;
+    box.style.left = left + "px";
+    box.style.top = top + "px";
+  }
+  function hide() {
+    if (box) box.hidden = true;
+    if (current) current.removeAttribute("aria-expanded");
+    current = null;
+    pinned = false;
+  }
+  document.addEventListener("mouseover", function (e) {
+    var el = e.target.closest(".tip");
+    if (el && !pinned) show(el);
+  });
+  document.addEventListener("mouseout", function (e) {
+    var el = e.target.closest(".tip");
+    if (el && el === current && !pinned && document.activeElement !== el) hide();
+  });
+  document.addEventListener("focusin", function (e) {
+    var el = e.target.closest(".tip");
+    if (el && !pinned) show(el);
+  });
+  document.addEventListener("focusout", function (e) {
+    if (e.target === current && !pinned) hide();
+  });
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest(".tip");
+    if (!el) { if (current) hide(); return; }
+    e.preventDefault();
+    if (el === current && pinned) { hide(); return; }
+    show(el);
+    pinned = true;
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") hide();
+    else if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest(".tip")) { e.preventDefault(); e.target.click(); }
+  });
+  window.addEventListener("scroll", function () { if (current) hide(); }, true);
+  window.addEventListener("resize", function () { if (current) hide(); });
 })();

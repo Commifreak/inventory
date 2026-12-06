@@ -108,6 +108,8 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   outside temp dirs: Linux paths are relocatable via `testRoot`/`sys` parameters, the
   diagnostics log via `diagLog.path`.
 - UI: strict CSP – no inline scripts or `style=` attributes; JS lives in `web/static/app.js`.
+  Explain jargon with `{{template "tip" "text"}}` (an "i" marker; app.js shows the text on hover,
+  focus or tap in a fixed box, so tables do not clip it) – `title=` alone does not work on phones.
 - Areas: every device/token belongs to an area. New UI handlers must check access:
   devices via `loadDevice` (404 for other areas), lists via `visibleDevices`/`accessFrom(ctx).sees`,
   global settings via `requireSuper`. Audit device/token actions with `auditArea`.

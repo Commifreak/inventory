@@ -351,6 +351,9 @@ func TestEndToEnd(t *testing.T) {
 		!strings.Contains(p, "main path 25.0 s · post boot 36.0 s") || !strings.Contains(p, "48.2 s") || !strings.Contains(p, `Windows Search <span class="mono small muted">WSearch</span>`) || !strings.Contains(p, "Fast startup is on") {
 		t.Errorf("boot performance missing on the overview")
 	}
+	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, `class="tip" tabindex="0"`) || !strings.Contains(p, "UEFICA2023Status") {
+		t.Errorf("explanations missing on the overview")
+	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=disks"); !strings.Contains(p, "Storage controllers") || !strings.Contains(p, "Only occupied ports are known") ||
 		!strings.Contains(p, "6.0 Gbps") || !strings.Contains(p, "M.2_2") || strings.Contains(p, "PCIEX16_1") {
 		t.Errorf("storage controllers/slots wrong on the disks tab")

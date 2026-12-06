@@ -153,7 +153,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); fon
 .disk .diskhead h2 { margin-bottom: .15rem; }
 .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; margin-bottom: .75rem; }
 .kv div { background: var(--surface-2); border-radius: 6px; padding: .4rem .6rem; }
-.kv span { display: block; font-size: .75rem; color: var(--muted); }
+.kv span:not(.tip) { display: block; font-size: .75rem; color: var(--muted); }
+.kv span .tip { font-size: .62rem; }
 .kv div.kv-warning { background: var(--warn-bg); box-shadow: inset 3px 0 0 var(--warn); }
 .kv div.kv-critical { background: var(--crit-bg); box-shadow: inset 3px 0 0 var(--crit); }
 .kv div.kv-warning b, .kv div.kv-warning .kv-note { color: var(--warn); }
@@ -212,3 +213,8 @@ details.ips summary { font-family: system-ui, -apple-system, "Segoe UI", Roboto,
 h3.changever { margin: 1rem 0 .3rem; font-size: 1rem; }
 ul.changes { margin: 0 0 .5rem; padding-left: 1.2rem; }
 ul.changes li { margin: .15rem 0; }
+/* Explanations: an "i" marker; app.js shows the text in .tipbox (fixed, so tables and cards do not clip it). */
+.tip { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em; margin-left: .15em; border: 1px solid var(--muted); border-radius: 50%; color: var(--muted); font: italic 600 .72rem/1 Georgia, serif; vertical-align: .1em; cursor: help; user-select: none; text-transform: none; letter-spacing: 0; }
+.tip:hover, .tip:focus, .tip[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); outline: none; }
+.tipbox { position: fixed; z-index: 50; max-width: min(340px, calc(100vw - 16px)); padding: .5rem .65rem; border-radius: 6px; background: var(--text); color: var(--surface); font-size: .8rem; line-height: 1.4; font-weight: 400; box-shadow: 0 4px 16px rgba(0,0,0,.18); pointer-events: none; }
+.tipbox[hidden] { display: none; }
