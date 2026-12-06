@@ -58,7 +58,7 @@
       {{if not .OS.InstallDate.IsZero}}<dt>Installed</dt><dd>{{fmtDate .OS.InstallDate}}</dd>{{end}}
       <dt>Booted</dt><dd>{{fmtTime .OS.BootTime}} <span class="muted">({{ago .OS.BootTime}})</span></dd>
       {{if .OS.Timezone}}<dt>Time zone</dt><dd>{{.OS.Timezone}}</dd>{{end}}
-      {{with .OS.TimeSync}}<dt>Time sync</dt><dd>
+      {{with .OS.TimeSync}}<dt>Time sync {{template "tip" "Configured time servers, not necessarily the one in use. Origin: group policy – set by a policy; DHCP or network – distributed by the router or set per network interface; fallback – built-in servers used only when nothing else is configured."}}</dt><dd>
         {{- if .Servers}}{{range $i, $s := .Servers}}{{if $i}}, {{end}}<span class="mono">{{$s.Name}}</span>{{if eq $s.Source "policy"}} <span class="muted">(group policy)</span>{{else if eq $s.Source "dhcp"}} <span class="muted">(DHCP)</span>{{else if eq $s.Source "network"}} <span class="muted">(network/DHCP)</span>{{else if eq $s.Source "fallback"}} <span class="muted">(fallback)</span>{{end}}{{end}}
         {{- else if eq .Mode "domain"}}domain hierarchy (domain controllers)
         {{- else if eq .Mode "none"}}no time synchronisation
@@ -82,8 +82,8 @@
   <section class="card">
     <h2>Boot performance</h2>
     {{if .Count}}<dl>
-      <dt>Last boot</dt><dd><b>{{fmtMs .Last.TotalMs}}</b> <span class="muted">({{fmtTime .Last.Time}}{{if .Last.AfterUpdate}}, finishing updates{{end}})</span>{{with .Phases}}<div class="sub">{{.}}</div>{{end}}</dd>
-      {{if gt .Count 1}}<dt>Median</dt><dd>{{.Median}} <span class="muted">(last {{.Count}} boots)</span></dd>{{end}}
+      <dt>Last boot {{template "tip" "Main path: from power on until the desktop is usable (kernel, drivers, services, logon). Post boot: after logon until the system becomes idle – autostart programs, delayed services, updates. Linux: firmware, boot loader, kernel, initrd and userspace (services). Restarts that finish updates take longer."}}</dt><dd><b>{{fmtMs .Last.TotalMs}}</b> <span class="muted">({{fmtTime .Last.Time}}{{if .Last.AfterUpdate}}, finishing updates{{end}})</span>{{with .Phases}}<div class="sub">{{.}}</div>{{end}}</dd>
+      {{if gt .Count 1}}<dt>Median {{template "tip" "The middle value of the listed boots. A single slow boot, e.g. after updates, does not distort it like an average would."}}</dt><dd>{{.Median}} <span class="muted">(last {{.Count}} boots)</span></dd>{{end}}
     </dl>
     {{if gt .Count 1}}<figure class="trend"><figcaption><span>Boot duration (s)</span></figcaption>{{trendChart .Trend}}</figure>{{end}}{{end}}
     {{with .Slowest}}<h3>Slowest at startup</h3>{{with $b.SlowestFrom}}
@@ -102,20 +102,20 @@
       {{with .Security.SecureBoot}}
         <dt>Secure Boot</dt><dd>{{if not .Supported}}<span class="muted">not available (legacy BIOS or no UEFI variables)</span>{{else if .Enabled}}<span class="badge st-ok">enabled</span>{{else}}<span class="badge st-warning">disabled</span>{{end}}</dd>
         {{if .Supported}}
-        <dt>2023 certificates</dt><dd>
+        <dt>2023 certificates {{template "tip" "Microsoft's Secure Boot certificates from 2011 expire in 2026. Windows Update adds the 2023 successors to the firmware (KEK and the allowed-signature database DB) and switches to a boot manager signed with them. Without them the device gets no further Secure Boot or boot manager updates. Microsoft UEFI CA and Option ROM CA are only needed for non-Windows boot loaders (e.g. Linux) and add-in card firmware."}}</dt><dd>
           {{if isSet .DBHasWindowsUEFICA2023}}Windows UEFI CA 2023 {{template "yesno" derefB .DBHasWindowsUEFICA2023}}<br>{{end}}
           {{if isSet .KEKHas2023}}KEK CA 2023 {{template "yesno" derefB .KEKHas2023}}<br>{{end}}
           {{$thirdParty2011 := or (not (isSet .DBHasMicrosoftUEFICA2011)) (derefB .DBHasMicrosoftUEFICA2011)}}
           {{if isSet .DBHasMicrosoftUEFICA2023}}Microsoft UEFI CA 2023 {{template "thirdparty" dict "Has" (derefB .DBHasMicrosoftUEFICA2023) "Needed" $thirdParty2011}}<br>{{end}}
           {{if isSet .DBHasOptionROMCA2023}}Option ROM UEFI CA 2023 {{template "thirdparty" dict "Has" (derefB .DBHasOptionROMCA2023) "Needed" $thirdParty2011}}<br>{{end}}
           {{if not $thirdParty2011}}<span class="sub">Third-party CAs are only needed to boot non-Windows loaders (e.g. Linux) or option ROMs with Secure Boot; this device never trusted the 2011 third-party CA.</span><br>{{end}}
-          {{if .ServicingStatus}}<span class="muted">Servicing status: {{.ServicingStatus}}</span><br>{{end}}
+          {{if .ServicingStatus}}<span class="muted">Servicing status: {{.ServicingStatus}}</span> {{template "tip" "Progress of the certificate update as recorded by Windows (UEFICA2023Status): NotStarted – not begun yet; InProgress – running, usually waiting for a restart or a further update step; Updated – done, new certificates and boot manager in place."}}<br>{{end}}
           {{if .Error}}<span class="warn-text">{{.Error}}</span>{{end}}
         </dd>{{end}}
       {{end}}
-      {{with .Security.TPM}}<dt>TPM</dt><dd>{{if .Present}}{{.Version}}{{else}}<span class="muted">none</span>{{end}}</dd>{{end}}
+      {{with .Security.TPM}}<dt>TPM {{template "tip" "Trusted Platform Module: a security chip that protects keys, e.g. for BitLocker and Windows Hello. Windows 11 requires TPM 2.0."}}</dt><dd>{{if .Present}}{{.Version}}{{else}}<span class="muted">none</span>{{end}}</dd>{{end}}
       {{with .Security.Defender}}
-        <dt>Defender</dt><dd>{{if not .Present}}<span class="muted">not present</span>{{else}}
+        <dt>Defender {{template "tip" "Mode Normal: Defender actively protects. Passive: another antivirus is registered and scans; Defender only scans on demand. Tamper protection stops malware and users from turning protection off."}}</dt><dd>{{if not .Present}}<span class="muted">not present</span>{{else}}
           {{if contains (lower .RunningMode) "passive"}}<span class="badge st-info">passive</span>
           {{else if and .AntivirusEnabled .RealTimeProtection}}<span class="badge st-ok">active</span>
           {{else}}<span class="badge st-critical">disabled</span>{{end}}
@@ -124,7 +124,7 @@
       {{end}}
       {{with .Security.Antivirus}}<dt>Antivirus</dt><dd>{{range .}}<div>{{.Name}} {{if .Enabled}}<span class="badge st-ok">on</span>{{else}}<span class="badge">off</span>{{end}}{{if and .Enabled (not .UpToDate)}} <span class="badge st-warning">outdated</span>{{end}}</div>{{end}}</dd>{{end}}
       {{with .Security.Firewall}}<dt>Firewall</dt><dd>{{range .}}<span class="fwprofile">{{.Name}} {{if .Enabled}}<span class="badge st-ok">on</span>{{else}}<span class="badge st-warning">off</span>{{end}}{{if .Active}} <span class="sub">connected</span>{{end}}</span> {{end}}</dd>{{end}}
-      {{with .Security.Activation}}<dt>Activation</dt><dd>{{if .Licensed}}<span class="badge st-ok">licensed</span>{{else}}<span class="badge st-warning">{{.Status}}</span>{{end}}{{if .Channel}} <span class="sub">{{.Channel}}</span>{{end}}</dd>{{end}}
+      {{with .Security.Activation}}<dt>Activation {{template "tip" "Licence channel: OEM:DM – key stored in the firmware by the manufacturer; OEM – preinstalled by the manufacturer; Retail – bought separately; Volume (GVLK, MAK, KMS) – business volume licence."}}</dt><dd>{{if .Licensed}}<span class="badge st-ok">licensed</span>{{else}}<span class="badge st-warning">{{.Status}}</span>{{end}}{{if .Channel}} <span class="sub">{{.Channel}}</span>{{end}}</dd>{{end}}
       {{range .Volumes}}{{if .Encryption}}<dt>Encryption ({{.Mount}})</dt><dd>{{.Encryption}}</dd>{{end}}{{end}}
     </dl>
   </section>
@@ -216,7 +216,7 @@
 {{if .Battery}}
 <section class="card">
   <h2>Battery</h2>
-  <div class="tablewrap"><table class="compact"><thead><tr><th>Battery</th><th>Health</th><th>Capacity</th><th>Cycles</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Battery</th><th>Health {{template "tip" "Health: full charge capacity today compared with the design capacity. Below about 80 % the runtime is noticeably shorter; below 50 % a replacement is worth it. Cycles: full charge cycles so far."}}</th><th>Capacity</th><th>Cycles</th></tr></thead><tbody>
   {{range .Battery}}<tr><td>{{.Name}}<div class="sub">{{.Status}}</div></td><td>{{printf "%.0f" .HealthPercent}}%</td><td>{{printf "%.0f" .FullChargeCapacity}} / {{printf "%.0f" .DesignCapacity}} mWh</td><td>{{if .CycleCount}}{{.CycleCount}}{{else}}–{{end}}</td></tr>{{end}}
   </tbody></table></div>
 </section>
@@ -236,7 +236,7 @@
 {{with $d.RAID}}
 <section class="card">
   <h2>Software RAID</h2>
-  <div class="tablewrap"><table class="compact"><thead><tr><th>Array</th><th>State</th><th>Devices</th><th>Last check (scrub)</th><th>Next check</th><th>Mismatches</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Array</th><th>State {{template "tip" "clean: copies in sync, nothing being written. active: in use or a resync/check is running. degraded: a member is missing or failed – there is no redundancy left. inactive: the array is not running."}}</th><th>Devices {{template "tip" "Members of the array. Read errors: sectors md could not read and rewrote from the other copy since the array was assembled. Bad sectors: entries in md's bad block log – that data exists only on the other copy, or nowhere if both members list it."}}</th><th>Last check (scrub)</th><th>Next check</th><th>Mismatches {{template "tip" "Blocks whose copies differed during the last check. A few on swap or busy RAID1 arrays can be harmless; growing numbers on data arrays point to a problem."}}</th></tr></thead><tbody>
   {{range .}}<tr>
     <td><b>{{.Name}}</b> <span class="sub">{{.Level}}{{if .SizeBytes}} · {{bytes .SizeBytes}}{{end}}</span></td>
     <td>{{with .Issue}}<span class="badge st-{{.Severity}}">{{.Severity}}</span><div class="sub st-text-{{.Severity}}">{{.Reason}}</div>{{else}}<span class="badge st-ok">{{if .State}}{{.State}}{{else}}ok{{end}}</span>{{end}}
@@ -263,18 +263,18 @@
     {{if .Temperature}}<div{{template "issueattr" (.Issue "temperature")}}><span>Temperature</span><b>{{deref .Temperature}} °C</b>{{template "issuenote" (.Issue "temperature")}}</div>{{end}}
     {{if .PowerOnHours}}<div><span>Power on</span><b>{{deref .PowerOnHours}} h</b></div>{{end}}
     {{if .PowerCycles}}<div><span>Power cycles</span><b>{{deref .PowerCycles}}</b></div>{{end}}
-    {{if .Reallocated}}<div{{template "issueattr" (.Issue "reallocated")}}><span>Reallocated</span><b>{{deref .Reallocated}}</b>{{template "issuenote" (.Issue "reallocated")}}</div>{{end}}
-    {{if .Pending}}<div{{template "issueattr" (.Issue "pending")}}><span>Pending</span><b>{{deref .Pending}}</b>{{template "issuenote" (.Issue "pending")}}</div>{{end}}
-    {{if .Uncorrectable}}<div{{template "issueattr" (.Issue "uncorrectable")}}><span>Uncorrectable</span><b>{{deref .Uncorrectable}}</b>{{template "issuenote" (.Issue "uncorrectable")}}</div>{{end}}
-    {{if .CRCErrors}}<div{{template "issueattr" (.Issue "crc")}}><span>CRC errors</span><b>{{deref .CRCErrors}}</b>{{template "issuenote" (.Issue "crc")}}</div>{{end}}
-    {{if .ReportedUncorrect}}<div{{template "issueattr" (.Issue "reported")}}><span>Reported uncorrectable</span><b>{{deref .ReportedUncorrect}}</b>{{template "issuenote" (.Issue "reported")}}</div>{{end}}
-    {{if .CommandTimeout}}<div{{template "issueattr" (.Issue "timeouts")}}><span>Command timeouts</span><b>{{deref .CommandTimeout}}</b>{{template "issuenote" (.Issue "timeouts")}}</div>{{end}}
-    {{if .SpinRetry}}<div{{template "issueattr" (.Issue "spin")}}><span>Spin retries</span><b>{{deref .SpinRetry}}</b>{{template "issuenote" (.Issue "spin")}}</div>{{end}}
-    {{if .PercentUsed}}<div{{template "issueattr" (.Issue "wear")}}><span>Wear (used)</span><b>{{deref .PercentUsed}} %</b>{{template "issuenote" (.Issue "wear")}}</div>{{end}}
-    {{if .AvailableSpare}}<div{{template "issueattr" (.Issue "spare")}}><span>Available spare</span><b>{{deref .AvailableSpare}} %{{if .SpareThreshold}} <small class="muted">(min {{deref .SpareThreshold}} %)</small>{{end}}</b>{{template "issuenote" (.Issue "spare")}}</div>{{end}}
-    {{if .MediaErrors}}<div{{template "issueattr" (.Issue "media")}}><span>Media errors</span><b>{{deref .MediaErrors}}</b>{{template "issuenote" (.Issue "media")}}</div>{{end}}
-    {{if .CriticalWarning}}<div{{template "issueattr" (.Issue "critical")}}><span>Critical warning</span><b>{{deref .CriticalWarning}}</b>{{template "issuenote" (.Issue "critical")}}</div>{{end}}
-    {{if .UnsafeShutdowns}}<div{{template "issueattr" (.Issue "unsafe")}}><span>Unsafe shutdowns</span><b>{{deref .UnsafeShutdowns}}</b>{{template "issuenote" (.Issue "unsafe")}}</div>{{end}}
+    {{if .Reallocated}}<div{{template "issueattr" (.Issue "reallocated")}}><span>Reallocated {{template "tip" "Sectors the disk found defective and replaced with spare sectors. Any increase means the surface is degrading – watch it and keep backups."}}</span><b>{{deref .Reallocated}}</b>{{template "issuenote" (.Issue "reallocated")}}</div>{{end}}
+    {{if .Pending}}<div{{template "issueattr" (.Issue "pending")}}><span>Pending {{template "tip" "Sectors that could not be read and wait to be rewritten or reallocated. Their data may be lost. They often turn into reallocated sectors, or disappear after being overwritten."}}</span><b>{{deref .Pending}}</b>{{template "issuenote" (.Issue "pending")}}</div>{{end}}
+    {{if .Uncorrectable}}<div{{template "issueattr" (.Issue "uncorrectable")}}><span>Uncorrectable {{template "tip" "Sectors that could not be read even with error correction, found during the disk's offline scan. A sign of physical damage."}}</span><b>{{deref .Uncorrectable}}</b>{{template "issuenote" (.Issue "uncorrectable")}}</div>{{end}}
+    {{if .CRCErrors}}<div{{template "issueattr" (.Issue "crc")}}><span>CRC errors {{template "tip" "Transfer errors between disk and controller. Almost always a bad cable, connector or slot rather than the disk itself. The count never goes down – only an increase matters."}}</span><b>{{deref .CRCErrors}}</b>{{template "issuenote" (.Issue "crc")}}</div>{{end}}
+    {{if .ReportedUncorrect}}<div{{template "issueattr" (.Issue "reported")}}><span>Reported uncorrectable {{template "tip" "Read errors the disk reported to the computer because error correction failed (ATA 187). Data in these places may be damaged."}}</span><b>{{deref .ReportedUncorrect}}</b>{{template "issuenote" (.Issue "reported")}}</div>{{end}}
+    {{if .CommandTimeout}}<div{{template "issueattr" (.Issue "timeouts")}}><span>Command timeouts {{template "tip" "Commands the disk did not finish in time (ATA 188), e.g. because of power, cable or disk problems. Many Seagate disks report packed, harmless values here – only an increase matters."}}</span><b>{{deref .CommandTimeout}}</b>{{template "issuenote" (.Issue "timeouts")}}</div>{{end}}
+    {{if .SpinRetry}}<div{{template "issueattr" (.Issue "spin")}}><span>Spin retries {{template "tip" "Attempts the disk needed to spin up. Values above zero point to motor or power supply problems."}}</span><b>{{deref .SpinRetry}}</b>{{template "issuenote" (.Issue "spin")}}</div>{{end}}
+    {{if .PercentUsed}}<div{{template "issueattr" (.Issue "wear")}}><span>Wear (used) {{template "tip" "Share of the SSD's rated write endurance used up (manufacturer's estimate). 100 % does not mean failure, but the warranty endurance is used up."}}</span><b>{{deref .PercentUsed}} %</b>{{template "issuenote" (.Issue "wear")}}</div>{{end}}
+    {{if .AvailableSpare}}<div{{template "issueattr" (.Issue "spare")}}><span>Available spare {{template "tip" "Reserve blocks of the SSD that are still available to replace worn ones. When it drops to the minimum (threshold), the drive warns and may become read-only."}}</span><b>{{deref .AvailableSpare}} %{{if .SpareThreshold}} <small class="muted">(min {{deref .SpareThreshold}} %)</small>{{end}}</b>{{template "issuenote" (.Issue "spare")}}</div>{{end}}
+    {{if .MediaErrors}}<div{{template "issueattr" (.Issue "media")}}><span>Media errors {{template "tip" "Errors the NVMe drive could not correct – data integrity problems. Should stay at zero."}}</span><b>{{deref .MediaErrors}}</b>{{template "issuenote" (.Issue "media")}}</div>{{end}}
+    {{if .CriticalWarning}}<div{{template "issueattr" (.Issue "critical")}}><span>Critical warning {{template "tip" "NVMe critical warning bits: spare below threshold, temperature, reliability degraded, read-only mode or backup capacitor failure. Zero means none set."}}</span><b>{{deref .CriticalWarning}}</b>{{template "issuenote" (.Issue "critical")}}</div>{{end}}
+    {{if .UnsafeShutdowns}}<div{{template "issueattr" (.Issue "unsafe")}}><span>Unsafe shutdowns {{template "tip" "Times the disk lost power without being shut down properly (NVMe unsafe shutdowns, ATA 174/192). On HDDs ATA 192 is the power-off retract count – Seagate disks also count normal head parking there."}}</span><b>{{deref .UnsafeShutdowns}}</b>{{template "issuenote" (.Issue "unsafe")}}</div>{{end}}
     {{if .DataWrittenTB}}<div><span>Data written</span><b>{{deref .DataWrittenTB}} TB</b></div>{{end}}
   </div>
   {{if .Trends}}<div class="trends">{{range .Trends}}<figure class="trend">
@@ -334,7 +334,7 @@
   <dl>
     <dt>Manager</dt><dd>{{.Manager}}{{if .Source}} <span class="muted">({{.Source}})</span>{{end}}</dd>
     <dt>Pending</dt><dd>{{if .PendingCount}}<span class="badge st-warning">{{.PendingCount}}</span>{{if .SecurityCount}} <span class="badge st-warning">{{.SecurityCount}} security</span>{{end}}{{else}}<span class="badge st-ok">up to date</span>{{end}}</dd>
-    <dt>Reboot required</dt><dd>{{if .RebootRequired}}<span class="badge st-warning">yes</span>{{if .RebootReasons}} <span class="sub">{{join .RebootReasons ", "}}</span>{{end}}{{else}}no{{end}}</dd>
+    <dt>Reboot required {{template "tip" "Why Windows waits for a restart: Component Based Servicing – Windows updates or features were installed; Windows Update – installed updates are completed at the next start."}}</dt><dd>{{if .RebootRequired}}<span class="badge st-warning">yes</span>{{if .RebootReasons}} <span class="sub">{{join .RebootReasons ", "}}</span>{{end}}{{else}}no{{end}}</dd>
     <dt>Last search</dt><dd>{{fmtTime .LastSearch}}</dd>
     <dt>Last install</dt><dd>{{fmtTime .LastInstall}}</dd>
     {{if isSet .AutoUpdates}}<dt>Automatic updates</dt><dd>{{if derefB .AutoUpdates}}on{{else}}<span class="badge st-warning">off</span>{{end}} <span class="sub">{{.AutoUpdatesInfo}}</span></dd>{{end}}
@@ -480,8 +480,8 @@
     <dt>Device ID</dt><dd class="mono small">{{$dev.ID}}</dd>
     <dt>Enrolled</dt><dd>{{fmtTime $dev.EnrolledAt}}</dd>
     <dt>Last check-in</dt><dd>{{fmtTime $dev.LastSeenAt}} <span class="muted">({{ago $dev.LastSeenAt}})</span></dd>
-    {{if $dev.ClockSkewSec}}<dt>Clock offset</dt><dd>{{$dev.ClockSkewSec}} s</dd>{{end}}
-    <dt>Update ring</dt><dd>{{$dev.Ring}}</dd>
+    {{if $dev.ClockSkewSec}}<dt>Clock offset {{template "tip" "Difference between the device's clock and the server's at the last check-in. More than a few seconds points to a broken time sync."}}</dt><dd>{{$dev.ClockSkewSec}} s</dd>{{end}}
+    <dt>Update ring {{template "tip" "Which agent version this device gets: test – first to receive new versions; early – after test; stable – the rest. Each ring follows the latest version or a fixed one (Settings → Agent updates)."}}</dt><dd>{{$dev.Ring}}</dd>
     <dt>Target version</dt><dd>{{if $d.Target}}<span class="mono">{{$d.Target}}</span>{{else}}<span class="muted">stay on current</span>{{end}} <span class="sub">({{$d.TargetReason}})</span></dd>
     {{if $dev.UpdateState}}<dt>Update state</dt><dd>{{$dev.UpdateState}} {{$dev.UpdateTarget}} <span class="sub">{{fmtTime $dev.UpdateChangedAt}}</span>{{if $dev.UpdateError}}<div class="err-text small">{{$dev.UpdateError}}</div>{{end}}</dd>{{end}}
   </dl>

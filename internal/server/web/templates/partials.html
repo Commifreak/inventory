@@ -31,3 +31,6 @@
 <h3 class="changever">{{.Version}} <span class="sub">{{fmtDate .Date}}</span></h3>
 <ul class="changes">{{range .Entries}}{{$e := .}}<li>{{.Title}}{{with prURL $e.PR}} <a class="sub" href="{{.}}" target="_blank" rel="noopener">#{{$e.PR}}</a>{{end}}</li>{{end}}</ul>
 {{end}}{{end}}
+
+{{/* tip: an explanation shown on hover, focus or tap (app.js positions it). */}}
+{{define "tip"}}<span class="tip" tabindex="0" role="button" aria-label="Explanation: {{.}}" data-tip="{{.}}">i</span>{{end}}
