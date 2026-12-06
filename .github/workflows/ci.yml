@@ -64,6 +64,7 @@ jobs:
           "firewall:"; $sec.firewall | Format-Table name, enabled, active | Out-String
           "defender exclusions: $($sec.defender.exclusions -join ', ') / detections: $(@($sec.defender.detections).Count)"
           "time sync: $($r.sections.system.data.os.time_sync | ConvertTo-Json -Compress)"
+          "boot: $($r.sections.system.data.boot | ConvertTo-Json -Compress -Depth 4)"
           if ($p.ExitCode -ne 0) { exit 1 }
       - name: proxy
         shell: pwsh

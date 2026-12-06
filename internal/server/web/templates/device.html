@@ -78,6 +78,22 @@
       {{if .Hardware.UUID}}<dt>UUID</dt><dd class="mono small">{{.Hardware.UUID}}</dd>{{end}}
     </dl>
   </section>
+  {{with bootView .Boot .OS.Family}}{{$b := .}}
+  <section class="card">
+    <h2>Boot performance</h2>
+    {{if .Count}}<dl>
+      <dt>Last boot</dt><dd><b>{{fmtMs .Last.TotalMs}}</b> <span class="muted">({{fmtTime .Last.Time}}{{if .Last.AfterUpdate}}, finishing updates{{end}})</span>{{with .Phases}}<div class="sub">{{.}}</div>{{end}}</dd>
+      {{if gt .Count 1}}<dt>Median</dt><dd>{{.Median}} <span class="muted">(last {{.Count}} boots)</span></dd>{{end}}
+    </dl>
+    {{if gt .Count 1}}<figure class="trend"><figcaption><span>Boot duration (s)</span></figcaption>{{trendChart .Trend}}</figure>{{end}}{{end}}
+    {{with .Slowest}}<h3>Slowest at startup</h3>
+    <div class="tablewrap"><table class="compact"><tbody>
+      {{range .}}<tr><td>{{.Name}}{{if and .Kind (ne .Kind "unit")}} <span class="muted small">{{.Kind}}</span>{{end}}</td><td>{{.Time}}</td></tr>{{end}}
+    </tbody></table></div>
+    <p class="hint">{{$b.SlowestHint}}</p>{{end}}
+    {{if .FastStartup}}<p class="hint">Fast startup is on: shutting down and powering on resumes from hibernation and is not measured – mainly restarts appear here.</p>{{end}}
+  </section>
+  {{end}}
   <section class="card">
     <h2>Security</h2>
     <dl>

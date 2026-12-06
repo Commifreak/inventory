@@ -125,6 +125,8 @@ func newWebUI(s *Server) (*webUI, error) {
 			return id
 		},
 		"trendChart": trendChart,
+		"bootView":   bootView,
+		"fmtMs":      fmtMs,
 		"splitIPs":   splitIPs,
 		"prURL": func(n int) string {
 			if s.changelog.Repo == "" || n == 0 {

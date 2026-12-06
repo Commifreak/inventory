@@ -41,6 +41,8 @@
   the unified log (`log show` filtered on disk/I/O errors – slow, run incrementally since the
   last collection) for the "Disk errors" rule. Wait for a real Mac to test with (the macOS
   agent itself is not field-tested yet).
+- Boot performance alert ("boot takes longer than X s" or much slower than the device's median),
+  once real values show what is normal; macOS boot times (no reliable source yet).
 
 ## Decided against
 

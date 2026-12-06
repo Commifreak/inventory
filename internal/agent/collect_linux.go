@@ -117,6 +117,7 @@ func collectSystemLinux(ctx context.Context, _ *State) (any, []string, error) {
 		info.OS.Timezone = tz
 	}
 	info.OS.TimeSync = linuxTimeSync(ctx, "/")
+	info.Boot = linuxBootPerf(ctx)
 
 	// Hardware
 	hw := protocol.HardwareInfo{

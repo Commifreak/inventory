@@ -20,6 +20,39 @@ type SystemInfo struct {
 	Battery  []Battery    `json:"battery,omitempty"`
 	// PiPower is set on Raspberry Pi boards.
 	PiPower *PiPowerInfo `json:"pi_power,omitempty"`
+	// Boot performance as measured by the OS (Windows, Linux with systemd).
+	Boot *BootPerf `json:"boot,omitempty"`
+}
+
+// BootPerf lists the measured startups and what slowed the latest one.
+type BootPerf struct {
+	Boots []BootRecord `json:"boots,omitempty"` // newest first
+	// Slowest: Windows: what Windows flagged as slowing the latest measured
+	// boot (Diagnostics-Performance events 101-110, delay in ms); Linux: the
+	// units that took longest to start in the current boot.
+	Slowest []BootDelay `json:"slowest,omitempty"`
+	// FastStartup (Windows): shutdown + power on resumes from hibernation
+	// and is not measured as a boot.
+	FastStartup *bool `json:"fast_startup,omitempty"`
+}
+
+type BootRecord struct {
+	Time    time.Time   `json:"time"`     // start of the boot
+	TotalMs int64       `json:"total_ms"` // until usable (Windows incl. post boot phase)
+	Phases  []BootPhase `json:"phases,omitempty"`
+	// AfterUpdate (Windows): restart to finish installing updates.
+	AfterUpdate bool `json:"after_update,omitempty"`
+}
+
+type BootPhase struct {
+	Name string `json:"name"` // firmware, loader, kernel, initrd, userspace; Windows: main path, post boot
+	Ms   int64  `json:"ms"`
+}
+
+type BootDelay struct {
+	Name string `json:"name"`
+	Kind string `json:"kind,omitempty"` // app, driver, service, device, unit, …
+	Ms   int64  `json:"ms"`             // delay (Windows) or start time (Linux)
 }
 
 type OSInfo struct {
