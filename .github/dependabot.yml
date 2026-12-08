@@ -1,5 +1,5 @@
 # Weekly dependency updates, one grouped pull request per ecosystem.
-# Docker base images use moving tags (golang:1.26-bookworm, debian:bookworm-slim,
+# Docker base images use moving tags (golang:1.26-bookworm/-trixie, debian:trixie-slim,
 # distroless) and pick up fixes with every build, so they are not listed here.
 version: 2
 updates:
