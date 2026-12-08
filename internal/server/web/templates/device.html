@@ -101,7 +101,7 @@
     <dl>
       {{with .Security.SecureBoot}}
         <dt>Secure Boot</dt><dd>{{if not .Supported}}<span class="muted">not available (legacy BIOS or no UEFI variables)</span>{{else if .Enabled}}<span class="badge st-ok">enabled</span>{{else}}<span class="badge st-warning">disabled</span>{{end}}</dd>
-        {{if .Supported}}
+        {{if and .Supported (or (isSet .DBHasWindowsUEFICA2023) (isSet .KEKHas2023) (isSet .DBHasMicrosoftUEFICA2023) (isSet .DBHasOptionROMCA2023) .ServicingStatus .Error)}}
         <dt>2023 certificates {{template "tip" "Microsoft's Secure Boot certificates from 2011 expire in 2026. Windows Update adds the 2023 successors to the firmware (KEK and the allowed-signature database DB) and switches to a boot manager signed with them. Without them the device gets no further Secure Boot or boot manager updates. Microsoft UEFI CA and Option ROM CA are only needed for non-Windows boot loaders (e.g. Linux) and add-in card firmware."}}</dt><dd>
           {{if isSet .DBHasWindowsUEFICA2023}}Windows UEFI CA 2023 {{template "yesno" derefB .DBHasWindowsUEFICA2023}}<br>{{end}}
           {{if isSet .KEKHas2023}}KEK CA 2023 {{template "yesno" derefB .KEKHas2023}}<br>{{end}}
