@@ -17,6 +17,18 @@ import (
 // collectUpdatesLinux reports pending package updates. It only reads the
 // package manager caches and never refreshes them (no changes to the system).
 func collectUpdatesLinux(ctx context.Context, _ *State) (any, []string, error) {
+	v, warns, err := packageUpdates(ctx)
+	if err != nil {
+		return v, warns, err
+	}
+	if u, ok := v.(protocol.UpdatesData); ok {
+		u.Firmware = linuxFirmware(ctx)
+		return u, warns, nil
+	}
+	return v, warns, nil
+}
+
+func packageUpdates(ctx context.Context) (any, []string, error) {
 	switch {
 	case hasCmd("apt-get") && hasCmd("dpkg-query"):
 		return aptUpdates(ctx)

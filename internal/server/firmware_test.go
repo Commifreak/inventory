@@ -1,0 +1,79 @@
+package server
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/commifreak/inventory/internal/protocol"
+)
+
+func TestFirmwareRules(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := context.Background()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "NAS", OS: "linux", Arch: "amd64", HardwareID: "HW"})
+	now := time.Now()
+	fw := &protocol.FirmwareInfo{MetadataUpdated: now.AddDate(0, 0, -40),
+		Devices: []protocol.FirmwareDevice{
+			{Name: "System Firmware", Vendor: "LENOVO", Version: "0.1.47", Updatable: true,
+				Update: &protocol.FirmwareRelease{Version: "0.1.52", Urgency: "high", Released: now.AddDate(0, 0, -10), Issues: []string{"CVE-2025-1234"}, Summary: "System firmware"}},
+			{Name: "WD Blue SN570", Version: "234110WD", Updatable: true, Update: &protocol.FirmwareRelease{Version: "234200WD", Urgency: "medium"}},
+			{Name: "TPM", Version: "7.2.3.1"}},
+		History: []protocol.FirmwareHistory{
+			{Name: "WD Blue SN570", Version: "234110WD", State: "failed", Error: "device did not come back", Time: now.AddDate(0, 0, -2)},
+			{Name: "Dock", Version: "2.0", State: "success", Time: now.AddDate(0, 0, -3)},
+			{Name: "Dock", Version: "2.0", State: "failed", Time: now.AddDate(0, 0, -4)},
+			{Name: "Old", Version: "1.0", State: "failed", Time: now.AddDate(0, 0, -60)}}}
+	sys := protocol.SystemInfo{OS: protocol.OSInfo{Family: "linux", Name: "Ubuntu 26.04"}, Security: protocol.SecurityInfo{HSI: &protocol.HSIInfo{Level: "HSI:1", RuntimeIssue: true,
+		Attributes: []protocol.HSIAttribute{{ID: "org.fwupd.hsi.Uefi.SecureBoot", Name: "UEFI secure boot", Level: 1, Result: "enabled", Success: true},
+			{ID: "org.fwupd.hsi.Iommu", Name: "IOMMU", Level: 2, Result: "not-found"}}}}}
+	rep := protocol.Report{AgentVersion: "0.0.9", Sections: map[string]protocol.Section{
+		protocol.CollectUpdates: {CollectedAt: now, Data: protocol.UpdatesData{Manager: "apt", Firmware: fw}},
+		protocol.CollectSystem:  {CollectedAt: now, Data: sys}}}
+	if code := postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, rep, nil); code != 200 {
+		t.Fatalf("report: %d", code)
+	}
+	s.runAlerts(ctx, nil)
+	got := map[string]string{}
+	open, _ := s.store.OpenAlertsForDevice(ctx, er.DeviceID)
+	for _, a := range open {
+		if strings.HasPrefix(a.Rule, "firmware_") {
+			got[a.Rule+"/"+a.Subject] = a.Message
+		}
+	}
+	if len(got) != 1 || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "to 234110WD failed on") || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "device did not come back") {
+		t.Fatalf("default firmware alerts: %v", got)
+	}
+
+	as := s.alertSettings(ctx)
+	as.Rules["firmware_update_available"] = RuleConfig{Enabled: true, Severity: SevWarning}
+	_ = s.store.PutSetting(ctx, setAlerts, as)
+	s.runAlerts(ctx, nil)
+	open, _ = s.store.OpenAlertsForDevice(ctx, er.DeviceID)
+	var avail []string
+	for _, a := range open {
+		if a.Rule == "firmware_update_available" {
+			avail = append(avail, a.Message)
+		}
+	}
+	if len(avail) != 1 || !strings.Contains(avail[0], "System Firmware: firmware 0.1.52 available (high urgency, fixes CVE-2025-1234), installed 0.1.47") {
+		t.Fatalf("available: %v", avail)
+	}
+
+	adm, _ := login(t, ts, "admin", "initial-password-1")
+	adm.post("/account/password", map[string][]string{"current": {"initial-password-1"}, "new": {"changed-password-1"}, "confirm": {"changed-password-1"}})
+	_, p := adm.get("/devices/" + er.DeviceID + "?tab=updates")
+	for _, w := range []string{"Firmware <span class=\"sub\">(fwupd)</span>", "0.1.52", "CVE-2025-1234", "not updatable via fwupd", "days old – is fwupd-refresh.timer enabled?", "device did not come back"} {
+		if !strings.Contains(p, w) {
+			t.Errorf("updates tab lacks %q", w)
+		}
+	}
+	_, p = adm.get("/devices/" + er.DeviceID + "?tab=overview")
+	for _, w := range []string{"Platform security", "HSI:1", "runtime issue", "1 of 2 checks passed", "IOMMU"} {
+		if !strings.Contains(p, w) {
+			t.Errorf("overview lacks %q", w)
+		}
+	}
+}
