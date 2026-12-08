@@ -97,7 +97,8 @@ software 12 h, autostart 12 h, events 4 h.
   boot that has any, with its date, or says that nothing was flagged – plus whether fast startup is on, since shutdown + power on is then a resume and not
   measured; Windows Server has no such log; Linux: systemd's "Startup finished" messages of PID 1 from the journal (90 days) with
   firmware/loader/kernel/initrd/userspace and the slowest units of the current boot from
-  `systemd-analyze blame`; up to 20 boots, shown as a card with trend on the Overview tab, no
+  `systemd-analyze blame` (only units whose last activation began before the boot finished – blame
+  reports the latest activation, so later timer runs or restarts would show up); up to 20 boots, shown as a card with trend on the Overview tab, no
   alert); hardware (vendor, model, serial, UUID, BIOS, board,
   CPU, memory, virtual); volumes with usage; network adapters (IPs, MAC, gateway,
   DNS, DHCP, Wi-Fi SSID; IPv6 addresses labelled temporary/stable/DHCPv6/static/deprecated –

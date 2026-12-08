@@ -99,8 +99,9 @@ func parseStartupJournal(out string) []protocol.BootRecord {
 	return boots
 }
 
-// parseBlame reads "systemd-analyze blame" ("1min 2.345s foo.service").
-func parseBlame(out string) []protocol.BootDelay {
+// parseBlame reads "systemd-analyze blame" ("1min 2.345s foo.service"),
+// up to limit entries.
+func parseBlame(out string, limit int) []protocol.BootDelay {
 	var d []protocol.BootDelay
 	for _, l := range strings.Split(out, "\n") {
 		f := strings.Fields(l)
@@ -110,11 +111,41 @@ func parseBlame(out string) []protocol.BootDelay {
 		if ms, ok := parseSystemdSpan(strings.Join(f[:len(f)-1], " ")); ok {
 			d = append(d, protocol.BootDelay{Name: f[len(f)-1], Kind: "unit", Ms: ms})
 		}
-		if len(d) == maxSlowest {
+		if len(d) == limit {
 			break
 		}
 	}
 	return d
+}
+
+// bootUnits keeps the units whose last activation began during the boot:
+// blame reports the latest activation of each unit, so services started
+// or restarted later (timers, self-updates) would show up otherwise. show is
+// "systemctl show -p Id,InactiveExitTimestampMonotonic <units>", finish the
+// manager's FinishTimestampMonotonic (µs).
+func bootUnits(d []protocol.BootDelay, show string, finish int64) []protocol.BootDelay {
+	started := map[string]int64{}
+	id := ""
+	for _, l := range strings.Split(show, "\n") {
+		k, v, _ := strings.Cut(strings.TrimSpace(l), "=")
+		switch k {
+		case "Id":
+			id = v
+		case "InactiveExitTimestampMonotonic":
+			n, _ := strconv.ParseInt(v, 10, 64)
+			started[id] = n
+		}
+	}
+	var out []protocol.BootDelay
+	for _, u := range d {
+		if t, ok := started[u.Name]; ok && t > 0 && t <= finish {
+			out = append(out, u)
+		}
+		if len(out) == maxSlowest {
+			break
+		}
+	}
+	return out
 }
 
 // diagPerfKinds names the Diagnostics-Performance degradation events.

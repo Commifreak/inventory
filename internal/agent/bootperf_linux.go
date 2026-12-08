@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"strconv"
+	"strings"
 
 	"github.com/commifreak/inventory/internal/protocol"
 )
@@ -29,10 +31,30 @@ func linuxBootPerf(ctx context.Context) *protocol.BootPerf {
 		}
 	}
 	if out, err := runCmd(ctx, "systemd-analyze", "blame", "--no-pager"); err == nil {
-		bp.Slowest = parseBlame(out)
+		bp.Slowest = slowestBootUnits(ctx, parseBlame(out, 40))
 	}
 	if len(bp.Boots) == 0 && len(bp.Slowest) == 0 {
 		return nil
 	}
 	return bp
+}
+
+// slowestBootUnits drops units activated after the boot finished; without
+// the timestamps it keeps blame's order.
+func slowestBootUnits(ctx context.Context, d []protocol.BootDelay) []protocol.BootDelay {
+	fallback := d[:min(len(d), maxSlowest)]
+	fin, err := runCmd(ctx, "systemctl", "show", "-p", "FinishTimestampMonotonic", "--value")
+	finish, _ := strconv.ParseInt(strings.TrimSpace(fin), 10, 64)
+	if err != nil || finish <= 0 || len(d) == 0 {
+		return fallback
+	}
+	args := []string{"show", "-p", "Id,InactiveExitTimestampMonotonic"}
+	for _, u := range d {
+		args = append(args, u.Name)
+	}
+	show, err := runCmd(ctx, "systemctl", args...)
+	if err != nil {
+		return fallback
+	}
+	return bootUnits(d, show, finish)
 }
