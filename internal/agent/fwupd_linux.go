@@ -2,7 +2,9 @@ package agent
 
 import (
 	"context"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/commifreak/inventory/internal/protocol"
 )
@@ -21,30 +23,33 @@ func fwupdmgr(ctx context.Context, command string) (string, error) {
 // linuxFirmware collects devices, available updates, metadata age and
 // history from fwupd; nil without fwupd. The agent never refreshes the
 // metadata (fwupd-refresh.timer does) and never installs anything.
-func linuxFirmware(ctx context.Context) *protocol.FirmwareInfo {
+func linuxFirmware(ctx context.Context) (*protocol.FirmwareInfo, []string) {
 	if !hasCmd("fwupdmgr") {
-		return nil
+		return nil, nil
 	}
+	var warns []string
 	fi := &protocol.FirmwareInfo{}
 	devOut, err := fwupdmgr(ctx, "get-devices")
 	if err != nil && !strings.Contains(devOut, "{") {
 		fi.Error = err.Error()
-		return fi
+		return fi, nil
 	}
 	// get-updates exits with 2 when there is nothing to do.
 	updOut, _ := fwupdmgr(ctx, "get-updates")
 	if fi.Devices, err = fwupdDevices(devOut, updOut); err != nil {
 		fi.Error = err.Error()
-		return fi
+		return fi, nil
 	}
-	if out, err := fwupdmgr(ctx, "get-remotes"); err == nil {
-		t, enabled := fwupdRemotes(out)
+	if out, err := fwupdmgr(ctx, "get-remotes"); err == nil || strings.Contains(out, "{") {
+		t, enabled := fwupdRemotes(out, fileModTime)
 		fi.MetadataUpdated, fi.NoRemote = t, !enabled
+	} else {
+		warns = append(warns, "fwupd remotes: "+err.Error())
 	}
 	if out, err := fwupdmgr(ctx, "get-history"); err == nil || strings.Contains(out, "{") {
 		fi.History = fwupdHistory(out)
 	}
-	return fi
+	return fi, warns
 }
 
 // linuxHSI reads fwupd's Host Security ID; nil without fwupd or where it is
@@ -58,4 +63,12 @@ func linuxHSI(ctx context.Context) *protocol.HSIInfo {
 		return nil
 	}
 	return fwupdSecurity(out)
+}
+
+// fileModTime returns the modification time of a file (zero if missing).
+func fileModTime(path string) time.Time {
+	if st, err := os.Stat(path); err == nil {
+		return st.ModTime()
+	}
+	return time.Time{}
 }
