@@ -43,23 +43,10 @@ func TestFirmwareRules(t *testing.T) {
 			got[a.Rule+"/"+a.Subject] = a.Message
 		}
 	}
-	if len(got) != 1 || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "to 234110WD failed on") || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "device did not come back") {
+	// Both rules are on by default; only the high urgency update alerts.
+	if len(got) != 2 || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "to 234110WD failed on") || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "device did not come back") ||
+		!strings.Contains(got["firmware_update_available/System Firmware"], "System Firmware: firmware 0.1.52 available (high urgency, fixes CVE-2025-1234), installed 0.1.47") {
 		t.Fatalf("default firmware alerts: %v", got)
-	}
-
-	as := s.alertSettings(ctx)
-	as.Rules["firmware_update_available"] = RuleConfig{Enabled: true, Severity: SevWarning}
-	_ = s.store.PutSetting(ctx, setAlerts, as)
-	s.runAlerts(ctx, nil)
-	open, _ = s.store.OpenAlertsForDevice(ctx, er.DeviceID)
-	var avail []string
-	for _, a := range open {
-		if a.Rule == "firmware_update_available" {
-			avail = append(avail, a.Message)
-		}
-	}
-	if len(avail) != 1 || !strings.Contains(avail[0], "System Firmware: firmware 0.1.52 available (high urgency, fixes CVE-2025-1234), installed 0.1.47") {
-		t.Fatalf("available: %v", avail)
 	}
 
 	adm, _ := login(t, ts, "admin", "initial-password-1")

@@ -175,7 +175,7 @@ an event with host, OS, agent version, token name and IP, mailed to the area's r
 SMART failed / reallocated sectors and NVMe media errors (new within 7 days, or disk first reported with them – a stable old count does not alert forever) / pending / offline uncorrectable / interface CRC errors increasing (compared with the SMART history) / unexpected power losses increasing (NVMe unsafe shutdowns, ATA 174/192; on HDDs ATA 192 counts at most as much as the power cycle count grew, since Seagate drives also count normal head parking there) / disk error counters increasing (reported uncorrectable 187, command timeouts 188, spin retries 10) / temperature / SSD wear (NVMe, SATA/SAS) /
 SSD critical warning (NVMe flags; available spare of NVMe and SATA SSDs), low disk space, update failed, updates pending too long, update
 check failing, reboot pending too long, firmware update failed (fwupd history: the latest attempt per device failed within 30 days; on by
-default), important firmware update available (fwupd urgency high/critical; off by default), OS end of support (endoflife.date incl. Windows LTSC/IoT LTSC cycles, fetched daily and
+default), important firmware update available (fwupd urgency high/critical; on by default), OS end of support (endoflife.date incl. Windows LTSC/IoT LTSC cycles, fetched daily and
 cached in DATA_DIR/eol, no built-in table), Office/Visio/Project (perpetual releases) end of support
 (detected from the software inventory; endoflife.date "office";
 Microsoft 365 Apps excluded; the UI warns when endoflife.date could not
