@@ -47,6 +47,8 @@ type RuleDef struct {
 var RuleCatalog = []RuleDef{
 	{ID: "offline", Group: "Agent", Title: "Device offline", Description: "No check-in for longer than the given time. Can be overridden per device.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Offline for", "hours", 168}}},
+	{ID: "device_enrolled", Group: "Agent", Title: "New device enrolled", Description: "A device enrolled with an enrollment token within the given time – a new device, or a known one whose agent was installed again (re-enrolled). Off by default.",
+		DefaultEnabled: false, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 24}}},
 	{ID: "agent_update_failed", Group: "Agent", Title: "Agent update failed", Description: "The agent could not install a new version.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning},
 
@@ -600,6 +602,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		{"autostart_added", protocol.EventAutostartAdded, "new autostart entry/entries", true},
 		{"defender_exclusion_added", protocol.EventDefenderExclusion, "new Defender exclusion(s)", true},
 		{"software_installed", protocol.EventSoftwareInstalled, "newly installed program(s)", true},
+		{"device_enrolled", protocol.EventDeviceEnrolled, "enrollment(s)", true},
 	} {
 		rc, on := rule(it.rule)
 		if !on {

@@ -117,6 +117,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// Only devices of the token's area are recognised (no takeover across areas).
 	d, err := s.store.FindDeviceByIdentity(ctx, tok.AreaID, id.HardwareID, id.MachineID)
+	reenrolled := err == nil
 	switch {
 	case err == nil:
 		if err := s.store.ReEnrollDevice(ctx, d.ID, hashToken(secret), id.Hostname, id.OS, id.Arch, req.AgentVersion, tok.ID); err != nil {
@@ -140,6 +141,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.store.UseToken(ctx, tok.ID)
 	_ = s.store.Checkin(ctx, d.ID, time.Now(), ip, id.Hostname, req.AgentVersion, id.HardwareID, id.MachineID, time.Time{}, 0)
+	s.enrollEvent(ctx, d.ID, reenrolled, id, req.AgentVersion, tok.Name, ip)
 	writeJSON(w, http.StatusOK, protocol.EnrollResponse{DeviceID: d.ID, Credential: d.ID + "." + secret, Config: s.collectionConfig(ctx)})
 }
 
@@ -415,4 +417,28 @@ func sanitizeDiagnostics(d protocol.AgentDiagnostics) protocol.AgentDiagnostics 
 		d.Log[i].Level = clip(d.Log[i].Level)
 	}
 	return d
+}
+
+// enrollEvent records an enrollment as an event for the "device_enrolled"
+// rule and evaluates the device's alerts right away. reenrolled: the device
+// was known (same hardware in the token's area).
+func (s *Server) enrollEvent(ctx context.Context, deviceID string, reenrolled bool, id protocol.Identity, agentVersion, tokenName, ip string) {
+	now := time.Now()
+	msg := fmt.Sprintf("New device enrolled: %s (%s/%s, agent %s) with token %q from %s", id.Hostname, id.OS, id.Arch, agentVersion, tokenName, ip)
+	if reenrolled {
+		msg = fmt.Sprintf("Device re-enrolled (agent installed again): %s (%s/%s, agent %s) with token %q from %s", id.Hostname, id.OS, id.Arch, agentVersion, tokenName, ip)
+	}
+	tx, err := s.store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return
+	}
+	defer tx.Rollback()
+	if _, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: deviceID, Key: fmt.Sprintf("enroll|%d", now.UnixNano()), Kind: protocol.EventDeviceEnrolled,
+		Time: now, Source: "inventory", Message: truncate(msg, 4000), ReceivedAt: now}); err != nil {
+		s.log.Error("enrollment event", "device", deviceID, "err", err)
+		return
+	}
+	if tx.Commit() == nil {
+		s.kickAlerts(deviceID)
+	}
 }
