@@ -26,7 +26,7 @@ func TestFirmwareRules(t *testing.T) {
 			{Name: "Dock", Version: "2.0", State: "success", Time: now.AddDate(0, 0, -3)},
 			{Name: "Dock", Version: "2.0", State: "failed", Time: now.AddDate(0, 0, -4)},
 			{Name: "Old", Version: "1.0", State: "failed", Time: now.AddDate(0, 0, -60)}}}
-	sys := protocol.SystemInfo{OS: protocol.OSInfo{Family: "linux", Name: "Ubuntu 26.04"}, Security: protocol.SecurityInfo{HSI: &protocol.HSIInfo{Level: "HSI:1", RuntimeIssue: true,
+	sys := protocol.SystemInfo{OS: protocol.OSInfo{Family: "linux", Name: "Ubuntu 26.04"}, Security: protocol.SecurityInfo{SecureBoot: &protocol.SecureBootInfo{Supported: true}, HSI: &protocol.HSIInfo{Level: "HSI:1", RuntimeIssue: true,
 		Attributes: []protocol.HSIAttribute{{ID: "org.fwupd.hsi.Uefi.SecureBoot", Name: "UEFI secure boot", Level: 1, Result: "enabled", Success: true},
 			{ID: "org.fwupd.hsi.Iommu", Name: "IOMMU", Level: 2, Result: "not-found"}}}}}
 	rep := protocol.Report{AgentVersion: "0.0.9", Sections: map[string]protocol.Section{
@@ -61,6 +61,9 @@ func TestFirmwareRules(t *testing.T) {
 		}
 	}
 	_, p = adm.get("/devices/" + er.DeviceID + "?tab=overview")
+	if strings.Contains(p, "2023 certificates") {
+		t.Error("empty 2023 certificates row")
+	}
 	for _, w := range []string{"Platform security", "HSI:1", "runtime issue", "1 of 2 checks passed", "IOMMU"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("overview lacks %q", w)
