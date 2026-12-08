@@ -118,6 +118,7 @@ func collectSystemLinux(ctx context.Context, _ *State) (any, []string, error) {
 	}
 	info.OS.TimeSync = linuxTimeSync(ctx, "/")
 	info.Boot = linuxBootPerf(ctx)
+	info.Security.HSI = linuxHSI(ctx)
 
 	// Hardware
 	hw := protocol.HardwareInfo{

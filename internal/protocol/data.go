@@ -230,6 +230,36 @@ type SecurityInfo struct {
 	// Firewall profiles (Windows: Domain/Private/Public; macOS: application
 	// firewall). Nil if not collected (Linux).
 	Firewall []FirewallProfile `json:"firewall,omitempty"`
+	// HSI is fwupd's Host Security ID (Linux).
+	HSI *HSIInfo `json:"hsi,omitempty"`
+}
+
+// HSIInfo is fwupd's platform security level (HSI:0 to HSI:4) with the
+// checks behind it; "!" marks runtime issues (e.g. tainted kernel).
+type HSIInfo struct {
+	Level        string         `json:"level"` // "HSI:1"
+	RuntimeIssue bool           `json:"runtime_issue,omitempty"`
+	Version      string         `json:"version,omitempty"` // fwupd version
+	Attributes   []HSIAttribute `json:"attributes,omitempty"`
+}
+
+// Passed counts the checks that succeeded.
+func (h HSIInfo) Passed() int {
+	n := 0
+	for _, a := range h.Attributes {
+		if a.Success {
+			n++
+		}
+	}
+	return n
+}
+
+type HSIAttribute struct {
+	ID      string `json:"id"` // org.fwupd.hsi.Uefi.SecureBoot
+	Name    string `json:"name,omitempty"`
+	Level   int    `json:"level,omitempty"` // HSI level the check belongs to; 0 = runtime
+	Result  string `json:"result,omitempty"`
+	Success bool   `json:"success"`
 }
 
 // AntivirusProduct is an antivirus product known to the Security Center.
@@ -478,6 +508,44 @@ type UpdatesData struct {
 	Services        []ServiceState       `json:"services,omitempty"`
 	History         []UpdateHistoryEntry `json:"history,omitempty"`
 	SearchError     string               `json:"search_error,omitempty"`
+	// Firmware via fwupd (Linux); nil without fwupd.
+	Firmware *FirmwareInfo `json:"firmware,omitempty"`
+}
+
+// FirmwareInfo is what fwupd knows about the device's firmware. The agent
+// never refreshes the metadata (fwupd-refresh.timer does) and never flashes.
+type FirmwareInfo struct {
+	Devices []FirmwareDevice `json:"devices,omitempty"`
+	// MetadataUpdated: newest metadata of an enabled download remote (LVFS);
+	// zero if none is enabled – updates cannot be found then.
+	MetadataUpdated time.Time         `json:"metadata_updated,omitzero"`
+	NoRemote        bool              `json:"no_remote,omitempty"`
+	History         []FirmwareHistory `json:"history,omitempty"` // newest first
+	Error           string            `json:"error,omitempty"`
+}
+
+type FirmwareDevice struct {
+	Name      string           `json:"name"`
+	Vendor    string           `json:"vendor,omitempty"`
+	Version   string           `json:"version,omitempty"`
+	Updatable bool             `json:"updatable,omitempty"`
+	Update    *FirmwareRelease `json:"update,omitempty"` // newest available update
+}
+
+type FirmwareRelease struct {
+	Version  string    `json:"version"`
+	Summary  string    `json:"summary,omitempty"`
+	Urgency  string    `json:"urgency,omitempty"` // low, medium, high, critical
+	Released time.Time `json:"released,omitzero"`
+	Issues   []string  `json:"issues,omitempty"` // CVEs
+}
+
+type FirmwareHistory struct {
+	Name    string    `json:"name"`
+	Version string    `json:"version,omitempty"` // version installed (or attempted)
+	State   string    `json:"state"`             // success, failed, failed-transient, needs-reboot, pending
+	Error   string    `json:"error,omitempty"`
+	Time    time.Time `json:"time,omitzero"`
 }
 
 type PendingUpdate struct {

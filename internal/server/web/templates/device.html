@@ -113,6 +113,10 @@
           {{if .Error}}<span class="warn-text">{{.Error}}</span>{{end}}
         </dd>{{end}}
       {{end}}
+      {{with .Security.HSI}}<dt>Platform security {{template "tip" "fwupd's Host Security ID: how well firmware and platform protect against attacks. HSI:0 – basic protections missing; HSI:1 – the critical ones in place; HSI:2 to HSI:4 – increasingly strong protections (IOMMU, Boot Guard, memory encryption). Many consumer devices only reach HSI:0 or 1. Failed checks show what is missing, often a firmware setting. A runtime issue (!) is e.g. a tainted kernel."}}</dt><dd><span class="badge st-info">{{.Level}}</span>{{if .RuntimeIssue}} <span class="badge st-warning">runtime issue</span>{{end}}
+        {{with .Attributes}}<details class="hsi"><summary>{{$.Data.Sys.Security.HSI.Passed}} of {{len .}} checks passed</summary><ul class="hsilist">
+        {{range .}}<li{{if not .Success}} class="warn-text"{{end}}>{{if .Success}}✓{{else}}✗{{end}} {{.Name}} <span class="sub">{{if .Level}}HSI:{{.Level}}{{else}}runtime{{end}}{{with .Result}} · {{.}}{{end}}</span></li>{{end}}
+        </ul></details>{{end}}</dd>{{end}}
       {{with .Security.TPM}}<dt>TPM {{template "tip" "Trusted Platform Module: a security chip that protects keys, e.g. for BitLocker and Windows Hello. Windows 11 requires TPM 2.0."}}</dt><dd>{{if .Present}}{{.Version}}{{else}}<span class="muted">none</span>{{end}}</dd>{{end}}
       {{with .Security.Defender}}
         <dt>Defender {{template "tip" "Mode Normal: Defender actively protects. Passive: another antivirus is registered and scans; Defender only scans on demand. Tamper protection stops malware and users from turning protection off."}}</dt><dd>{{if not .Present}}<span class="muted">not present</span>{{else}}
@@ -359,6 +363,23 @@
   </table></div>
   {{else}}<p class="muted">No pending updates.</p>{{end}}
 </section>
+
+{{with .Firmware}}
+<section class="card">
+  <h2>Firmware <span class="sub">(fwupd)</span> {{template "tip" "Firmware of the system and its components (BIOS/UEFI, SSDs, docks, Thunderbolt, …) as fwupd sees it. Updates come from the LVFS (Linux Vendor Firmware Service) – only devices whose vendor publishes there can be updated this way. Urgency is the vendor's rating; high and critical often fix security issues."}}</h2>
+  {{if .Error}}<p class="warn-text">fwupd could not be queried: {{.Error}}</p>{{else}}
+  {{if .Devices}}<div class="tablewrap"><table class="compact"><thead><tr><th>Device</th><th>Version</th><th>Update</th></tr></thead><tbody>
+  {{range .Devices}}<tr><td>{{.Name}}{{if .Vendor}} <span class="sub">{{.Vendor}}</span>{{end}}</td><td class="mono small">{{.Version}}</td>
+    <td>{{with .Update}}<span class="mono small">{{.Version}}</span>{{if or (eq .Urgency "high") (eq .Urgency "critical")}} <span class="badge st-warning">{{.Urgency}}</span>{{else if .Urgency}} <span class="badge">{{.Urgency}}</span>{{end}}{{if not .Released.IsZero}} <span class="sub">{{fmtDate .Released}}</span>{{end}}{{with .Issues}}<div class="sub">fixes {{join . ", "}}</div>{{end}}{{with .Summary}}<div class="sub">{{.}}</div>{{end}}{{else}}{{if .Updatable}}<span class="muted">up to date</span>{{else}}<span class="muted">not updatable via fwupd</span>{{end}}{{end}}</td></tr>{{end}}
+  </tbody></table></div>{{else}}<p class="muted">fwupd knows no devices with firmware.</p>{{end}}
+  <p class="hint">{{if .NoRemote}}<span class="warn-text">No download remote (LVFS) is enabled – fwupd cannot find updates.</span>{{else if .MetadataUpdated.IsZero}}Age of the LVFS metadata unknown.{{else}}LVFS metadata from {{fmtDate .MetadataUpdated}}{{if gt (daysSince .MetadataUpdated) 14}} <span class="warn-text">({{daysSince .MetadataUpdated}} days old – is fwupd-refresh.timer enabled?)</span>{{end}}.{{end}} Inventory only reads: install updates with <code>fwupdmgr update</code>.</p>
+  {{with .History}}<h3>Firmware history</h3>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Date</th><th>Device</th><th>Version</th><th>Result</th></tr></thead><tbody>
+  {{range .}}<tr class="{{if hasPrefix .State "failed"}}rowwarn{{end}}"><td class="nowrap">{{fmtTime .Time}}</td><td>{{.Name}}</td><td class="mono small">{{.Version}}</td>
+    <td>{{if eq .State "success"}}<span class="badge st-ok">success</span>{{else if hasPrefix .State "failed"}}<span class="badge st-critical">{{.State}}</span>{{else}}<span class="badge">{{.State}}</span>{{end}}{{with .Error}}<div class="sub">{{.}}</div>{{end}}</td></tr>{{end}}
+  </tbody></table></div>{{end}}
+  {{end}}
+</section>{{end}}
 
 {{if .History}}
 <section class="card">

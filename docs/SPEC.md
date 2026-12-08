@@ -108,7 +108,7 @@ software 12 h, autostart 12 h, events 4 h.
 - **Security:** Defender (state, passive mode, signature age, tamper protection);
   Secure Boot with presence of the 2023 certificates (Windows UEFI CA 2023,
   Microsoft UEFI CA 2023, Option ROM CA 2023, KEK 2K CA 2023) and Windows
-  servicing status; TPM; activation; BitLocker/LUKS/FileVault; battery health.
+  servicing status; TPM; fwupd Host Security ID (Linux: HSI level, runtime issue, the checks behind it); activation; BitLocker/LUKS/FileVault; battery health.
 - **SMART:** smartctl (embedded on Windows, system package on Linux, Homebrew on
   macOS), fallback to the Windows storage API – also per disk when smartctl cannot read
   it (NVMe behind Intel RST/VMD, driver `iaStorVD`, passes no NVMe commands through); system disk flagged; external
@@ -141,6 +141,9 @@ software 12 h, autostart 12 h, events 4 h.
   last search/install, reboot pending, WSUS, services); apt/dnf/zypper/pacman
   (pending, security, last refresh/install, unattended upgrades, reboot required,
   apt history); macOS softwareupdate. Read only – caches are not refreshed.
+  Linux firmware via fwupd (`fwupdmgr --json`): devices with version and whether fwupd can update
+  them, the newest available update (urgency, date, CVEs), age of the LVFS metadata (the agent never
+  runs `fwupdmgr refresh` – fwupd-refresh.timer does – and never flashes), firmware update history.
 - **Software:** Windows Uninstall registry (machine, 32/64-bit, loaded user hives;
   never `Win32_Product`), dpkg/rpm/pacman, snap, flatpak, macOS applications.
 - **Autostart:** Run/RunOnce (with Task Manager enabled state), startup folders,
@@ -171,7 +174,8 @@ device offline (default 7 days, per-device override), agent update failed, new d
 an event with host, OS, agent version, token name and IP, mailed to the area's recipients),
 SMART failed / reallocated sectors and NVMe media errors (new within 7 days, or disk first reported with them – a stable old count does not alert forever) / pending / offline uncorrectable / interface CRC errors increasing (compared with the SMART history) / unexpected power losses increasing (NVMe unsafe shutdowns, ATA 174/192; on HDDs ATA 192 counts at most as much as the power cycle count grew, since Seagate drives also count normal head parking there) / disk error counters increasing (reported uncorrectable 187, command timeouts 188, spin retries 10) / temperature / SSD wear (NVMe, SATA/SAS) /
 SSD critical warning (NVMe flags; available spare of NVMe and SATA SSDs), low disk space, update failed, updates pending too long, update
-check failing, reboot pending too long, OS end of support (endoflife.date incl. Windows LTSC/IoT LTSC cycles, fetched daily and
+check failing, reboot pending too long, firmware update failed (fwupd history: the latest attempt per device failed within 30 days; on by
+default), important firmware update available (fwupd urgency high/critical; on by default), OS end of support (endoflife.date incl. Windows LTSC/IoT LTSC cycles, fetched daily and
 cached in DATA_DIR/eol, no built-in table), Office/Visio/Project (perpetual releases) end of support
 (detected from the software inventory; endoflife.date "office";
 Microsoft 365 Apps excluded; the UI warns when endoflife.date could not

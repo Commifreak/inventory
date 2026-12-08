@@ -95,6 +95,10 @@ var RuleCatalog = []RuleDef{
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Failing for", "days", 3}}},
 	{ID: "reboot_pending", Group: "Updates", Title: "Reboot pending too long", Description: "A reboot is required for longer than the given time.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Pending for", "days", 7}}},
+	{ID: "firmware_update_failed", Group: "Updates", Title: "Firmware update failed", Description: "A firmware update via fwupd (Linux) failed within the given time and the device has not been updated successfully since.",
+		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Within", "days", 30}}},
+	{ID: "firmware_update_available", Group: "Updates", Title: "Important firmware update available", Description: "fwupd (Linux) offers a firmware update the vendor rates as high or critical urgency, often security fixes. Needs current LVFS metadata (fwupd-refresh.timer).",
+		DefaultEnabled: true, DefaultSeverity: SevWarning},
 	{ID: "os_eol", Group: "Updates", Title: "Operating system end of support", Description: "The OS version is out of support or will be within the given time.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Warn before", "days", 30}}},
 	{ID: "office_eol", Group: "Updates", Title: "Office end of support", Description: "An installed Office, Visio or Project release (perpetual license, e.g. 2016, 2021, LTSC 2024) is out of support or will be within the given time. Microsoft 365 Apps are not affected.",
@@ -586,6 +590,9 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 				ev.add(rc, "reboot_pending", "", "Reboot required since %s.", rebootSince.Format("2006-01-02"))
 			}
 		}
+		if fw := up.Firmware; fw != nil && fw.Error == "" {
+			s.evalFirmware(ev, rule, fw, now)
+		}
 	}
 
 	// --- events ---
@@ -636,6 +643,46 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		}
 	}
 	return ev
+}
+
+// evalFirmware evaluates the fwupd rules: the latest attempt per device
+// failed within the window; an update rated high or critical is available.
+func (s *Server) evalFirmware(ev *evaluation, rule func(string) (RuleConfig, bool), fw *protocol.FirmwareInfo, now time.Time) {
+	if rc, on := rule("firmware_update_failed"); on {
+		ev.ok("firmware_update_failed")
+		cut := now.Add(-time.Duration(rc.Params["days"] * 24 * float64(time.Hour)))
+		seen := map[string]bool{}
+		for _, h := range fw.History { // newest first
+			if seen[h.Name] {
+				continue
+			}
+			seen[h.Name] = true
+			if strings.HasPrefix(h.State, "failed") && h.Time.After(cut) {
+				msg := fmt.Sprintf("Firmware update of %s", h.Name)
+				if h.Version != "" {
+					msg += " to " + h.Version
+				}
+				msg += " failed on " + h.Time.Format("2006-01-02")
+				if h.Error != "" {
+					msg += ": " + h.Error
+				}
+				ev.add(rc, "firmware_update_failed", h.Name, "%s.", msg)
+			}
+		}
+	}
+	if rc, on := rule("firmware_update_available"); on {
+		ev.ok("firmware_update_available")
+		for _, d := range fw.Devices {
+			if u := d.Update; u != nil && (u.Urgency == "high" || u.Urgency == "critical") {
+				msg := fmt.Sprintf("%s: firmware %s available (%s urgency", d.Name, u.Version, u.Urgency)
+				if len(u.Issues) > 0 {
+					msg += ", fixes " + strings.Join(u.Issues, ", ")
+				}
+				msg += "), installed " + d.Version + ". Install it with fwupdmgr update or the vendor's tool."
+				ev.add(rc, "firmware_update_available", d.Name, "%s", msg)
+			}
+		}
+	}
 }
 
 // evalRAID evaluates the software RAID rules.
