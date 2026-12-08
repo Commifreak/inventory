@@ -95,6 +95,12 @@ func TestFwupdRemotesHistory(t *testing.T) {
 	if len(h) != 2 || h[0].Name != "WD Blue SN570 1TB" || h[0].State != "failed" || h[0].Version != "234110WD" || h[0].Error == "" {
 		t.Errorf("history: %+v", h)
 	}
+	// fwupd 2.x writes UpdateState as a number.
+	h = fwupdHistory(`{"Devices":[{"Name":"UEFI dbx","Version":"20230501","UpdateState":3,"UpdateError":"failed to run update on reboot: expected 20260707 and got (null)","Created":1796720000,"Releases":[{"Version":"20260707"}]},
+		{"Name":"TPM","UpdateState":4,"Created":1796700000},{"Name":"SSD","UpdateState":"2","Created":1796600000}]}`)
+	if len(h) != 3 || h[0].State != "failed" || h[0].Version != "20260707" || h[1].State != "needs-reboot" || h[2].State != "success" {
+		t.Errorf("numeric states: %+v", h)
+	}
 }
 
 func TestFwupdSecurity(t *testing.T) {
