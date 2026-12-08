@@ -38,9 +38,21 @@ func TestLinuxBootRecords(t *testing.T) {
 	if !ok || r.TotalMs != 16397 {
 		t.Errorf("systemd-analyze time: %+v %v", r, ok)
 	}
-	slow := parseBlame("     1min 2.345s apt-daily.service\n6.204s NetworkManager-wait-online.service\n 812ms snapd.service\n")
+	slow := parseBlame("     1min 2.345s apt-daily.service\n6.204s NetworkManager-wait-online.service\n 812ms snapd.service\n", 10)
 	if len(slow) != 3 || slow[0].Name != "apt-daily.service" || slow[0].Ms != 62345 || slow[2].Ms != 812 || slow[1].Kind != "unit" {
 		t.Errorf("blame: %+v", slow)
+	}
+}
+
+func TestBootUnits(t *testing.T) {
+	d := parseBlame("10.015s inventory-agent.service\n9.074s kdump-tools.service\n2.484s dev-rfkill.device\n1.2s apt-daily.service\n", 40)
+	// Boot finished at 20 s; the agent restarted after a self-update and
+	// apt-daily ran from its timer later.
+	show := "Id=inventory-agent.service\nInactiveExitTimestampMonotonic=1900000000\n\nId=kdump-tools.service\nInactiveExitTimestampMonotonic=9000000\n\n" +
+		"Id=dev-rfkill.device\nInactiveExitTimestampMonotonic=0\n\nId=apt-daily.service\nInactiveExitTimestampMonotonic=3600000000\n"
+	got := bootUnits(d, show, 20000000)
+	if len(got) != 1 || got[0].Name != "kdump-tools.service" {
+		t.Errorf("boot units: %+v", got)
 	}
 }
 
