@@ -19,6 +19,7 @@ func TestEventAlertNotifications(t *testing.T) {
 	as := s.alertSettings(ctx)
 	as.Recipients = []string{"admin@example.com"}
 	as.RenotifyHours = 24
+	as.Rules["device_enrolled"] = RuleConfig{Enabled: false} // not part of these tests
 	_ = s.store.PutSetting(ctx, setAlerts, as)
 	toks, _ := s.store.ListTokens(ctx)
 	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC", OS: "windows", Arch: "amd64", HardwareID: "HW"})
@@ -106,6 +107,7 @@ func TestWearAlertSteps(t *testing.T) {
 	as := s.alertSettings(ctx)
 	as.Recipients = []string{"admin@example.com"}
 	as.RenotifyHours = 24
+	as.Rules["device_enrolled"] = RuleConfig{Enabled: false} // not part of these tests
 	_ = s.store.PutSetting(ctx, setAlerts, as)
 	toks, _ := s.store.ListTokens(ctx)
 	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC", OS: "windows", Arch: "amd64", HardwareID: "HW"})
@@ -177,6 +179,7 @@ func TestCounterAlertIncrease(t *testing.T) {
 	as := s.alertSettings(ctx)
 	as.Recipients = []string{"admin@example.com"}
 	as.RenotifyHours = 24
+	as.Rules["device_enrolled"] = RuleConfig{Enabled: false} // not part of these tests
 	_ = s.store.PutSetting(ctx, setAlerts, as)
 	toks, _ := s.store.ListTokens(ctx)
 	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "NUC", OS: "windows", Arch: "amd64", HardwareID: "HW"})

@@ -27,19 +27,15 @@ func TestDeviceEnrolledAlert(t *testing.T) {
 		return ""
 	}
 
-	// Off by default: event, no alert.
+	// On by default: event and alert.
 	pc := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC-1", OS: "windows", Arch: "amd64", HardwareID: "HW1"})
 	s.runAlerts(ctx, nil)
 	if n, _ := s.store.CountEvents(ctx, pc.DeviceID, protocol.EventDeviceEnrolled, time.Time{}, true); n != 1 {
 		t.Fatalf("enrollment events: %d", n)
 	}
-	if m := alert(pc.DeviceID); m != "" {
-		t.Fatalf("alert although the rule is off: %s", m)
+	if m := alert(pc.DeviceID); !strings.Contains(m, "New device enrolled: PC-1") {
+		t.Fatalf("no alert by default: %q", m)
 	}
-
-	as = s.alertSettings(ctx)
-	as.Rules["device_enrolled"] = RuleConfig{Enabled: true, Severity: SevWarning, Params: map[string]float64{"hours": 24}}
-	_ = s.store.PutSetting(ctx, setAlerts, as)
 
 	// A new device: alert and mail.
 	nb := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "NOTEBOOK", OS: "linux", Arch: "arm64", HardwareID: "HW2"})
