@@ -524,6 +524,21 @@ type FirmwareInfo struct {
 	Error           string            `json:"error,omitempty"`
 }
 
+// Applied reports whether a device of that name now runs the version an
+// update attempt was for – fwupd may record a failure although the firmware
+// took the new version (e.g. a UEFI dbx update checked too early).
+func (f FirmwareInfo) Applied(h FirmwareHistory) bool {
+	if h.Version == "" {
+		return false
+	}
+	for _, d := range f.Devices {
+		if d.Name == h.Name && d.Version == h.Version {
+			return true
+		}
+	}
+	return false
+}
+
 type FirmwareDevice struct {
 	Name      string           `json:"name"`
 	Vendor    string           `json:"vendor,omitempty"`

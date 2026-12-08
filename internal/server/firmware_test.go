@@ -22,10 +22,12 @@ func TestFirmwareRules(t *testing.T) {
 			{Name: "WD Blue SN570", Version: "234110WD", Updatable: true, Update: &protocol.FirmwareRelease{Version: "234200WD", Urgency: "medium"}},
 			{Name: "TPM", Version: "7.2.3.1"}},
 		History: []protocol.FirmwareHistory{
-			{Name: "WD Blue SN570", Version: "234110WD", State: "failed", Error: "device did not come back", Time: now.AddDate(0, 0, -2)},
+			{Name: "WD Blue SN570", Version: "234200WD", State: "failed", Error: "device did not come back", Time: now.AddDate(0, 0, -2)},
 			{Name: "Dock", Version: "2.0", State: "success", Time: now.AddDate(0, 0, -3)},
 			{Name: "Dock", Version: "2.0", State: "failed", Time: now.AddDate(0, 0, -4)},
-			{Name: "Old", Version: "1.0", State: "failed", Time: now.AddDate(0, 0, -60)}}}
+			{Name: "Old", Version: "1.0", State: "failed", Time: now.AddDate(0, 0, -60)},
+			// Recorded as failed, but the device runs the new version.
+			{Name: "TPM", Version: "7.2.3.1", State: "failed", Error: "expected 7.2.3.1 and got (null)", Time: now.AddDate(0, 0, -1)}}}
 	sys := protocol.SystemInfo{OS: protocol.OSInfo{Family: "linux", Name: "Ubuntu 26.04"}, Security: protocol.SecurityInfo{SecureBoot: &protocol.SecureBootInfo{Supported: true}, HSI: &protocol.HSIInfo{Level: "HSI:1", RuntimeIssue: true,
 		Attributes: []protocol.HSIAttribute{{ID: "org.fwupd.hsi.Uefi.SecureBoot", Name: "UEFI secure boot", Level: 1, Result: "enabled", Success: true},
 			{ID: "org.fwupd.hsi.Iommu", Name: "IOMMU", Level: 2, Result: "not-found"}}}}}
@@ -44,7 +46,7 @@ func TestFirmwareRules(t *testing.T) {
 		}
 	}
 	// Both rules are on by default; only the high urgency update alerts.
-	if len(got) != 2 || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "to 234110WD failed on") || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "device did not come back") ||
+	if len(got) != 2 || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "to 234200WD failed on") || !strings.Contains(got["firmware_update_failed/WD Blue SN570"], "device did not come back") ||
 		!strings.Contains(got["firmware_update_available/System Firmware"], "System Firmware: firmware 0.1.52 available (high urgency, fixes CVE-2025-1234), installed 0.1.47") {
 		t.Fatalf("default firmware alerts: %v", got)
 	}
@@ -55,7 +57,7 @@ func TestFirmwareRules(t *testing.T) {
 	if strings.Contains(p, "Why Windows waits") || !strings.Contains(p, "reboot-required.pkgs") {
 		t.Error("Linux device shows the Windows reboot explanation")
 	}
-	for _, w := range []string{"Firmware <span class=\"sub\">(fwupd)</span>", "0.1.52", "CVE-2025-1234", "not updatable via fwupd", "days old – is fwupd-refresh.timer enabled?", "device did not come back"} {
+	for _, w := range []string{"Firmware <span class=\"sub\">(fwupd)</span>", "0.1.52", "CVE-2025-1234", "not updatable via fwupd", "days old – is fwupd-refresh.timer enabled?", "device did not come back", "the update was applied after all"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("updates tab lacks %q", w)
 		}
