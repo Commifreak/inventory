@@ -7,7 +7,7 @@
 
 ARG GO_VERSION=1.26
 
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-trixie AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -21,7 +21,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     -ldflags "-s -w -X github.com/commifreak/inventory/internal/agent.Version=${VERSION:-0.0.0-dev}" \
     -o /out/inventory-agent ./cmd/inventory-agent
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 # smartmontools: disk health; systemd: journalctl for the host journal
 # (mounted by Home Assistant); util-linux: lsblk, dmesg.
 RUN apt-get update \
