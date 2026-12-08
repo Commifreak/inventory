@@ -657,7 +657,7 @@ func (s *Server) evalFirmware(ev *evaluation, rule func(string) (RuleConfig, boo
 				continue
 			}
 			seen[h.Name] = true
-			if strings.HasPrefix(h.State, "failed") && h.Time.After(cut) {
+			if strings.HasPrefix(h.State, "failed") && h.Time.After(cut) && !fw.Applied(h) {
 				msg := fmt.Sprintf("Firmware update of %s", h.Name)
 				if h.Version != "" {
 					msg += " to " + h.Version

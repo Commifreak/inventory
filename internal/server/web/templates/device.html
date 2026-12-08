@@ -364,7 +364,7 @@
   {{else}}<p class="muted">No pending updates.</p>{{end}}
 </section>
 
-{{with .Firmware}}
+{{with .Firmware}}{{$fw := .}}
 <section class="card">
   <h2>Firmware <span class="sub">(fwupd)</span> {{template "tip" "Firmware of the system and its components (BIOS/UEFI, SSDs, docks, Thunderbolt, …) as fwupd sees it. Updates come from the LVFS (Linux Vendor Firmware Service) – only devices whose vendor publishes there can be updated this way. Urgency is the vendor's rating; high and critical often fix security issues."}}</h2>
   {{if .Error}}<p class="warn-text">fwupd could not be queried: {{.Error}}</p>{{else}}
@@ -375,8 +375,8 @@
   <p class="hint">{{if .NoRemote}}<span class="warn-text">No download remote (LVFS) is enabled – fwupd cannot find updates.</span>{{else if .MetadataUpdated.IsZero}}Age of the LVFS metadata unknown.{{else}}LVFS metadata from {{fmtDate .MetadataUpdated}}{{if gt (daysSince .MetadataUpdated) 14}} <span class="warn-text">({{daysSince .MetadataUpdated}} days old – is fwupd-refresh.timer enabled?)</span>{{end}}.{{end}} Inventory only reads: install updates with <code>fwupdmgr update</code>.</p>
   {{with .History}}<h3>Firmware history</h3>
   <div class="tablewrap"><table class="compact"><thead><tr><th>Date</th><th>Device</th><th>Version</th><th>Result</th></tr></thead><tbody>
-  {{range .}}<tr class="{{if hasPrefix .State "failed"}}rowwarn{{end}}"><td class="nowrap">{{fmtTime .Time}}</td><td>{{.Name}}</td><td class="mono small">{{.Version}}</td>
-    <td>{{if eq .State "success"}}<span class="badge st-ok">success</span>{{else if hasPrefix .State "failed"}}<span class="badge st-critical">{{.State}}</span>{{else}}<span class="badge">{{.State}}</span>{{end}}{{with .Error}}<div class="sub">{{.}}</div>{{end}}</td></tr>{{end}}
+  {{range .}}{{$applied := $fw.Applied .}}<tr class="{{if and (hasPrefix .State "failed") (not $applied)}}rowwarn{{end}}"><td class="nowrap">{{fmtTime .Time}}</td><td>{{.Name}}</td><td class="mono small">{{.Version}}</td>
+    <td>{{if eq .State "success"}}<span class="badge st-ok">success</span>{{else if hasPrefix .State "failed"}}<span class="badge st-critical">{{.State}}</span>{{else}}<span class="badge">{{.State}}</span>{{end}}{{with .Error}}<div class="sub">{{.}}</div>{{end}}{{if and (hasPrefix .State "failed") $applied}}<div class="sub">The device now reports this version – the update was applied after all.</div>{{end}}</td></tr>{{end}}
   </tbody></table></div>{{end}}
   {{end}}
 </section>{{end}}
