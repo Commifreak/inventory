@@ -169,7 +169,7 @@ func fwupdHistory(out string) []protocol.FirmwareHistory {
 	var h []protocol.FirmwareHistory
 	for _, d := range o.objs("Devices") {
 		e := protocol.FirmwareHistory{Name: cmp.Or(d.str("Name"), "unknown device"), Version: d.str("Version"),
-			State: d.str("UpdateState"), Error: d.str("UpdateError"), Time: d.unix("Modified", "Created")}
+			State: fwupdUpdateState(d.str("UpdateState")), Error: d.str("UpdateError"), Time: d.unix("Modified", "Created")}
 		if rels := d.objs("Releases"); len(rels) > 0 && rels[0].str("Version") != "" {
 			e.Version = rels[0].str("Version")
 		}
@@ -182,6 +182,14 @@ func fwupdHistory(out string) []protocol.FirmwareHistory {
 		h = h[:20]
 	}
 	return h
+}
+
+// fwupdUpdateState names FwupdUpdateState; fwupd 2.x writes the number.
+func fwupdUpdateState(s string) string {
+	if name, ok := map[string]string{"0": "unknown", "1": "pending", "2": "success", "3": "failed", "4": "needs-reboot", "5": "failed-transient"}[s]; ok {
+		return name
+	}
+	return s
 }
 
 var hsiRe = regexp.MustCompile(`^(HSI:\d)(!?)(?:\s*\(v?([^)]+)\))?`)
