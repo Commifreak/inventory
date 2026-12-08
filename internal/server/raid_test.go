@@ -46,7 +46,9 @@ func TestRAIDRules(t *testing.T) {
 	open, _ := s.store.OpenAlertsForDevice(ctx, er.DeviceID)
 	got := map[string]string{}
 	for _, a := range open {
-		got[a.Rule+"/"+a.Subject] = a.Message
+		if a.Rule != "device_enrolled" {
+			got[a.Rule+"/"+a.Subject] = a.Message
+		}
 	}
 	want := map[string]string{
 		"raid_degraded/md126":       "degraded: 1 of 2 devices missing or failed (sdb1 faulty), rebuilding 25%",
