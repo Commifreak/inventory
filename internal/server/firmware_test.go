@@ -30,7 +30,7 @@ func TestFirmwareRules(t *testing.T) {
 		Attributes: []protocol.HSIAttribute{{ID: "org.fwupd.hsi.Uefi.SecureBoot", Name: "UEFI secure boot", Level: 1, Result: "enabled", Success: true},
 			{ID: "org.fwupd.hsi.Iommu", Name: "IOMMU", Level: 2, Result: "not-found"}}}}}
 	rep := protocol.Report{AgentVersion: "0.0.9", Sections: map[string]protocol.Section{
-		protocol.CollectUpdates: {CollectedAt: now, Data: protocol.UpdatesData{Manager: "apt", Firmware: fw}},
+		protocol.CollectUpdates: {CollectedAt: now, Data: protocol.UpdatesData{Manager: "apt", RebootRequired: true, RebootReasons: []string{"linux-image-7.0.0-48-generic"}, Firmware: fw}},
 		protocol.CollectSystem:  {CollectedAt: now, Data: sys}}}
 	if code := postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, rep, nil); code != 200 {
 		t.Fatalf("report: %d", code)
@@ -52,6 +52,9 @@ func TestFirmwareRules(t *testing.T) {
 	adm, _ := login(t, ts, "admin", "initial-password-1")
 	adm.post("/account/password", map[string][]string{"current": {"initial-password-1"}, "new": {"changed-password-1"}, "confirm": {"changed-password-1"}})
 	_, p := adm.get("/devices/" + er.DeviceID + "?tab=updates")
+	if strings.Contains(p, "Why Windows waits") || !strings.Contains(p, "reboot-required.pkgs") {
+		t.Error("Linux device shows the Windows reboot explanation")
+	}
 	for _, w := range []string{"Firmware <span class=\"sub\">(fwupd)</span>", "0.1.52", "CVE-2025-1234", "not updatable via fwupd", "days old – is fwupd-refresh.timer enabled?", "device did not come back"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("updates tab lacks %q", w)

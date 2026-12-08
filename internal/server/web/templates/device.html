@@ -338,7 +338,7 @@
   <dl>
     <dt>Manager</dt><dd>{{.Manager}}{{if .Source}} <span class="muted">({{.Source}})</span>{{end}}</dd>
     <dt>Pending</dt><dd>{{if .PendingCount}}<span class="badge st-warning">{{.PendingCount}}</span>{{if .SecurityCount}} <span class="badge st-warning">{{.SecurityCount}} security</span>{{end}}{{else}}<span class="badge st-ok">up to date</span>{{end}}</dd>
-    <dt>Reboot required {{template "tip" "Why Windows waits for a restart: Component Based Servicing – Windows updates or features were installed; Windows Update – installed updates are completed at the next start."}}</dt><dd>{{if .RebootRequired}}<span class="badge st-warning">yes</span>{{if .RebootReasons}} <span class="sub">{{join .RebootReasons ", "}}</span>{{end}}{{else}}no{{end}}</dd>
+    <dt>Reboot required {{if hasPrefix .Manager "Windows"}}{{template "tip" "Why Windows waits for a restart: Component Based Servicing – Windows updates or features were installed; Windows Update – installed updates are completed at the next start."}}{{else}}{{template "tip" "Installed updates only take effect after a restart – typically a new kernel, firmware or core libraries. Listed are the packages that asked for it (Debian/Ubuntu: /var/run/reboot-required.pkgs)."}}{{end}}</dt><dd>{{if .RebootRequired}}<span class="badge st-warning">yes</span>{{if .RebootReasons}} <span class="sub">{{join .RebootReasons ", "}}</span>{{end}}{{else}}no{{end}}</dd>
     <dt>Last search</dt><dd>{{fmtTime .LastSearch}}</dd>
     <dt>Last install</dt><dd>{{fmtTime .LastInstall}}</dd>
     {{if isSet .AutoUpdates}}<dt>Automatic updates</dt><dd>{{if derefB .AutoUpdates}}on{{else}}<span class="badge st-warning">off</span>{{end}} <span class="sub">{{.AutoUpdatesInfo}}</span></dd>{{end}}
