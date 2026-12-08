@@ -134,8 +134,9 @@ func fwupdDevices(devicesOut, updatesOut string) ([]protocol.FirmwareDevice, err
 }
 
 // fwupdRemotes returns the newest metadata time of the enabled download
-// remotes and whether any is enabled.
-func fwupdRemotes(out string) (time.Time, bool) {
+// remotes and whether any is enabled. Without a time in the JSON, cacheTime
+// gives the modification time of the remote's metadata file.
+func fwupdRemotes(out string, cacheTime func(path string) time.Time) (time.Time, bool) {
 	o, err := parseFwObj(out)
 	if err != nil {
 		return time.Time{}, true // unknown: do not claim that none is enabled
@@ -147,7 +148,11 @@ func fwupdRemotes(out string) (time.Time, bool) {
 			continue
 		}
 		enabled = true
-		if t := r.unix("ModificationTime", "Mtime", "Modified"); t.After(newest) {
+		t := r.unix("ModificationTime", "Mtime", "Modified")
+		if t.IsZero() && cacheTime != nil && r.str("FilenameCache") != "" {
+			t = cacheTime(r.str("FilenameCache"))
+		}
+		if t.After(newest) {
 			newest = t
 		}
 	}
@@ -187,12 +192,17 @@ func fwupdSecurity(out string) *protocol.HSIInfo {
 	if err != nil {
 		return nil
 	}
+	attrs := o.objs("SecurityAttributes")
 	m := hsiRe.FindStringSubmatch(o.str("HostSecurityId"))
-	if m == nil {
+	if m == nil && len(attrs) == 0 {
 		return nil
 	}
-	hsi := &protocol.HSIInfo{Level: m[1], RuntimeIssue: m[2] == "!", Version: m[3]}
-	for _, a := range o.objs("SecurityAttributes") {
+	hsi := &protocol.HSIInfo{}
+	runtimeIssue := false
+	if m != nil {
+		hsi.Level, hsi.RuntimeIssue, hsi.Version = m[1], m[2] == "!", m[3]
+	}
+	for _, a := range attrs {
 		id := a.str("AppstreamId")
 		if id == "" {
 			continue
@@ -207,6 +217,21 @@ func fwupdSecurity(out string) *protocol.HSIInfo {
 		}
 		hsi.Attributes = append(hsi.Attributes, protocol.HSIAttribute{ID: id, Name: name, Level: int(a.num("HsiLevel")),
 			Result: a.str("HsiResult"), Success: slices.Contains(flags, "success")})
+		if slices.Contains(flags, "runtime-issue") && !slices.Contains(flags, "success") {
+			runtimeIssue = true
+		}
+	}
+	if hsi.Level == "" {
+		// fwupd 2.x has no HostSecurityId in its JSON: a level counts when all
+		// of its checks and those of the lower levels pass.
+		level := 0
+		for l := 1; l <= 4; l++ {
+			if slices.ContainsFunc(hsi.Attributes, func(a protocol.HSIAttribute) bool { return a.Level == l && !a.Success }) {
+				break
+			}
+			level = l
+		}
+		hsi.Level, hsi.RuntimeIssue = fmt.Sprintf("HSI:%d", level), runtimeIssue
 	}
 	return hsi
 }

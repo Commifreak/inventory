@@ -74,11 +74,19 @@ func TestFwupdDevices(t *testing.T) {
 
 func TestFwupdRemotesHistory(t *testing.T) {
 	ts, enabled := fwupdRemotes(`{"Remotes":[{"Id":"lvfs","Kind":"download","Enabled":"true","ModificationTime":1764633600},
-		{"Id":"lvfs-testing","Kind":"download","Enabled":false,"ModificationTime":1764999999},{"Id":"vendor","Kind":"local","Enabled":true}]}`)
+		{"Id":"lvfs-testing","Kind":"download","Enabled":false,"ModificationTime":1764999999},{"Id":"vendor","Kind":"local","Enabled":true}]}`, nil)
 	if !enabled || !ts.Equal(time.Unix(1764633600, 0)) {
 		t.Errorf("remotes: %v %v", ts, enabled)
 	}
-	if _, enabled := fwupdRemotes(`{"Remotes":[{"Id":"lvfs","Kind":"download","Enabled":false}]}`); enabled {
+	// fwupd 2.x: "Mtime"; -1 = never refreshed, then the cache file's time.
+	cache := func(string) time.Time { return time.Unix(1700000000, 0) }
+	if ts, _ := fwupdRemotes(`{"Remotes":[{"Id":"lvfs","Kind":"download","Enabled":true,"Mtime":1796725553}]}`, cache); !ts.Equal(time.Unix(1796725553, 0)) {
+		t.Errorf("Mtime: %v", ts)
+	}
+	if ts, _ := fwupdRemotes(`{"Remotes":[{"Id":"lvfs","Kind":"download","Enabled":true,"Mtime":-1,"FilenameCache":"/var/lib/fwupd/metadata/lvfs/firmware.xml.zst"}]}`, cache); !ts.Equal(time.Unix(1700000000, 0)) {
+		t.Errorf("cache file time: %v", ts)
+	}
+	if _, enabled := fwupdRemotes(`{"Remotes":[{"Id":"lvfs","Kind":"download","Enabled":false}]}`, nil); enabled {
 		t.Error("disabled LVFS counted")
 	}
 	h := fwupdHistory(`{"Devices":[
@@ -103,6 +111,23 @@ func TestFwupdSecurity(t *testing.T) {
 	}
 	if hsi := fwupdSecurity(`{"HostSecurityId":"HSI:3 (v1.8.12)"}`); hsi == nil || hsi.RuntimeIssue || hsi.Version != "1.8.12" {
 		t.Errorf("old format: %+v", hsi)
+	}
+	// fwupd 2.x: no HostSecurityId; levels without HsiLevel are runtime checks.
+	hsi = fwupdSecurity("Idle…\n" + `{"SecurityAttributes":[
+		{"AppstreamId":"org.fwupd.hsi.Kernel.Tainted","HsiResult":"not-tainted","Name":"Linux kernel","Flags":["success","runtime-issue"]},
+		{"AppstreamId":"org.fwupd.hsi.Uefi.SecureBoot","HsiLevel":1,"HsiResult":"not-enabled","Name":"UEFI secure boot","Flags":["action-config-fw"]},
+		{"AppstreamId":"org.fwupd.hsi.Tpm.Version20","HsiLevel":1,"HsiResult":"found","Name":"TPM v2.0","Flags":["success"]},
+		{"AppstreamId":"org.fwupd.hsi.Iommu","HsiLevel":2,"HsiResult":"enabled","Name":"IOMMU","Flags":["success"]}]}`)
+	if hsi == nil || hsi.Level != "HSI:0" || hsi.RuntimeIssue || len(hsi.Attributes) != 4 {
+		t.Errorf("fwupd 2.x: %+v", hsi)
+	}
+	hsi = fwupdSecurity(`{"SecurityAttributes":[
+		{"AppstreamId":"org.fwupd.hsi.Kernel.Lockdown","HsiResult":"not-enabled","Name":"Linux kernel lockdown","Flags":["runtime-issue"]},
+		{"AppstreamId":"org.fwupd.hsi.Uefi.SecureBoot","HsiLevel":1,"HsiResult":"enabled","Flags":["success"]},
+		{"AppstreamId":"org.fwupd.hsi.Iommu","HsiLevel":2,"HsiResult":"not-found","Flags":[]},
+		{"AppstreamId":"org.fwupd.hsi.Cet","HsiLevel":3,"HsiResult":"enabled","Flags":["success"]}]}`)
+	if hsi == nil || hsi.Level != "HSI:1" || !hsi.RuntimeIssue {
+		t.Errorf("computed level: %+v", hsi)
 	}
 	if fwupdSecurity("Not supported as running in virtual machine") != nil {
 		t.Error("error text parsed")

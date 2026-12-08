@@ -22,8 +22,9 @@ func collectUpdatesLinux(ctx context.Context, _ *State) (any, []string, error) {
 		return v, warns, err
 	}
 	if u, ok := v.(protocol.UpdatesData); ok {
-		u.Firmware = linuxFirmware(ctx)
-		return u, warns, nil
+		var fwWarns []string
+		u.Firmware, fwWarns = linuxFirmware(ctx)
+		return u, append(warns, fwWarns...), nil
 	}
 	return v, warns, nil
 }
