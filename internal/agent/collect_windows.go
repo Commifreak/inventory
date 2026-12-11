@@ -274,6 +274,9 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 	ctrls, err := windowsStorageControllers()
 	warn("storage controllers", err)
 	hw.StorageControllers = ctrls
+	gpus, err := windowsGPUs()
+	warn("graphics", err)
+	hw.GPUs = gpus
 	info.Hardware = hw
 
 	// Volumes and BitLocker

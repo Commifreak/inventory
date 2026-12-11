@@ -73,6 +73,7 @@
       {{if .Hardware.SerialNumber}}<dt>Serial</dt><dd class="mono">{{.Hardware.SerialNumber}}</dd>{{end}}
       <dt>CPU</dt><dd>{{.Hardware.CPU}}{{if .Hardware.CPUCores}} <span class="muted">({{.Hardware.CPUCores}} cores / {{.Hardware.CPUThreads}} threads)</span>{{end}}</dd>
       <dt>Memory</dt><dd>{{bytes .Hardware.MemoryBytes}}{{with .Hardware.MemoryModules}} <span class="muted">({{installedModules .}} of {{$.Data.Sys.Hardware.MemorySlots}} slots used{{if $.Data.Sys.Hardware.MemoryMaxBytes}}, max {{bytes $.Data.Sys.Hardware.MemoryMaxBytes}}{{end}})</span>{{end}}</dd>
+      {{range .Hardware.GPUs}}<dt>Graphics</dt><dd>{{.Name}}{{if .VRAMBytes}} <span class="muted">({{bytes .VRAMBytes}})</span>{{end}}{{if or .DriverPackage .Driver .DriverVersion}}<div class="sub">{{with .DriverPackage}}{{.}} · {{end}}{{with .Driver}}{{.}} {{end}}{{with .DriverVersion}}driver {{.}}{{end}}{{if not .DriverDate.IsZero}} <span class="nowrap">({{fmtDate .DriverDate}})</span>{{end}}</div>{{end}}</dd>{{end}}
       {{if .Hardware.Board}}<dt>Board</dt><dd>{{.Hardware.Board}}</dd>{{end}}
       {{if .Hardware.BIOSVersion}}<dt>BIOS/UEFI</dt><dd>{{.Hardware.BIOSVendor}} {{.Hardware.BIOSVersion}} {{.Hardware.BIOSDate}}</dd>{{end}}
       {{if .Hardware.UUID}}<dt>UUID</dt><dd class="mono small">{{.Hardware.UUID}}</dd>{{end}}

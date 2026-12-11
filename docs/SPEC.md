@@ -100,7 +100,10 @@ software 12 h, autostart 12 h, events 4 h.
   `systemd-analyze blame` (only units whose last activation began before the boot finished – blame
   reports the latest activation, so later timer runs or restarts would show up); up to 20 boots, shown as a card with trend on the Overview tab, no
   alert); hardware (vendor, model, serial, UUID, BIOS, board,
-  CPU, memory, virtual); volumes with usage; network adapters (IPs, MAC, gateway,
+  CPU, memory, virtual, graphics adapters with VRAM and driver – Windows: PCI adapters from
+  Win32_VideoController plus the driver's class key for the real VRAM size and AMD's Adrenalin version,
+  NVIDIA's version derived from the Windows driver version; Linux: PCI display controllers with kernel
+  driver, amdgpu VRAM from sysfs, NVIDIA via nvidia-smi; macOS: system_profiler); volumes with usage; network adapters (IPs, MAC, gateway,
   DNS, DHCP, Wi-Fi SSID; IPv6 addresses labelled temporary/stable/DHCPv6/static/deprecated –
   Linux `ip -j addr` flags, macOS `ifconfig` flags, Windows `MSFT_NetIPAddress` origins with
   temporary = router advertisement + random suffix + prefix length 128 –, plus ULA/link-local;

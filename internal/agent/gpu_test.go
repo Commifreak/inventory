@@ -1,0 +1,30 @@
+package agent
+
+import "testing"
+
+func TestNvidiaPackageVersion(t *testing.T) {
+	for in, want := range map[string]string{"32.0.15.6094": "560.94", "31.0.15.3623": "536.23", "32.0.15.7270": "572.70", "27.21.14.5671": "456.71", "1.2.3": ""} {
+		if got := nvidiaPackageVersion(in); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestParseNvidiaSMI(t *testing.T) {
+	m := parseNvidiaSMI("00000000:01:00.0, 8188, 560.35.03\n00000000:2B:00.0, 24576, 560.35.03\n")
+	if g := m["0000:01:00.0"]; g.VRAM != 8188<<20 || g.Version != "560.35.03" {
+		t.Errorf("first: %+v", g)
+	}
+	if _, ok := m["0000:2b:00.0"]; !ok {
+		t.Errorf("second not found: %v", m)
+	}
+}
+
+func TestParseSPDisplays(t *testing.T) {
+	gpus := parseSPDisplays(`{"SPDisplaysDataType":[{"sppci_model":"Apple M2","spdisplays_vendor":"sppci_vendor_Apple","sppci_cores":"10","sppci_bus":"spdisplays_builtin"},
+		{"sppci_model":"AMD Radeon Pro 5500M","spdisplays_vendor":"sppci_vendor_amd","spdisplays_vram":"8 GB","sppci_bus":"spdisplays_pcie_device"},
+		{"sppci_model":"Intel UHD Graphics 630","spdisplays_vram_shared":"1536 MB"}]}`)
+	if len(gpus) != 3 || gpus[0].Vendor != "Apple" || gpus[1].VRAMBytes != 8<<30 || gpus[2].VRAMBytes != 1536<<20 {
+		t.Errorf("gpus: %+v", gpus)
+	}
+}
