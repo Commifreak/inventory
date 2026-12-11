@@ -336,8 +336,13 @@ const evtQuery = `*[System[(` +
 	`(Provider[@Name='disk'] and (EventID=7 or EventID=11 or EventID=51 or EventID=52 or EventID=153)) or ` +
 	`(Provider[@Name='Ntfs' or @Name='Microsoft-Windows-Ntfs'] and EventID=55) or ` +
 	`(Provider[@Name='stornvme'] and (EventID=11 or EventID=129)) or ` +
-	`(Provider[@Name='storahci'] and EventID=129)` +
+	`(Provider[@Name='storahci'] and EventID=129) or ` +
+	`(Provider[@Name='Display'] and EventID=4101)` +
 	`) and TimeCreated[@SystemTime>='%s']]]`
+
+// evtLiveKernelQuery selects WER reports of LiveKernelEvents (GPU hangs
+// among them) in the Application log.
+const evtLiveKernelQuery = `*[System[Provider[@Name='Windows Error Reporting'] and EventID=1001 and TimeCreated[@SystemTime>='%s']]] and *[EventData[Data='LiveKernelEvent']]`
 
 func collectEventsWindows(ctx context.Context, st *State) (any, []string, error) {
 	since := st.EventsSince
@@ -355,7 +360,19 @@ func collectEventsWindows(ctx context.Context, st *State) (any, []string, error)
 		return nil, nil, err
 	}
 	classifyWindowsEventDisks(events)
-	return protocol.EventsData{Since: since, Events: events}, nil, nil
+	// Graphics LiveKernelEvents are reported by WER in the Application log.
+	var warns []string
+	aq := fmt.Sprintf(evtLiveKernelQuery, since.UTC().Format("2006-01-02T15:04:05.000Z"))
+	if out, err := runCmd(ctx, "wevtutil", "qe", "Application", "/q:"+aq, "/f:RenderedXml", "/c:200", "/rd:true", "/uni:true"); err == nil {
+		if lk, err := ParseWindowsEvents(decodeUTF16([]byte(out))); err == nil {
+			events = append(events, lk...)
+		} else {
+			warns = append(warns, "application log: "+err.Error())
+		}
+	} else {
+		warns = append(warns, "application log: "+err.Error())
+	}
+	return protocol.EventsData{Since: since, Events: events}, warns, nil
 }
 
 var harddiskRe = regexp.MustCompile(`(?i)\\Device\\Harddisk(\d+)\\`)

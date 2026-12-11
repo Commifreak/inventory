@@ -129,6 +129,8 @@ var RuleCatalog = []RuleDef{
 		DefaultEnabled: true, DefaultSeverity: SevCritical, Params: []ParamDef{{"hours", "Within", "hours", 24}}},
 	{ID: "disk_errors", Group: "Events", ExternalOption: true, Title: "Disk errors in system log", Description: "I/O, SD card/eMMC or file system errors logged within the given time.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 24}, {"min", "At least", "events", 1}}},
+	{ID: "gpu_errors", Group: "Events", Title: "Graphics driver crashes", Description: "The graphics driver crashed or hung and was reset within the given time (Windows: display driver stopped responding, LiveKernelEvent 117/141; Linux: amdgpu resets and ring timeouts, NVIDIA Xid errors, Intel GPU hangs). Repeated crashes point to driver problems, overclocking, the power supply or a failing card.",
+		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 168}, {"min", "At least", "events", 1}}},
 	{ID: "undervoltage", Group: "Events", Title: "Undervoltage (Raspberry Pi)", Description: "The power supply voltage dropped too low within the given time, or is too low right now. Undervoltage corrupts SD cards.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 24}}},
 	{ID: "malware_detected", Group: "Events", Title: "Malware detected", Description: "Microsoft Defender detected a threat within the given time, also if it was removed.",
@@ -602,6 +604,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 	}{
 		{"bluescreen", protocol.EventBluescreen, "bluescreen(s)", false},
 		{"disk_errors", protocol.EventDiskError, "disk error event(s)", false},
+		{"gpu_errors", protocol.EventGPUError, "graphics driver crash(es)", true},
 		{"oom", protocol.EventOOM, "out-of-memory kill(s)", false},
 		{"undervoltage", protocol.EventUndervoltage, "undervoltage event(s)", false},
 		{"malware_detected", protocol.EventMalware, "malware detection(s)", true},
