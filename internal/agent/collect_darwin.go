@@ -90,6 +90,9 @@ func collectSystemDarwin(ctx context.Context, _ *State) (any, []string, error) {
 		info.Hardware.SerialNumber = ioregValue(out, "IOPlatformSerialNumber")
 		info.Hardware.UUID = ioregValue(out, "IOPlatformUUID")
 	}
+	if out, err := runCmd(ctx, "system_profiler", "SPDisplaysDataType", "-json"); err == nil {
+		info.Hardware.GPUs = parseSPDisplays(out)
+	}
 	if out, err := runCmd(ctx, "system_profiler", "SPHardwareDataType", "-json"); err == nil {
 		var r struct {
 			HW []map[string]any `json:"SPHardwareDataType"`

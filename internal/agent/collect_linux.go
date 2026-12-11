@@ -161,6 +161,7 @@ func collectSystemLinux(ctx context.Context, _ *State) (any, []string, error) {
 		applySMBIOS(&hw, table) // memory slots/modules, expansion slots
 	}
 	hw.StorageControllers = linuxStorageControllers("/sys")
+	hw.GPUs = linuxGPUs(ctx, "/sys")
 	info.Hardware = hw
 
 	blk := lsblk(ctx)

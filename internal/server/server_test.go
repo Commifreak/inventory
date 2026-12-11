@@ -118,6 +118,8 @@ func sampleReport(now time.Time) protocol.Report {
 				MemorySlots: 2, MemoryMaxBytes: 64 << 30, MemoryModules: []protocol.MemoryModule{
 					{Locator: "DIMM A", Installed: true, SizeBytes: 16 << 30, Type: "DDR4", FormFactor: "SODIMM", SpeedMTs: 3200, ConfiguredMTs: 2933, Manufacturer: "Samsung", PartNumber: "M471A2K43DB1-CWE"},
 					{Locator: "DIMM B"}},
+				GPUs: []protocol.GPU{{Name: "AMD Radeon RX 9070 GRE", Vendor: "AMD", VRAMBytes: 12 << 30, DriverVersion: "32.0.21013.1000",
+					DriverPackage: "Adrenalin 25.3.1", DriverDate: time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC)}},
 				Slots: []protocol.SystemSlot{{Designation: "M.2_2", Type: "M.2 (M key)", Kind: "storage", Width: "x4", Usage: "available"},
 					{Designation: "PCIEX16_1", Type: "PCIe Gen4 x16", Kind: "expansion", Width: "x16", Usage: "in use"}},
 				StorageControllers: []protocol.StorageController{
@@ -343,6 +345,9 @@ func TestEndToEnd(t *testing.T) {
 	s.eol.mu.Unlock()
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "1 of 2 slots used") || !strings.Contains(p, "M471A2K43DB1-CWE") || !strings.Contains(p, "PCIe Gen4 x16") {
 		t.Errorf("memory modules/slots missing on the overview")
+	}
+	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "AMD Radeon RX 9070 GRE <span class=\"muted\">(12.0 GiB)</span>") || !strings.Contains(p, "Adrenalin 25.3.1 · driver 32.0.21013.1000 <span class=\"nowrap\">(2025-03-01)") {
+		t.Errorf("graphics missing on the overview")
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "Time sync") || !strings.Contains(p, "ntp2.example.org</span> <span class=\"muted\">(group policy)") {
 		t.Errorf("time sync missing on the overview")

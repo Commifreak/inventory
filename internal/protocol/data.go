@@ -121,6 +121,24 @@ type HardwareInfo struct {
 	Slots []SystemSlot `json:"slots,omitempty"`
 	// StorageControllers with their ports and attached devices.
 	StorageControllers []StorageController `json:"storage_controllers,omitempty"`
+	// GPUs are the graphics adapters (PCI devices; macOS: system_profiler).
+	GPUs []GPU `json:"gpus,omitempty"`
+}
+
+// GPU is a graphics adapter with its driver.
+type GPU struct {
+	Name      string `json:"name"`
+	Vendor    string `json:"vendor,omitempty"`
+	VRAMBytes uint64 `json:"vram_bytes,omitempty"`
+	// Driver is the kernel driver (Linux: amdgpu, nvidia, i915, …);
+	// DriverVersion the driver's own version, DriverPackage the version
+	// users know ("Adrenalin 25.3.1", "NVIDIA 560.94").
+	Driver        string    `json:"driver,omitempty"`
+	DriverVersion string    `json:"driver_version,omitempty"`
+	DriverPackage string    `json:"driver_package,omitempty"`
+	DriverDate    time.Time `json:"driver_date,omitzero"`
+	Location      string    `json:"location,omitempty"` // PCI address or PnP ID
+	Integrated    bool      `json:"integrated,omitempty"`
 }
 
 // MemoryModule is a memory slot and the module in it.
