@@ -346,7 +346,7 @@ func TestEndToEnd(t *testing.T) {
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "1 of 2 slots used") || !strings.Contains(p, "M471A2K43DB1-CWE") || !strings.Contains(p, "PCIe Gen4 x16") {
 		t.Errorf("memory modules/slots missing on the overview")
 	}
-	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "AMD Radeon RX 9070 GRE <span class=\"muted\">(12.0 GiB)</span>") || !strings.Contains(p, "Adrenalin 25.3.1 · driver 32.0.21013.1000 (2025-03-01)") {
+	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "AMD Radeon RX 9070 GRE <span class=\"muted\">(12.0 GiB)</span>") || !strings.Contains(p, "Adrenalin 25.3.1 · driver 32.0.21013.1000 <span class=\"nowrap\">(2025-03-01)") {
 		t.Errorf("graphics missing on the overview")
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "Time sync") || !strings.Contains(p, "ntp2.example.org</span> <span class=\"muted\">(group policy)") {
