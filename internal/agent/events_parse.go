@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -43,8 +44,27 @@ func ParseWindowsEvents(out string) ([]protocol.CriticalEvent, error) {
 		t, _ := time.Parse(time.RFC3339Nano, e.System.TimeCreated.SystemTime)
 		kind := protocol.EventDiskError
 		prov := e.System.Provider.Name
-		if e.System.EventID == 1001 && (prov == "BugCheck" || strings.Contains(prov, "SystemErrorReporting")) {
+		key := "evt|" + strconv.FormatInt(e.System.EventRecordID, 10)
+		switch {
+		case e.System.EventID == 1001 && (prov == "BugCheck" || strings.Contains(prov, "SystemErrorReporting")):
 			kind = protocol.EventBluescreen
+		case prov == "Display" && e.System.EventID == 4101:
+			// "Display driver … stopped responding and has successfully recovered" (TDR).
+			kind = protocol.EventGPUError
+		case prov == "Windows Error Reporting" && e.System.EventID == 1001:
+			// Application log: only graphics LiveKernelEvents.
+			code := liveKernelCode(e.Data)
+			if !gpuLiveKernelCodes[code] {
+				continue
+			}
+			drv := ""
+			if len(e.Data) > 0 {
+				drv = e.Data[0].Value // bucket, e.g. "LKD_0x141_Tdr:6_IMAGE_amdkmdag.sys_…"
+			}
+			evs = append(evs, protocol.CriticalEvent{Kind: protocol.EventGPUError, Time: t, Source: prov, EventID: 1001,
+				Message: truncateStr(fmt.Sprintf("Graphics driver hang (LiveKernelEvent %s: %s)%s", code, gpuLiveKernelNames[code], imageName(drv)), 1000),
+				Key:     "app|" + strconv.FormatInt(e.System.EventRecordID, 10)})
+			continue
 		}
 		msg := strings.TrimSpace(e.Message)
 		if msg == "" {
@@ -64,10 +84,43 @@ func ParseWindowsEvents(out string) ([]protocol.CriticalEvent, error) {
 				}
 			}
 		}
+		if kind == protocol.EventGPUError && len(e.Data) > 0 {
+			dev = e.Data[0].Value // driver, e.g. amdkmdag, nvlddmkm
+		}
 		evs = append(evs, protocol.CriticalEvent{Kind: kind, Time: t, Source: prov, EventID: e.System.EventID, Device: dev,
-			Message: truncateStr(msg, 1000), Key: "evt|" + strconv.FormatInt(e.System.EventRecordID, 10)})
+			Message: truncateStr(msg, 1000), Key: key})
 	}
 	return evs, nil
+}
+
+// Graphics LiveKernelEvents (WER, Application log): the GPU stopped
+// responding and Windows reset it.
+var (
+	gpuLiveKernelCodes = map[string]bool{"117": true, "141": true}
+	gpuLiveKernelNames = map[string]string{"117": "video TDR timeout", "141": "video engine timeout"}
+	lkdImageRe         = regexp.MustCompile(`(?i)IMAGE_([\w.-]+\.sys)`)
+)
+
+// liveKernelCode returns P1 of a WER "LiveKernelEvent" report ("141"), or
+// "" for other reports. The unnamed data fields are bucket, bucket type,
+// event name, response, CAB ID, then P1.
+func liveKernelCode(data []struct {
+	Name  string `xml:"Name,attr"`
+	Value string `xml:",chardata"`
+}) string {
+	for i, d := range data {
+		if strings.TrimSpace(d.Value) == "LiveKernelEvent" && i+3 < len(data) {
+			return strings.ToLower(strings.TrimSpace(data[i+3].Value))
+		}
+	}
+	return ""
+}
+
+func imageName(bucket string) string {
+	if m := lkdImageRe.FindStringSubmatch(bucket); m != nil {
+		return " in " + m[1]
+	}
+	return ""
 }
 
 // decodeEvtXML parses the concatenated <Event> elements of wevtutil.

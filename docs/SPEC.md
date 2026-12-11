@@ -159,7 +159,10 @@ software 12 h, autostart 12 h, events 4 h.
   51, 52, 153; Ntfs 55; stornvme/storahci 129); Linux kernel log from the
   journal (all boots, `_TRANSPORT=kernel`; `-k` would only read the current one) merged with `dmesg` (works with volatile journals/log2ram and without
   journald): I/O and file system errors, SD card/eMMC errors (`mmc`/`mmcblk`),
-  USB SSD resets, OOM kills, Raspberry Pi undervoltage; macOS kernel panics. The lines of
+  USB SSD resets, OOM kills, Raspberry Pi undervoltage, graphics driver crashes (amdgpu reset/ring
+  timeout/GPU fault, NVIDIA Xid, i915/xe GPU hang, nouveau faults; grouped per device and minute);
+  Windows graphics driver crashes (Display 4101 "stopped responding and recovered", WER
+  LiveKernelEvent 117/141 from the Application log); macOS kernel panics. The lines of
   one error burst (per disk and minute; libata ports `ataN` are mapped to their disk via
   sysfs) form one event; its message is the most telling line (the one with the sector).
 - **Raspberry Pi power:** throttling state from `vcgencmd get_throttled`
@@ -204,7 +207,7 @@ firewall that is off on purpose.
 
 Notifications: one mail per device and evaluation with new/still open/resolved
 alerts (HTML with a plain text alternative, inline styles, light and dark colours), reminders every N hours (default 24) for state alerts, optional resolve mails, per-device mute.
-Event alerts (bluescreens, disk error events, OOM kills, undervoltage, malware detections, new
+Event alerts (bluescreens, disk error events, graphics driver crashes, OOM kills, undervoltage, malware detections, new
 administrators/autostart entries/Defender exclusions/software) get no reminders – the events are in the
 past and the alert closes when they leave the rule's time window; events received after the last
 notification are mailed as "New events" with only the new entries. SSD wear only grows and cannot

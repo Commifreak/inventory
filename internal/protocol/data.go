@@ -665,6 +665,9 @@ const (
 	EventBluescreen = "bluescreen"
 	EventDiskError  = "disk_error"
 	EventOOM        = "oom"
+	// EventGPUError: graphics driver crash/hang (Windows TDR 4101,
+	// LiveKernelEvent 117/141; Linux amdgpu reset/timeout, NVIDIA Xid, i915 hang).
+	EventGPUError = "gpu_error"
 	// EventUndervoltage: Raspberry Pi power supply voltage too low.
 	EventUndervoltage = "undervoltage"
 

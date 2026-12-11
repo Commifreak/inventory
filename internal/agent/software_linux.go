@@ -238,7 +238,20 @@ var (
 	// Raspberry Pi: "hwmon hwmon1: Undervoltage detected!" (current kernels)
 	// or "Under-voltage detected! (0x00050005)" (older firmware drivers).
 	undervoltRe = regexp.MustCompile(`(?i)under-?voltage detected`)
+	// Graphics driver crashes and hangs; group 1 is the device or driver.
+	gpuRe = []*regexp.Regexp{
+		regexp.MustCompile(`(amdgpu \S+): .*(?:GPU reset begin|ring \S+ timeout|GPU fault detected|GPU hang|\[\w+hub\] page fault)`),
+		regexp.MustCompile(`NVRM: (Xid \(PCI:[^)]+\)): \d+`),
+		regexp.MustCompile(`((?:i915|xe) \S+): .*(?:GPU HANG|[Rr]esetting chip|[Ee]ngine reset|GT\d+: reset)`),
+		regexp.MustCompile(`(nouveau \S+): .*(?:fifo: (?:fault|SCHED_ERROR)|gr: TRAP|timeout)`),
+	}
 )
+
+// kgroup is one event made of a burst of similar kernel log lines.
+type kgroup struct {
+	ev    protocol.CriticalEvent
+	count int
+}
 
 // kmsg is one kernel log line.
 type kmsg struct {
@@ -400,11 +413,7 @@ func diskMsgScore(msg string) int {
 // the event message is the most telling line of the group.
 func parseKernelRecords(recs []kmsg, ataDisk map[string]string) []protocol.CriticalEvent {
 	sort.SliceStable(recs, func(i, j int) bool { return recs[i].t.Before(recs[j].t) })
-	type group struct {
-		ev    protocol.CriticalEvent
-		count int
-	}
-	groups := map[string]*group{}
+	groups := map[string]*kgroup{}
 	seenLine := map[string]string{} // line key -> source that delivered it
 	var order []string
 	for _, r := range recs {
@@ -423,7 +432,7 @@ func parseKernelRecords(recs []kmsg, ataDisk map[string]string) []protocol.Criti
 			}
 			key := fmt.Sprintf("oom|%d|%s", ts.Unix()/60, proc)
 			if _, ok := groups[key]; !ok {
-				groups[key] = &group{ev: protocol.CriticalEvent{Kind: protocol.EventOOM, Time: ts, Source: "kernel", Message: truncateStr(msg, 500), Key: key}}
+				groups[key] = &kgroup{ev: protocol.CriticalEvent{Kind: protocol.EventOOM, Time: ts, Source: "kernel", Message: truncateStr(msg, 500), Key: key}}
 				order = append(order, key)
 			}
 			continue
@@ -433,9 +442,12 @@ func parseKernelRecords(recs []kmsg, ataDisk map[string]string) []protocol.Criti
 			if g, ok := groups[key]; ok {
 				g.count++
 			} else {
-				groups[key] = &group{ev: protocol.CriticalEvent{Kind: protocol.EventUndervoltage, Time: ts, Source: "kernel", Message: truncateStr(msg, 500), Key: key}, count: 1}
+				groups[key] = &kgroup{ev: protocol.CriticalEvent{Kind: protocol.EventUndervoltage, Time: ts, Source: "kernel", Message: truncateStr(msg, 500), Key: key}, count: 1}
 				order = append(order, key)
 			}
+			continue
+		}
+		if gpuEvent(msg, ts, groups, &order) {
 			continue
 		}
 		for _, re := range diskRe {
@@ -457,7 +469,7 @@ func parseKernelRecords(recs []kmsg, ataDisk map[string]string) []protocol.Criti
 					g.ev.Message = truncateStr(msg, 500)
 				}
 			} else {
-				groups[key] = &group{ev: protocol.CriticalEvent{Kind: protocol.EventDiskError, Time: ts, Source: "kernel", Device: dev, Message: truncateStr(msg, 500), Key: key}, count: 1}
+				groups[key] = &kgroup{ev: protocol.CriticalEvent{Kind: protocol.EventDiskError, Time: ts, Source: "kernel", Device: dev, Message: truncateStr(msg, 500), Key: key}, count: 1}
 				order = append(order, key)
 			}
 			break
@@ -475,6 +487,26 @@ func parseKernelRecords(recs []kmsg, ataDisk map[string]string) []protocol.Criti
 		out = out[len(out)-500:]
 	}
 	return out
+}
+
+// gpuEvent groups graphics driver crash lines per device and minute.
+func gpuEvent(msg string, ts time.Time, groups map[string]*kgroup, order *[]string) bool {
+	for _, re := range gpuRe {
+		m := re.FindStringSubmatch(msg)
+		if m == nil {
+			continue
+		}
+		dev := m[1]
+		key := fmt.Sprintf("gpu|%s|%d", dev, ts.Unix()/60)
+		if g, ok := groups[key]; ok {
+			g.count++
+		} else {
+			groups[key] = &kgroup{ev: protocol.CriticalEvent{Kind: protocol.EventGPUError, Time: ts, Source: "kernel", Device: dev, Message: truncateStr(msg, 500), Key: key}, count: 1}
+			*order = append(*order, key)
+		}
+		return true
+	}
+	return false
 }
 
 // diskGroup maps partitions and controllers to their disk so that an error
