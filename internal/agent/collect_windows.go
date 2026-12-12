@@ -553,5 +553,17 @@ func windowsBootPerfCollect(ctx context.Context, warn func(string, error)) *prot
 	if err1 == nil || err2 == nil {
 		bp.Log = parseWevtutilLog(gl, gli)
 	}
+	if bp.Log != nil {
+		// Switches tuning tools use to turn off Windows' boot diagnostics.
+		if v, ok := regDWord(registry.LOCAL_MACHINE, `SOFTWARE\Policies\Microsoft\Windows\WDI\{67144949-5132-4859-8036-a737b43825d8}`, "ScenarioExecutionEnabled"); ok && v == 0 {
+			bp.Log.DiagnosticsOff = append(bp.Log.DiagnosticsOff, "wdi_policy")
+		}
+		if v, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\WMI\Autologger\WdiContextLog`, "Start"); ok && v == 0 {
+			bp.Log.DiagnosticsOff = append(bp.Log.DiagnosticsOff, "wdi_context_log")
+		}
+		if v, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\DPS`, "Start"); ok && v == 4 {
+			bp.Log.DiagnosticsOff = append(bp.Log.DiagnosticsOff, "dps")
+		}
+	}
 	return bp
 }

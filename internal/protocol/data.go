@@ -48,6 +48,11 @@ type EventLogStatus struct {
 	Retain    bool   `json:"retain,omitempty"` // keeps old events instead of overwriting them
 	MaxBytes  uint64 `json:"max_bytes,omitempty"`
 	FileBytes uint64 `json:"file_bytes,omitempty"`
+	// DiagnosticsOff lists switches that stop Windows from measuring boots:
+	// wdi_policy (policy "Windows Boot Performance Diagnostics" off),
+	// wdi_context_log (the WdiContextLog trace disabled), dps (Diagnostic
+	// Policy Service disabled).
+	DiagnosticsOff []string `json:"diagnostics_off,omitempty"`
 }
 
 type BootRecord struct {

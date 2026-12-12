@@ -56,8 +56,15 @@ func TestBootViewStale(t *testing.T) {
 	}
 	v = bootView(&protocol.BootPerf{Boots: old, Log: ok}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-24 * time.Hour)},
 		protocol.UsersInfo{CurrentUsers: []string{"PC\\User (Console, active)"}})
-	if !strings.Contains(v.StaleHint, "enabled and not full") {
+	if !strings.Contains(v.StaleHint, "accepts new events, yet Windows records no boots") {
 		t.Errorf("signed in: %q", v.StaleHint)
+	}
+	// Full but overwriting, diagnostics switched off by a tuning tool.
+	off := &protocol.EventLogStatus{Enabled: ptr(true), MaxBytes: 1052672, FileBytes: 1052672, DiagnosticsOff: []string{"wdi_context_log"}}
+	v = bootView(&protocol.BootPerf{Boots: old, Log: off}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-time.Hour)},
+		protocol.UsersInfo{CurrentUsers: []string{"PC\\User (Console, active)"}})
+	if !strings.Contains(v.StaleHint, "boot diagnostics are switched off: the WdiContextLog trace is disabled") {
+		t.Errorf("diagnostics off: %q", v.StaleHint)
 	}
 	// Current measurements are not stale.
 	v = bootView(&protocol.BootPerf{Boots: []protocol.BootRecord{{Time: now.Add(-2 * time.Hour), TotalMs: 50000}}}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-2 * time.Hour)}, protocol.UsersInfo{})

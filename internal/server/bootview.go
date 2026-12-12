@@ -116,6 +116,22 @@ func logHint(l *protocol.EventLogStatus, users protocol.UsersInfo, boot time.Tim
 	case l.Retain && l.MaxBytes > 0 && l.FileBytes*100 >= l.MaxBytes*95:
 		return "The Diagnostics-Performance log is full and set to keep old events – in the " + where + " → Properties choose \"Overwrite events as needed\" or clear the log."
 	}
+	if len(l.DiagnosticsOff) > 0 {
+		names := map[string]string{
+			"wdi_policy":      "the policy \"Windows Boot Performance Diagnostics\" is turned off",
+			"wdi_context_log": "the WdiContextLog trace is disabled",
+			"dps":             "the Diagnostic Policy Service is disabled",
+		}
+		var parts []string
+		for _, d := range l.DiagnosticsOff {
+			if n, ok := names[d]; ok {
+				parts = append(parts, n)
+			}
+		}
+		if len(parts) > 0 {
+			return "Windows' boot diagnostics are switched off: " + strings.Join(parts, ", ") + " – often done by tuning or debloat tools."
+		}
+	}
 	if !signedIn {
 		msg := "Windows only measures boots that end with a user signing in, and nobody has signed in since the last start"
 		if !lastLogon.IsZero() {
@@ -123,5 +139,5 @@ func logHint(l *protocol.EventLogStatus, users protocol.UsersInfo, boot time.Tim
 		}
 		return msg + "."
 	}
-	return "The log is enabled and not full – check the " + where + "."
+	return "The log is enabled and accepts new events, yet Windows records no boots – tuning or debloat tools often turn off the Windows boot diagnostics; check the " + where + "."
 }
