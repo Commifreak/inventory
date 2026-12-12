@@ -79,7 +79,7 @@
       {{if .Hardware.UUID}}<dt>UUID</dt><dd class="mono small">{{.Hardware.UUID}}</dd>{{end}}
     </dl>
   </section>
-  {{with bootView .Boot .OS}}{{$b := .}}
+  {{with bootView .Boot .OS .Users}}{{$b := .}}
   <section class="card">
     <h2>Boot performance</h2>
     {{if .Count}}<dl>

@@ -43,7 +43,7 @@ func fmtMs(ms int64) string {
 	return fmt.Sprintf("%d min %d s", ms/60000, (ms%60000+500)/1000)
 }
 
-func bootView(bp *protocol.BootPerf, osi protocol.OSInfo) *BootView {
+func bootView(bp *protocol.BootPerf, osi protocol.OSInfo, users protocol.UsersInfo) *BootView {
 	if bp == nil || (len(bp.Boots) == 0 && len(bp.Slowest) == 0) {
 		return nil
 	}
@@ -71,7 +71,7 @@ func bootView(bp *protocol.BootPerf, osi protocol.OSInfo) *BootView {
 		v.Stale = true
 		v.StaleHint = fmt.Sprintf("No boot was recorded since %s, although the device last started on %s.", fmtDate(v.Last.Time), fmtDate(osi.BootTime))
 		if v.Windows {
-			v.StaleHint += " " + logHint(bp.Log)
+			v.StaleHint += " " + logHint(bp.Log, users, osi.BootTime)
 		}
 	}
 	for _, d := range bp.Slowest {
@@ -99,8 +99,15 @@ func bootView(bp *protocol.BootPerf, osi protocol.OSInfo) *BootView {
 
 // logHint explains why Windows stopped writing the Diagnostics-Performance
 // log, from its configuration.
-func logHint(l *protocol.EventLogStatus) string {
+func logHint(l *protocol.EventLogStatus, users protocol.UsersInfo, boot time.Time) string {
 	const where = "Event Viewer → Applications and Services Logs → Microsoft → Windows → Diagnostics-Performance → Operational"
+	var lastLogon time.Time
+	for _, u := range users.LastLogons {
+		if u.Time.After(lastLogon) {
+			lastLogon = u.Time
+		}
+	}
+	signedIn := len(users.CurrentUsers) > 0 || !lastLogon.Before(boot)
 	switch {
 	case l == nil:
 		return "Check the log in the " + where + "."
@@ -108,6 +115,13 @@ func logHint(l *protocol.EventLogStatus) string {
 		return "The Diagnostics-Performance log is disabled – enable it in the " + where + "."
 	case l.Retain && l.MaxBytes > 0 && l.FileBytes*100 >= l.MaxBytes*95:
 		return "The Diagnostics-Performance log is full and set to keep old events – in the " + where + " → Properties choose \"Overwrite events as needed\" or clear the log."
+	}
+	if !signedIn {
+		msg := "Windows only measures boots that end with a user signing in, and nobody has signed in since the last start"
+		if !lastLogon.IsZero() {
+			msg += " (last sign-in " + fmtDate(lastLogon) + ")"
+		}
+		return msg + "."
 	}
 	return "The log is enabled and not full – check the " + where + "."
 }
