@@ -14,22 +14,22 @@ func TestBootView(t *testing.T) {
 	slow := []protocol.BootDelay{{Name: "Windows Search", Kind: "service", Ms: 4200}}
 
 	// Latest boot flagged (old agents send no slowest_boot).
-	v := bootView(&protocol.BootPerf{Boots: boots, Slowest: slow}, protocol.OSInfo{Family: protocol.OSWindows})
+	v := bootView(&protocol.BootPerf{Boots: boots, Slowest: slow}, protocol.OSInfo{Family: protocol.OSWindows}, protocol.UsersInfo{})
 	if v.SlowestFrom != "" || v.NoneHint != "" || len(v.Slowest) != 1 {
 		t.Errorf("latest: %+v", v)
 	}
 	// Findings of an earlier boot.
-	v = bootView(&protocol.BootPerf{Boots: boots, Slowest: slow, SlowestBoot: boots[1].Time}, protocol.OSInfo{Family: protocol.OSWindows})
+	v = bootView(&protocol.BootPerf{Boots: boots, Slowest: slow, SlowestBoot: boots[1].Time}, protocol.OSInfo{Family: protocol.OSWindows}, protocol.UsersInfo{})
 	if !strings.HasPrefix(v.SlowestFrom, "From the boot on "+fmtTime(boots[1].Time)+" (1 min 58 s)") {
 		t.Errorf("earlier boot: %q", v.SlowestFrom)
 	}
 	// Nothing flagged at all.
-	v = bootView(&protocol.BootPerf{Boots: boots}, protocol.OSInfo{Family: protocol.OSWindows})
+	v = bootView(&protocol.BootPerf{Boots: boots}, protocol.OSInfo{Family: protocol.OSWindows}, protocol.UsersInfo{})
 	if v.NoneHint == "" || len(v.Slowest) != 0 {
 		t.Errorf("nothing flagged: %+v", v)
 	}
 	// Linux: blame of the current boot, no Windows hints.
-	v = bootView(&protocol.BootPerf{Boots: boots}, protocol.OSInfo{Family: protocol.OSLinux})
+	v = bootView(&protocol.BootPerf{Boots: boots}, protocol.OSInfo{Family: protocol.OSLinux}, protocol.UsersInfo{})
 	if v.NoneHint != "" || v.SlowestFrom != "" {
 		t.Errorf("linux: %+v", v)
 	}
@@ -39,16 +39,28 @@ func TestBootViewStale(t *testing.T) {
 	now := time.Now()
 	old := []protocol.BootRecord{{Time: now.AddDate(-1, -7, 0), TotalMs: 108081}}
 	full := &protocol.EventLogStatus{Enabled: ptr(true), Retain: true, MaxBytes: 1052672, FileBytes: 1052672}
-	v := bootView(&protocol.BootPerf{Boots: old, Log: full}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-time.Hour)})
+	v := bootView(&protocol.BootPerf{Boots: old, Log: full}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-time.Hour)}, protocol.UsersInfo{})
 	if !v.Stale || !strings.Contains(v.StaleHint, "No boot was recorded since") || !strings.Contains(v.StaleHint, "full and set to keep old events") {
 		t.Errorf("stale full: %+v", v)
 	}
-	v = bootView(&protocol.BootPerf{Boots: old, Log: &protocol.EventLogStatus{Enabled: ptr(false)}}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now})
+	v = bootView(&protocol.BootPerf{Boots: old, Log: &protocol.EventLogStatus{Enabled: ptr(false)}}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now}, protocol.UsersInfo{})
 	if !strings.Contains(v.StaleHint, "disabled") {
 		t.Errorf("disabled: %q", v.StaleHint)
 	}
+	// Log fine, but nobody signed in since the start (kiosk/server use).
+	ok := &protocol.EventLogStatus{Enabled: ptr(true), MaxBytes: 1052672, FileBytes: 69632}
+	v = bootView(&protocol.BootPerf{Boots: old, Log: ok}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-24 * time.Hour)},
+		protocol.UsersInfo{LastLogons: []protocol.UserLogon{{User: "PC\\User", Time: now.AddDate(0, 0, -23)}}})
+	if !strings.Contains(v.StaleHint, "nobody has signed in since the last start (last sign-in") {
+		t.Errorf("no sign-in: %q", v.StaleHint)
+	}
+	v = bootView(&protocol.BootPerf{Boots: old, Log: ok}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-24 * time.Hour)},
+		protocol.UsersInfo{CurrentUsers: []string{"PC\\User (Console, active)"}})
+	if !strings.Contains(v.StaleHint, "enabled and not full") {
+		t.Errorf("signed in: %q", v.StaleHint)
+	}
 	// Current measurements are not stale.
-	v = bootView(&protocol.BootPerf{Boots: []protocol.BootRecord{{Time: now.Add(-2 * time.Hour), TotalMs: 50000}}}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-2 * time.Hour)})
+	v = bootView(&protocol.BootPerf{Boots: []protocol.BootRecord{{Time: now.Add(-2 * time.Hour), TotalMs: 50000}}}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-2 * time.Hour)}, protocol.UsersInfo{})
 	if v.Stale {
 		t.Errorf("current boot marked stale: %+v", v)
 	}
