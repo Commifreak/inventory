@@ -164,7 +164,9 @@ software 12 h, autostart 12 h, events 4 h.
   USB SSD resets, OOM kills, Raspberry Pi undervoltage, graphics driver crashes (amdgpu reset/ring
   timeout/GPU fault, NVIDIA Xid, i915/xe GPU hang, nouveau faults; grouped per device and minute);
   Windows graphics driver crashes (Display 4101 "stopped responding and recovered", WER
-  LiveKernelEvent 117/141 from the Application log); macOS kernel panics. The lines of
+  LiveKernelEvent 117/141 from the Application log – WER processes queued reports in a burst, often at
+  the next start, so graphics events of the same kind within a minute are merged into one with
+  "(+N similar)"); macOS kernel panics. The lines of
   one error burst (per disk and minute; libata ports `ataN` are mapped to their disk via
   sysfs) form one event; its message is the most telling line (the one with the sector).
 - **Raspberry Pi power:** throttling state from `vcgencmd get_throttled`
