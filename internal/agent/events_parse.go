@@ -90,7 +90,52 @@ func ParseWindowsEvents(out string) ([]protocol.CriticalEvent, error) {
 		evs = append(evs, protocol.CriticalEvent{Kind: kind, Time: t, Source: prov, EventID: e.System.EventID, Device: dev,
 			Message: truncateStr(msg, 1000), Key: key})
 	}
-	return evs, nil
+	return groupGPUEvents(evs), nil
+}
+
+// recordNo is the event record number of a key ("app|66" → 66).
+func recordNo(key string) int64 {
+	_, n, _ := strings.Cut(key, "|")
+	v, _ := strconv.ParseInt(n, 10, 64)
+	return v
+}
+
+// groupGPUEvents merges graphics events of the same driver/report type
+// within a minute into one ("(+N similar)"): WER processes queued
+// LiveKernelEvent reports in a burst, often at the next start, and a
+// hanging GPU can be reset several times in a row.
+func groupGPUEvents(evs []protocol.CriticalEvent) []protocol.CriticalEvent {
+	type grp struct {
+		idx, count int
+	}
+	groups := map[string]*grp{}
+	var out []protocol.CriticalEvent
+	for _, e := range evs {
+		if e.Kind != protocol.EventGPUError {
+			out = append(out, e)
+			continue
+		}
+		k := fmt.Sprintf("%s|%d|%s|%d", e.Source, e.EventID, e.Device, e.Time.Unix()/60)
+		if e.Source == "Windows Error Reporting" {
+			k = fmt.Sprintf("%s|%s|%d", e.Source, e.Message, e.Time.Unix()/60)
+		}
+		if g, ok := groups[k]; ok {
+			g.count++
+			cur := out[g.idx]
+			if e.Time.Before(cur.Time) || (e.Time.Equal(cur.Time) && recordNo(e.Key) < recordNo(cur.Key)) { // keep the earliest record
+				out[g.idx].Time, out[g.idx].Key = e.Time, e.Key
+			}
+			continue
+		}
+		groups[k] = &grp{idx: len(out), count: 1}
+		out = append(out, e)
+	}
+	for _, g := range groups {
+		if g.count > 1 {
+			out[g.idx].Message += fmt.Sprintf(" (+%d similar)", g.count-1)
+		}
+	}
+	return out
 }
 
 // Graphics LiveKernelEvents (WER, Application log): the GPU stopped
