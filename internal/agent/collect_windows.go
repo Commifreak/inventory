@@ -547,5 +547,11 @@ func windowsBootPerfCollect(ctx context.Context, warn func(string, error)) *prot
 	hibernate, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Power`, "HibernateEnabled")
 	fast := hiberboot == 1 && (!ok || hibernate != 0)
 	bp.FastStartup = &fast
+	const log = "Microsoft-Windows-Diagnostics-Performance/Operational"
+	gl, err1 := runCmd(ctx, "wevtutil", "gl", log)
+	gli, err2 := runCmd(ctx, "wevtutil", "gli", log)
+	if err1 == nil || err2 == nil {
+		bp.Log = parseWevtutilLog(gl, gli)
+	}
 	return bp
 }

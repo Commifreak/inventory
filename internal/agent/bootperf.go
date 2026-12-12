@@ -236,3 +236,28 @@ func windowsBootPerf(out string) (*protocol.BootPerf, error) {
 	}
 	return bp, nil
 }
+
+// parseWevtutilLog reads "wevtutil gl <log>" (enabled, retention, maxSize)
+// and "wevtutil gli <log>" (fileSize); the keys are not localized.
+func parseWevtutilLog(gl, gli string) *protocol.EventLogStatus {
+	kv := map[string]string{}
+	for _, l := range strings.Split(gl+"\n"+gli, "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(l), ":"); ok {
+			kv[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		}
+	}
+	st := &protocol.EventLogStatus{}
+	switch strings.ToLower(kv["enabled"]) {
+	case "true":
+		st.Enabled = ptrTo(true)
+	case "false":
+		st.Enabled = ptrTo(false)
+	}
+	st.Retain = strings.EqualFold(kv["retention"], "true")
+	st.MaxBytes, _ = strconv.ParseUint(kv["maxSize"], 10, 64)
+	st.FileBytes, _ = strconv.ParseUint(kv["fileSize"], 10, 64)
+	if st.Enabled == nil && st.MaxBytes == 0 {
+		return nil
+	}
+	return st
+}

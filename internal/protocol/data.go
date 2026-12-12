@@ -37,6 +37,17 @@ type BootPerf struct {
 	// FastStartup (Windows): shutdown + power on resumes from hibernation
 	// and is not measured as a boot.
 	FastStartup *bool `json:"fast_startup,omitempty"`
+	// Log (Windows): state of the Diagnostics-Performance log, to explain
+	// why boots stopped being recorded.
+	Log *EventLogStatus `json:"log,omitempty"`
+}
+
+// EventLogStatus is the configuration and fill level of an event log.
+type EventLogStatus struct {
+	Enabled   *bool  `json:"enabled,omitempty"`
+	Retain    bool   `json:"retain,omitempty"` // keeps old events instead of overwriting them
+	MaxBytes  uint64 `json:"max_bytes,omitempty"`
+	FileBytes uint64 `json:"file_bytes,omitempty"`
 }
 
 type BootRecord struct {
