@@ -102,3 +102,27 @@ func parseSizeText(s string) uint64 {
 	}
 	return 0
 }
+
+// pnpMatches reports whether a driver's MatchingDeviceId
+// ("pci\ven_1002&dev_73df&rev_c5") fits a PnP device ID
+// ("PCI\VEN_1002&DEV_73DF&SUBSYS_2310148C&REV_C5\6&…"): every part of
+// the match must appear in the device's hardware ID, in any order.
+func pnpMatches(pnp, match string) bool {
+	pnp, match = strings.ToLower(pnp), strings.ToLower(match)
+	pBus, pRest, ok1 := strings.Cut(pnp, `\`)
+	mBus, mRest, ok2 := strings.Cut(match, `\`)
+	if !ok1 || !ok2 || pBus != mBus {
+		return false
+	}
+	hwid, _, _ := strings.Cut(pRest, `\`)
+	have := map[string]bool{}
+	for _, t := range strings.Split(hwid, "&") {
+		have[t] = true
+	}
+	for _, t := range strings.Split(mRest, "&") {
+		if !have[t] {
+			return false
+		}
+	}
+	return mRest != ""
+}

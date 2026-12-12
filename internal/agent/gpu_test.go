@@ -28,3 +28,20 @@ func TestParseSPDisplays(t *testing.T) {
 		t.Errorf("gpus: %+v", gpus)
 	}
 }
+
+func TestPnpMatches(t *testing.T) {
+	pnp := `PCI\VEN_1002&DEV_73DF&SUBSYS_2310148C&REV_C5\6&391DA5B4&0&00000009`
+	for match, want := range map[string]bool{
+		`pci\ven_1002&dev_73df&rev_c5`:          true, // AMD writes the revision, the device ID has SUBSYS in between
+		`PCI\VEN_1002&DEV_73DF`:                 true,
+		`pci\ven_1002&dev_73df&subsys_2310148c`: true,
+		`pci\ven_1002&dev_73bf&rev_c5`:          false,
+		`pci\ven_1002&dev_73df&rev_c1`:          false,
+		`usb\ven_1002&dev_73df`:                 false,
+		`pci\`:                                  false,
+	} {
+		if got := pnpMatches(pnp, match); got != want {
+			t.Errorf("%s: %v, want %v", match, got, want)
+		}
+	}
+}

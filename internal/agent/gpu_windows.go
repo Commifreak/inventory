@@ -82,7 +82,7 @@ func windowsGPUs() ([]protocol.GPU, error) {
 			g.Vendor = pciVendorFallback[vendor]
 		}
 		for _, k := range keys {
-			if strings.HasPrefix(strings.ToLower(vc.PNPDeviceID), strings.ToLower(k.match)) && (k.desc == "" || strings.EqualFold(k.desc, vc.Name)) {
+			if pnpMatches(vc.PNPDeviceID, k.match) && (k.desc == "" || strings.EqualFold(k.desc, vc.Name)) {
 				if k.vram > g.VRAMBytes {
 					g.VRAMBytes = k.vram
 				}
