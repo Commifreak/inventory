@@ -112,3 +112,15 @@ func TestWindowsBootPerf(t *testing.T) {
 		t.Errorf("oldest boot's findings: %+v of %v", bp.Slowest, bp.SlowestBoot)
 	}
 }
+
+func TestParseWevtutilLog(t *testing.T) {
+	gl := "name: Microsoft-Windows-Diagnostics-Performance/Operational\nenabled: true\ntype: Operational\nlogging:\n  logFileName: %SystemRoot%\\System32\\Winevt\\Logs\\x.evtx\n  retention: true\n  autoBackup: false\n  maxSize: 1052672\npublishing:\n  fileMax: 1\n"
+	gli := "creationTime: 2023-12-08T10:00:00.000Z\nlastWriteTime: 2025-04-30T11:28:00.000Z\nfileSize: 1052672\nattributes: 32\nnumberOfLogRecords: 1734\noldestRecordNumber: 1\n"
+	st := parseWevtutilLog(gl, gli)
+	if st == nil || st.Enabled == nil || !*st.Enabled || !st.Retain || st.MaxBytes != 1052672 || st.FileBytes != 1052672 {
+		t.Errorf("status: %+v", st)
+	}
+	if parseWevtutilLog("Failed to read configuration", "") != nil {
+		t.Error("error text parsed")
+	}
+}

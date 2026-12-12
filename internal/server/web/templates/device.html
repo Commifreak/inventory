@@ -79,13 +79,14 @@
       {{if .Hardware.UUID}}<dt>UUID</dt><dd class="mono small">{{.Hardware.UUID}}</dd>{{end}}
     </dl>
   </section>
-  {{with bootView .Boot .OS.Family}}{{$b := .}}
+  {{with bootView .Boot .OS}}{{$b := .}}
   <section class="card">
     <h2>Boot performance</h2>
     {{if .Count}}<dl>
-      <dt>Last boot {{template "tip" "Main path: from power on until the desktop is usable (kernel, drivers, services, logon). Post boot: after logon until the system becomes idle – autostart programs, delayed services, updates. Linux: firmware, boot loader, kernel, initrd and userspace (services). Restarts that finish updates take longer."}}</dt><dd><b>{{fmtMs .Last.TotalMs}}</b> <span class="muted">({{fmtTime .Last.Time}}{{if .Last.AfterUpdate}}, finishing updates{{end}})</span>{{with .Phases}}<div class="sub">{{.}}</div>{{end}}</dd>
+      <dt>{{if .Stale}}Last measured boot{{else}}Last boot{{end}} {{template "tip" "Main path: from power on until the desktop is usable (kernel, drivers, services, logon). Post boot: after logon until the system becomes idle – autostart programs, delayed services, updates. Linux: firmware, boot loader, kernel, initrd and userspace (services). Restarts that finish updates take longer."}}</dt><dd><b>{{fmtMs .Last.TotalMs}}</b> <span class="muted">({{fmtTime .Last.Time}}{{if .Last.AfterUpdate}}, finishing updates{{end}})</span>{{with .Phases}}<div class="sub">{{.}}</div>{{end}}</dd>
       {{if gt .Count 1}}<dt>Median {{template "tip" "The middle value of the listed boots. A single slow boot, e.g. after updates, does not distort it like an average would."}}</dt><dd>{{.Median}} <span class="muted">(last {{.Count}} boots)</span></dd>{{end}}
     </dl>
+    {{with .StaleHint}}<p class="warn-text small">{{.}}</p>{{end}}
     {{if gt .Count 1}}<figure class="trend"><figcaption><span>Boot duration (s)</span></figcaption>{{trendChart .Trend}}</figure>{{end}}{{end}}
     {{with .Slowest}}<h3>Slowest at startup</h3>{{with $b.SlowestFrom}}
     <p class="sub">{{.}}</p>{{end}}

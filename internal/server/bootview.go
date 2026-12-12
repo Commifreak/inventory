@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/commifreak/inventory/internal/protocol"
 )
@@ -21,6 +22,10 @@ type BootView struct {
 	NoneHint    string // nothing flagged
 	FastStartup bool
 	Windows     bool
+	// Stale: the latest measured boot is days older than the device's last
+	// start – the OS stopped recording boots; StaleHint says why if known.
+	Stale     bool
+	StaleHint string
 }
 
 type BootDelayView struct {
@@ -38,11 +43,11 @@ func fmtMs(ms int64) string {
 	return fmt.Sprintf("%d min %d s", ms/60000, (ms%60000+500)/1000)
 }
 
-func bootView(bp *protocol.BootPerf, family string) *BootView {
+func bootView(bp *protocol.BootPerf, osi protocol.OSInfo) *BootView {
 	if bp == nil || (len(bp.Boots) == 0 && len(bp.Slowest) == 0) {
 		return nil
 	}
-	v := &BootView{Windows: family == protocol.OSWindows, FastStartup: bp.FastStartup != nil && *bp.FastStartup, Count: len(bp.Boots)}
+	v := &BootView{Windows: osi.Family == protocol.OSWindows, FastStartup: bp.FastStartup != nil && *bp.FastStartup, Count: len(bp.Boots)}
 	if len(bp.Boots) > 0 {
 		v.Last = bp.Boots[0]
 		var parts []string
@@ -60,6 +65,13 @@ func bootView(bp *protocol.BootPerf, family string) *BootView {
 		for i := len(bp.Boots) - 1; i >= 0; i-- {
 			b := bp.Boots[i]
 			v.Trend.Points = append(v.Trend.Points, trendPoint{T: b.Time, V: float64(b.TotalMs/100) / 10})
+		}
+	}
+	if v.Count > 0 && !osi.BootTime.IsZero() && v.Last.Time.Before(osi.BootTime.Add(-48*time.Hour)) {
+		v.Stale = true
+		v.StaleHint = fmt.Sprintf("No boot was recorded since %s, although the device last started on %s.", fmtDate(v.Last.Time), fmtDate(osi.BootTime))
+		if v.Windows {
+			v.StaleHint += " " + logHint(bp.Log)
 		}
 	}
 	for _, d := range bp.Slowest {
@@ -83,4 +95,19 @@ func bootView(bp *protocol.BootPerf, family string) *BootView {
 		v.SlowestHint = "Units that took longest to start in the current boot (systemd-analyze blame); they partly start in parallel."
 	}
 	return v
+}
+
+// logHint explains why Windows stopped writing the Diagnostics-Performance
+// log, from its configuration.
+func logHint(l *protocol.EventLogStatus) string {
+	const where = "Event Viewer → Applications and Services Logs → Microsoft → Windows → Diagnostics-Performance → Operational"
+	switch {
+	case l == nil:
+		return "Check the log in the " + where + "."
+	case l.Enabled != nil && !*l.Enabled:
+		return "The Diagnostics-Performance log is disabled – enable it in the " + where + "."
+	case l.Retain && l.MaxBytes > 0 && l.FileBytes*100 >= l.MaxBytes*95:
+		return "The Diagnostics-Performance log is full and set to keep old events – in the " + where + " → Properties choose \"Overwrite events as needed\" or clear the log."
+	}
+	return "The log is enabled and not full – check the " + where + "."
 }
