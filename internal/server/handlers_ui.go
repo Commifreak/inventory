@@ -396,6 +396,11 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 			global[id] = rc.Enabled
 		}
 		data["GlobalRules"] = global
+	case "settings":
+		diag, _ := s.store.GetAgentDiagnostics(ctx, d.ID)
+		area, _ := s.store.AreaByID(ctx, d.AreaID)
+		data["Area"] = area
+		data["Settings"] = settingViews(area, diag, d.BootTime)
 	case "raw":
 		data["Diag"], _ = s.store.GetAgentDiagnostics(ctx, d.ID)
 	}

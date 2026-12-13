@@ -77,6 +77,37 @@ type AgentDiagnostics struct {
 	// Log holds the latest warnings and errors of the agent, oldest first,
 	// including those that occurred while the server was unreachable.
 	Log []AgentLogEntry `json:"log,omitempty"`
+	// Settings is the current state of the settings the agent can enforce
+	// (Windows only; absent from older agents).
+	Settings []SettingState `json:"settings,omitempty"`
+}
+
+// Settings the Windows agent can enforce. The list is fixed in the agent:
+// the server only turns them on per area, it never sends registry paths,
+// values or commands. Turning one off leaves the device as it is.
+const (
+	SettingFastStartupOff  = "fast_startup_off"  // fast startup (hybrid shutdown) off
+	SettingFullContextMenu = "full_context_menu" // Windows 11: full right-click menu
+)
+
+// EnforceableSettings lists the settings in display order.
+var EnforceableSettings = []string{SettingFastStartupOff, SettingFullContextMenu}
+
+// SettingState is the state of an enforceable setting on a device.
+type SettingState struct {
+	Name string `json:"name"`
+	// Compliant: the device has the setting's target value; nil when it
+	// cannot be told (no user signed in) or does not apply.
+	Compliant *bool `json:"compliant,omitempty"`
+	// Value describes the current value, e.g. "on" or per user.
+	Value string `json:"value,omitempty"`
+	// NotApplicable explains why the setting does not apply to the device.
+	NotApplicable string `json:"not_applicable,omitempty"`
+	// Enforced: the agent enforces the setting (area policy).
+	Enforced bool `json:"enforced,omitempty"`
+	// ChangedAt is when the agent last changed the setting.
+	ChangedAt time.Time `json:"changed_at,omitzero"`
+	Error     string    `json:"error,omitempty"`
 }
 
 // AgentLogEntry is a warning or error logged by the agent.
@@ -105,6 +136,9 @@ type AgentConfig struct {
 	// Intervals maps collector name to its run interval in seconds.
 	// A collector missing from the map or with interval <= 0 is disabled.
 	Intervals map[string]int `json:"intervals"`
+	// Enforce lists the settings (Setting*) the agent keeps at their target
+	// value; agents ignore names they do not know.
+	Enforce []string `json:"enforce,omitempty"`
 }
 
 // UpdateOffer points to a signed agent binary.

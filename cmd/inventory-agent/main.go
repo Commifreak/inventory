@@ -26,6 +26,7 @@ Usage:
   inventory-agent status
   inventory-agent proxy [URL]               show the proxy used for URL (default: server)
   inventory-agent collect [collector ...]   print collected data as JSON
+  inventory-agent settings                  print the state of the enforceable settings (Windows)
   inventory-agent run                       run in the foreground
   inventory-agent version
 
@@ -70,6 +71,10 @@ func main() {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(rep)
+	case "settings":
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(agent.ReadSettings())
 	case "install":
 		fs := flag.NewFlagSet("install", flag.ExitOnError)
 		server := fs.String("server", "", "server URL")

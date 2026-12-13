@@ -203,6 +203,11 @@ func (s *Server) handleCheckin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := protocol.CheckinResponse{Config: s.collectionConfig(ctx), ServerTime: now.UTC()}
+	if d.OS == protocol.OSWindows {
+		if a, err := s.store.AreaByID(ctx, d.AreaID); err == nil {
+			resp.Config.Enforce = a.Enforce
+		}
+	}
 	if target, _ := TargetVersion(d, s.updatePolicy(ctx), s.agents); target != "" && target != req.AgentVersion {
 		// Back off after a failed attempt at the same version.
 		backoff := d.UpdateState == updFailed && d.UpdateTarget == target && now.Sub(d.UpdateChangedAt) < 6*time.Hour
@@ -415,6 +420,13 @@ func sanitizeDiagnostics(d protocol.AgentDiagnostics) protocol.AgentDiagnostics 
 	for i := range d.Log {
 		d.Log[i].Message = clip(d.Log[i].Message)
 		d.Log[i].Level = clip(d.Log[i].Level)
+	}
+	if len(d.Settings) > 10 {
+		d.Settings = d.Settings[:10]
+	}
+	for i := range d.Settings {
+		st := &d.Settings[i]
+		st.Name, st.Value, st.NotApplicable, st.Error = clip(st.Name), clip(st.Value), clip(st.NotApplicable), clip(st.Error)
 	}
 	return d
 }

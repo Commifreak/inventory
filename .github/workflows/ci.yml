@@ -66,6 +66,7 @@ jobs:
           "time sync: $($r.sections.system.data.os.time_sync | ConvertTo-Json -Compress)"
           "boot: $($r.sections.system.data.boot | ConvertTo-Json -Compress -Depth 4)"
           "gpus: $($hw.gpus | ConvertTo-Json -Compress)"
+          "settings: $(.\inventory-agent.exe settings | Out-String)"
           if ($p.ExitCode -ne 0) { exit 1 }
       - name: proxy
         shell: pwsh
