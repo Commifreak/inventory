@@ -323,7 +323,10 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 	row := s.deviceRow(*d, snaps, alerts, now, s.collectionConfig(ctx).CheckinIntervalSec)
 	cfg := s.collectionConfig(ctx)
 	data := map[string]any{"D": d, "Row": row, "Tab": tab, "Snaps": snaps, "Alerts": alerts, "Config": cfg, "Meta": sectionMetas(d, snaps, cfg, now),
-		"NextCheckin": d.LastSeenAt.Add(time.Duration(cfg.CheckinIntervalSec) * time.Second)}
+		"NextCheckin": d.LastSeenAt.Add(time.Duration(cfg.CheckinIntervalSec) * time.Second),
+		// The agent adds up to 10 % jitter; like the online state, a check-in
+		// is only overdue after twice the interval.
+		"CheckinOverdue": now.Sub(d.LastSeenAt) > 2*time.Duration(cfg.CheckinIntervalSec)*time.Second}
 	if accessFrom(ctx).Super {
 		all, _ := s.store.ListDevices(ctx)
 		data["Duplicates"] = duplicateIdentities(all)[d.ID]
