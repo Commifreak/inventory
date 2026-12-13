@@ -23,6 +23,12 @@
 - macOS: notarised builds, field test.
 - Public key rotation helper.
 
+## Recurring
+
+- Check the methods of the enforced Windows settings after Windows feature updates and before
+  releases (fast startup registry value; full context menu via an unofficial CLSID trick that
+  Microsoft may break or replace by an official setting) – see CLAUDE.md "Recurring checks".
+
 ## Ideas (not planned)
 
 - Microsoft Store (Appx) app inventory
