@@ -51,8 +51,14 @@ type EventLogStatus struct {
 	// DiagnosticsOff lists switches that stop Windows from measuring boots:
 	// wdi_policy (policy "Windows Boot Performance Diagnostics" off),
 	// wdi_context_log (the WdiContextLog trace disabled), dps (Diagnostic
-	// Policy Service disabled).
+	// Policy Service disabled), wdi_system_host / wdi_service_host
+	// (Diagnostic System/Service Host disabled).
 	DiagnosticsOff []string `json:"diagnostics_off,omitempty"`
+	// LastEvent is the time of the newest entry of any kind in the log
+	// (LastEventID its event ID), to tell a log Windows stopped writing from
+	// one that only lacks boot measurements.
+	LastEvent   time.Time `json:"last_event,omitzero"`
+	LastEventID int       `json:"last_event_id,omitempty"`
 }
 
 type BootRecord struct {

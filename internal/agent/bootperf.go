@@ -237,6 +237,21 @@ func windowsBootPerf(out string) (*protocol.BootPerf, error) {
 	return bp, nil
 }
 
+// newestEvent returns time and ID of the first event in wevtutil XML output
+// (queried newest first).
+func newestEvent(out string) (time.Time, int) {
+	var x evtXML
+	if decodeEvtXML(out, &x) != nil || len(x.Events) == 0 {
+		return time.Time{}, 0
+	}
+	e := x.Events[0]
+	t, err := time.Parse(time.RFC3339Nano, e.System.TimeCreated.SystemTime)
+	if err != nil {
+		return time.Time{}, 0
+	}
+	return t, e.System.EventID
+}
+
 // parseWevtutilLog reads "wevtutil gl <log>" (enabled, retention, maxSize)
 // and "wevtutil gli <log>" (fileSize); the keys are not localized.
 func parseWevtutilLog(gl, gli string) *protocol.EventLogStatus {

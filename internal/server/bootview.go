@@ -71,7 +71,7 @@ func bootView(bp *protocol.BootPerf, osi protocol.OSInfo, users protocol.UsersIn
 		v.Stale = true
 		v.StaleHint = fmt.Sprintf("No boot was recorded since %s, although the device last started on %s.", fmtDate(v.Last.Time), fmtDate(osi.BootTime))
 		if v.Windows {
-			v.StaleHint += " " + logHint(bp.Log, users, osi.BootTime)
+			v.StaleHint += " " + logHint(bp.Log, users, osi.BootTime, v.Last.Time)
 		}
 	}
 	for _, d := range bp.Slowest {
@@ -99,7 +99,7 @@ func bootView(bp *protocol.BootPerf, osi protocol.OSInfo, users protocol.UsersIn
 
 // logHint explains why Windows stopped writing the Diagnostics-Performance
 // log, from its configuration.
-func logHint(l *protocol.EventLogStatus, users protocol.UsersInfo, boot time.Time) string {
+func logHint(l *protocol.EventLogStatus, users protocol.UsersInfo, boot, measured time.Time) string {
 	const where = "Event Viewer → Applications and Services Logs → Microsoft → Windows → Diagnostics-Performance → Operational"
 	var lastLogon time.Time
 	for _, u := range users.LastLogons {
@@ -118,9 +118,11 @@ func logHint(l *protocol.EventLogStatus, users protocol.UsersInfo, boot time.Tim
 	}
 	if len(l.DiagnosticsOff) > 0 {
 		names := map[string]string{
-			"wdi_policy":      "the policy \"Windows Boot Performance Diagnostics\" is turned off",
-			"wdi_context_log": "the WdiContextLog trace is disabled",
-			"dps":             "the Diagnostic Policy Service is disabled",
+			"wdi_policy":       "the policy \"Windows Boot Performance Diagnostics\" is turned off",
+			"wdi_context_log":  "the WdiContextLog trace is disabled",
+			"dps":              "the Diagnostic Policy Service is disabled",
+			"wdi_system_host":  "the Diagnostic System Host service is disabled",
+			"wdi_service_host": "the Diagnostic Service Host service is disabled",
 		}
 		var parts []string
 		for _, d := range l.DiagnosticsOff {
@@ -139,5 +141,22 @@ func logHint(l *protocol.EventLogStatus, users protocol.UsersInfo, boot time.Tim
 		}
 		return msg + "."
 	}
-	return "The log is enabled and accepts new events, yet Windows records no boots – tuning or debloat tools often turn off the Windows boot diagnostics; check the " + where + "."
+	const tools = "tuning or debloat tools often turn off the Windows boot diagnostics; check the " + where + "."
+	switch {
+	case l.LastEvent.IsZero():
+		return "The log is enabled and accepts new events, yet Windows records no boots – " + tools
+	case l.LastEvent.Before(measured.Add(24 * time.Hour)):
+		// Nothing after the last measured boot and its follow-up events.
+		return fmt.Sprintf("The log is enabled, yet Windows has written nothing to it since %s (newest entry: %s) – %s", fmtDate(l.LastEvent), diagPerfEvent(l.LastEventID), tools)
+	}
+	return fmt.Sprintf("Windows still writes the log (newest entry: %s on %s) but no boot measurements – %s", diagPerfEvent(l.LastEventID), fmtDate(l.LastEvent), tools)
+}
+
+// diagPerfEvent names a Diagnostics-Performance event by its ID range.
+func diagPerfEvent(id int) string {
+	kind := map[int]string{1: "boot", 2: "shutdown", 3: "standby/resume", 4: "system responsiveness"}[id/100]
+	if kind == "" {
+		return fmt.Sprintf("event %d", id)
+	}
+	return fmt.Sprintf("%s event %d", kind, id)
 }

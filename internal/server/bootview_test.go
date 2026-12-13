@@ -66,6 +66,23 @@ func TestBootViewStale(t *testing.T) {
 	if !strings.Contains(v.StaleHint, "boot diagnostics are switched off: the WdiContextLog trace is disabled") {
 		t.Errorf("diagnostics off: %q", v.StaleHint)
 	}
+	// Newest entry of the log: written nothing since, or only no boots.
+	signedIn := protocol.UsersInfo{CurrentUsers: []string{"PC\\User (Console, active)"}}
+	silent := &protocol.EventLogStatus{Enabled: ptr(true), MaxBytes: 1052672, FileBytes: 1052672, LastEvent: old[0].Time.Add(2 * time.Minute), LastEventID: 100}
+	v = bootView(&protocol.BootPerf{Boots: old, Log: silent}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-time.Hour)}, signedIn)
+	if !strings.Contains(v.StaleHint, "has written nothing to it since "+fmtDate(silent.LastEvent)+" (newest entry: boot event 100)") {
+		t.Errorf("silent log: %q", v.StaleHint)
+	}
+	writing := &protocol.EventLogStatus{Enabled: ptr(true), MaxBytes: 1052672, FileBytes: 1052672, LastEvent: now.Add(-30 * time.Minute), LastEventID: 200}
+	v = bootView(&protocol.BootPerf{Boots: old, Log: writing}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-time.Hour)}, signedIn)
+	if !strings.Contains(v.StaleHint, "still writes the log (newest entry: shutdown event 200 on") {
+		t.Errorf("writing log: %q", v.StaleHint)
+	}
+	off.DiagnosticsOff = []string{"wdi_system_host"}
+	v = bootView(&protocol.BootPerf{Boots: old, Log: off}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-time.Hour)}, signedIn)
+	if !strings.Contains(v.StaleHint, "the Diagnostic System Host service is disabled") {
+		t.Errorf("system host off: %q", v.StaleHint)
+	}
 	// Current measurements are not stale.
 	v = bootView(&protocol.BootPerf{Boots: []protocol.BootRecord{{Time: now.Add(-2 * time.Hour), TotalMs: 50000}}}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-2 * time.Hour)}, protocol.UsersInfo{})
 	if v.Stale {

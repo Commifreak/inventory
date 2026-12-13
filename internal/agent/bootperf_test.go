@@ -124,3 +124,14 @@ func TestParseWevtutilLog(t *testing.T) {
 		t.Error("error text parsed")
 	}
 }
+
+func TestNewestEvent(t *testing.T) {
+	out := `<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><EventID>200</EventID><TimeCreated SystemTime="2026-12-11T22:04:05.1234567Z"/></System></Event>`
+	at, id := newestEvent(out)
+	if id != 200 || !at.Equal(time.Date(2026, 12, 11, 22, 4, 5, 123456700, time.UTC)) {
+		t.Errorf("newest event: %d at %v", id, at)
+	}
+	if at, id := newestEvent(""); !at.IsZero() || id != 0 {
+		t.Errorf("empty log: %d at %v", id, at)
+	}
+}
