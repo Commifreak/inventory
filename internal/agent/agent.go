@@ -138,7 +138,11 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 			return 0, err
 		}
 	}
-	req := protocol.CheckinRequest{AgentVersion: Version, Identity: Identity(), BootTime: BootTime(), AgentTime: time.Now(), LastCollected: a.state.LastRun, UpdateResult: a.state.UpdateResult, Diagnostics: a.diagnostics(), Managed: managedBy()}
+	diagnostics := a.diagnostics()
+	if !a.state.Revoked {
+		diagnostics.Settings = a.settingsState()
+	}
+	req := protocol.CheckinRequest{AgentVersion: Version, Identity: Identity(), BootTime: BootTime(), AgentTime: time.Now(), LastCollected: a.state.LastRun, UpdateResult: a.state.UpdateResult, Diagnostics: diagnostics, Managed: managedBy()}
 	resp, err := a.client.Checkin(ctx, req)
 	if errors.Is(err, ErrUnauthorized) {
 		if a.reEnrollFromOptions() {

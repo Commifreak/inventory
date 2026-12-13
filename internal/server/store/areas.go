@@ -15,7 +15,10 @@ type Area struct {
 	Name       string
 	OIDCGroup  string
 	Recipients []string // alert mail recipients of this area
-	CreatedAt  time.Time
+	// Enforce lists the Windows settings (protocol.Setting*) the agents of
+	// the area keep at their target value.
+	Enforce   []string
+	CreatedAt time.Time
 }
 
 // Membership sources.
@@ -35,14 +38,14 @@ func placeholders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
 }
 
-const areaCols = `id, name, oidc_group, recipients, created_at`
+const areaCols = `id, name, oidc_group, recipients, enforce, created_at`
 
 func scanArea(row interface{ Scan(...any) error }) (*Area, error) {
 	var a Area
 	var group sql.NullString
-	var rcpt string
+	var rcpt, enforce string
 	var created int64
-	if err := row.Scan(&a.ID, &a.Name, &group, &rcpt, &created); err != nil {
+	if err := row.Scan(&a.ID, &a.Name, &group, &rcpt, &enforce, &created); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -51,6 +54,9 @@ func scanArea(row interface{ Scan(...any) error }) (*Area, error) {
 	a.OIDCGroup = group.String
 	if rcpt != "" {
 		a.Recipients = strings.Split(rcpt, ",")
+	}
+	if enforce != "" {
+		a.Enforce = strings.Split(enforce, ",")
 	}
 	a.CreatedAt = time.Unix(created, 0)
 	return &a, nil
@@ -93,6 +99,12 @@ func (s *Store) UpdateArea(ctx context.Context, id int64, name, group string) er
 
 func (s *Store) SetAreaRecipients(ctx context.Context, id int64, recipients []string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE areas SET recipients=? WHERE id=?`, strings.Join(recipients, ","), id)
+	return err
+}
+
+// SetAreaEnforce sets the Windows settings the agents of an area enforce.
+func (s *Store) SetAreaEnforce(ctx context.Context, id int64, settings []string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE areas SET enforce=? WHERE id=?`, strings.Join(settings, ","), id)
 	return err
 }
 

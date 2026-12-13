@@ -10,7 +10,9 @@ discussed first.
 - Server as a single Docker container, publicly reachable behind Traefik (TLS by Traefik).
 - One-click agent installation without any configuration on the client;
   agents get all settings from the server, including updates.
-- Read-only monitoring: no remote actions on clients.
+- Read-only monitoring: no remote actions on clients. Single exception (decided
+  2026-12): a fixed list of Windows settings the agents of an area enforce, see
+  "Enforced Windows settings".
 - Alerts via SMTP, configurable on the server.
 - Everything (UI, mails, code, docs) in English. Project may become open source (MIT).
 - Anyone can run their own server; per-installation secrets are generated automatically.
@@ -270,6 +272,28 @@ step of 1: no reminders, a mail on every further increase while the alert is ope
   no login time is recorded for them and their password cannot be changed.
   Signing out or the session expiring ends it; it also ends when the superadmin
   loses the superadmin rights or is disabled.
+
+## Enforced Windows settings
+
+- The only thing the server can change on clients. The list is fixed in the
+  agent (`protocol.EnforceableSettings`): the server only sends the names of the
+  settings an area enforces (`AgentConfig.Enforce`), never registry paths,
+  values or commands; agents ignore names they do not know. New settings come
+  only with an agent update – never make the list configurable on the server.
+- Settings: `fast_startup_off` (HiberbootEnabled = 0; takes effect at the next
+  shutdown) and `full_context_menu` (Windows 11: empty `InprocServer32` default
+  value of CLSID {86ca1aa0-34aa-4e8b-a509-50c905bae2a2} in the classes hive of every
+  signed-in user, `HKEY_USERS\<SID>_Classes`; users who are not signed in get it at
+  the first check-in after they sign in; takes effect after the next sign-in or
+  Explorer restart; not an official setting, a feature update may break it).
+- Per area, chosen by superadmins (Settings → Areas), all off by default; every
+  change is audited (`area.enforce`). Area users see the policy read-only.
+- Enforced: the agent checks at every check-in and sets the value back whenever
+  it differs. Unticking a setting leaves the devices as they are (no restore).
+- The agent reports the state of all settings at every check-in (also when not
+  enforced; in the agent diagnostics) with the time it last changed one; the
+  device's "Windows settings" tab shows state, area policy and when a change takes
+  effect. `inventory-agent settings` prints the state locally.
 
 ## What's new
 

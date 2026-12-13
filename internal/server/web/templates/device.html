@@ -22,6 +22,7 @@
   <a href="?tab=autostart" {{if eq $d.Tab "autostart"}}class="active"{{end}}>Autostart</a>
   <a href="?tab=events" {{if eq $d.Tab "events"}}class="active"{{end}}>Events</a>
   <a href="?tab=alerts" {{if eq $d.Tab "alerts"}}class="active"{{end}}>Alerts{{if $d.Row.Alerts}} <span class="count st-bg-{{$d.Row.AlertSev}}">{{$d.Row.Alerts}}</span>{{end}}</a>
+  {{if eq $dev.OS "windows"}}<a href="?tab=settings" {{if eq $d.Tab "settings"}}class="active"{{end}}>Windows settings</a>{{end}}
   <a href="?tab=agent" {{if eq $d.Tab "agent"}}class="active"{{end}}>Agent</a>
   <a href="?tab=raw" {{if eq $d.Tab "raw"}}class="active"{{end}}>Raw data</a>
 </nav>
@@ -33,6 +34,7 @@
 {{else if eq $d.Tab "autostart"}}{{template "tab_autostart" .}}
 {{else if eq $d.Tab "events"}}{{template "tab_events" .}}
 {{else if eq $d.Tab "alerts"}}{{template "tab_alerts" .}}
+{{else if eq $d.Tab "settings"}}{{template "tab_settings" .}}
 {{else if eq $d.Tab "agent"}}{{template "tab_agent" .}}
 {{else if eq $d.Tab "raw"}}{{template "tab_raw" .}}
 {{end}}
@@ -494,6 +496,26 @@
 {{end}}
 
 {{/* ================================================================== */}}
+{{define "tab_settings"}}{{$d := .Data}}
+<section class="card">
+  <h2>Windows settings</h2>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Setting</th><th>On this device</th><th>Area policy</th></tr></thead><tbody>
+  {{range $d.Settings}}<tr>
+    <td>{{.Label}} {{template "tip" .Tip}}</td>
+    <td>{{with .State}}
+      {{if .NotApplicable}}<span class="badge st-unknown">not applicable</span> <span class="sub">{{.NotApplicable}}</span>
+      {{else}}{{if isSet .Compliant}}{{if derefB .Compliant}}<span class="badge st-ok">yes</span>{{else}}<span class="badge {{if .Enforced}}st-warning{{else}}st-unknown{{end}}">no</span>{{end}}{{end}} {{.Value}}{{end}}
+      {{if not .ChangedAt.IsZero}}<div class="sub">changed by the agent {{fmtTime .ChangedAt}}</div>{{end}}
+      {{if .Error}}<div class="err-text small">{{.Error}}</div>{{end}}
+    {{else}}<span class="muted">not reported – the agent is too old</span>{{end}}
+    {{if .Pending}}<div class="sub">{{.Note}}</div>{{end}}</td>
+    <td>{{if .AreaPolicy}}<span class="badge st-info">enforced</span>{{if .Waiting}} <span class="sub">from the next check-in</span>{{end}}{{else}}<span class="muted">not managed</span>{{end}}</td>
+  </tr>{{end}}
+  </tbody></table></div>
+  <p class="hint">The agent reports these settings at every check-in. Settings the device's area{{with $d.Area}} {{.Name}}{{end}} enforces (Settings → Areas, superadmins) are set back to the chosen value whenever they differ; settings that are not managed are only shown, never changed.</p>
+</section>
+{{end}}
+
 {{define "tab_agent"}}{{$d := .Data}}{{$dev := $d.D}}{{$csrf := .CSRF}}
 <div class="grid">
 <section class="card">

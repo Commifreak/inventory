@@ -24,6 +24,14 @@
     </div>
     {{end}}
     <label>Alert recipients <small class="muted">(comma separated)</small> <input name="recipients" value="{{join .Recipients ", "}}" placeholder="you@example.com"></label>
+    {{$enf := .Enforce}}
+    {{if $super}}
+    <fieldset class="checklist"><legend>Windows settings the agents enforce {{template "tip" "The agents of this area keep these settings at the chosen value on every check-in, also when a user changes them back. Unticking a setting leaves the devices as they are. The list is fixed in the agent: the server cannot change anything else on the devices."}}</legend>
+      {{range enforceOptions}}<label class="check"><input type="checkbox" name="enforce" value="{{.Name}}" {{if hasString $enf .Name}}checked{{end}}> <span>{{.Label}} {{template "tip" .Tip}}</span></label>{{end}}
+    </fieldset>
+    {{else if $enf}}
+    <p class="sub">Windows settings the agents enforce: {{range $i, $o := enforceOptions}}{{if hasString $enf $o.Name}}{{$o.Label}}; {{end}}{{end}}</p>
+    {{end}}
     <button class="primary">Save</button>
   </form>
 </section>
