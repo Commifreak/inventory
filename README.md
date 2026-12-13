@@ -1,14 +1,19 @@
 # Inventory
 
 Self-hosted inventory and health monitoring for a handful (or a few hundred) of
-Windows, Linux and macOS clients – disk health (SMART), update status, software
-inventory and e-mail alerts, in one Docker container.
+Windows, Linux and macOS clients and Home Assistant OS – disk health (SMART), update
+status, software inventory and e-mail alerts, in one Docker container.
 
 - **One-click agent install** – the server generates the installer with its own
   address and an enrollment token embedded. No configuration on the client.
 - **Zero-touch** – agents get all settings from the server and update themselves
   (signed updates, rollout rings, pause, manual update, automatic rollback).
-- **Read-only monitoring** – agents only report; the server cannot run commands on clients.
+- **Monitoring, not remote control** – agents only report; the server cannot run commands
+  on clients. The one exception is opt-in: a short, fixed list of Windows settings an area
+  can have its agents keep (fast startup off, full right-click menu, battery percentage,
+  no phone panel in Start) – the server only names them, the agent knows what to change.
+- **Home Assistant OS** – the agent also runs as a Home Assistant add-on.
+- **Installable web app** – the UI works on phones and can be installed as an app.
 - **Areas** – several users manage their own devices and enrollment tokens on one
   server (assigned via SSO groups or manually); superadmins see everything.
 
@@ -17,15 +22,20 @@ inventory and e-mail alerts, in one Docker container.
 | Disks | SMART for all disks (system disk highlighted): health, temperature, reallocated/pending/uncorrectable sectors, NVMe wear and spare, trends |
 | Updates | Windows Update (pending, history incl. failures with error codes, reboot pending, WSUS, services) · apt/dnf/zypper/pacman · macOS softwareupdate |
 | Software | Installed software with change log (installed / updated / removed) |
-| System | OS and build, end of support, hardware, volumes, network (IPs, gateway, DNS, Wi-Fi), last logons and administrators |
+| System | OS and build, end of support, hardware (memory modules, slots, storage controllers, graphics cards and drivers), volumes, network (IPs, gateway, DNS, Wi-Fi), time servers, boot duration and what slowed it down, last logons and administrators |
+| Firmware | Linux (fwupd): devices, available and failed firmware updates, platform security (HSI) |
+| Software RAID | Linux md arrays: state, rebuilds, last scrub, mismatches, read errors and bad blocks |
 | Security | Defender (incl. passive mode), Secure Boot and the 2023 UEFI CA certificates, TPM, activation, BitLocker / LUKS / FileVault, battery health |
 | Autostart | Run keys, startup folders, scheduled tasks, services · systemd, cron @reboot, XDG · launchd |
-| Events | Bluescreens / kernel panics, disk and SD card errors, out-of-memory kills, Raspberry Pi undervoltage |
+| Events | Bluescreens / kernel panics, graphics driver crashes, disk and SD card errors, out-of-memory kills, Raspberry Pi undervoltage |
+| Windows settings | State of the settings an area can enforce (see above), with the area's policy |
 
-Alerts (SMTP) are rule based and configurable in the UI: SMART failures and
-thresholds, low disk space, failed or long pending updates, pending reboots,
-end of support, Defender off, missing Secure Boot certificates, bluescreens,
-disk errors, devices offline and more.
+Alerts (SMTP) are rule based and configurable in the UI, per rule and per device:
+SMART failures, thresholds and growing error counters, low disk space, failed or long
+pending updates, pending reboots, end of support, Defender off, missing Secure Boot
+certificates, degraded RAID arrays, firmware updates, bluescreens and graphics driver
+crashes, disk errors, devices offline, newly enrolled devices, new administrators,
+autostart entries or Defender exclusions, newly installed software and more.
 
 ## Screenshots
 
@@ -82,8 +92,8 @@ volumes:
    an `https://` `BASE_URL` the session cookie is only sent over HTTPS, so signing in
    via `http://…` does not work.
 3. **Settings → E-mail**: configure SMTP; **Settings → Alert rules**: add recipients.
-4. **Settings → Install agents**: download the Windows installer or copy the
-   Linux/macOS command and run it on a client.
+4. **Settings → Install agents**: download the Windows installer, copy the
+   Linux/macOS command or add the Home Assistant add-on, and run it on a client.
 
 The image `ghcr.io/commifreak/inventory` is pulled without credentials once its
 GHCR package is public. For a private package (e.g. in a fork), run

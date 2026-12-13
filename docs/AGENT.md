@@ -3,7 +3,9 @@
 A single static binary per platform, no runtime dependencies. It runs as a
 service (Windows service / systemd / launchd) with system privileges, enrolls
 itself with the token embedded in the installer and then only reports data.
-It does not accept commands from the server.
+It does not accept commands from the server. The only thing the server can have it
+change is a fixed list of Windows settings, if the device's area enforces them
+(see [Enforced Windows settings](#enforced-windows-settings)).
 
 ## Installation
 
@@ -68,6 +70,7 @@ server, the add-on enrolls again with the token from its options.
 inventory-agent status            # enrollment, proxy, last check-in, last collector runs
 inventory-agent proxy [URL]       # proxy used for URL (default: the server URL) and its source
 inventory-agent collect [name…]   # run collectors and print the JSON (diagnostics)
+inventory-agent settings          # state of the enforceable Windows settings (read only)
 inventory-agent run               # foreground (debug: INVENTORY_DEBUG=1)
 inventory-agent uninstall [--quiet]
 inventory-agent version
@@ -82,10 +85,30 @@ Windows: *Settings → Apps → Inventory Agent → Uninstall* or
 Linux/macOS: `sudo inventory-agent uninstall`. This removes the service,
 binary and local data. Delete the device in the web UI afterwards.
 
+## Enforced Windows settings
+
+Superadmins can choose per area (*Settings → Areas*) which of these settings the
+Windows agents of the area keep at their value; all are off by default:
+
+| Setting | What the agent sets | Takes effect |
+|---|---|---|
+| Turn off fast startup | `HiberbootEnabled` = 0 | at the next shutdown |
+| Full right-click menu (Windows 11) | empty `InprocServer32` of the Windows 11 menu handler, per signed-in user | after signing in again |
+| Show the battery percentage (Windows 11 24H2+, devices with a battery) | `IsBatteryPercentageEnabled` = 1, per signed-in user | after signing in again |
+| Hide the mobile device panel in Start (Windows 11) | `IsEnabled` = 0 of the Phone Link Start companion, per signed-in user | after signing in again |
+
+The agent checks at every check-in and sets a value back when it differs. Unticking a
+setting leaves the device as it is. Per-user settings reach users who are not signed in
+at the first check-in after they sign in. The device's *Windows settings* tab shows the
+current state of all four, also when they are not enforced. The server only sends the
+names of the settings; what they change is part of the agent and cannot be extended from
+the server.
+
 ## What the agent does not do
 
 - No remote commands, scripts or file transfer.
-- No changes to the system: update searches only read; on Linux package lists
+- No changes to the system apart from the enforced Windows settings above: update
+  searches only read; on Linux package lists
   are not refreshed (the timestamp of the last refresh is reported instead).
 - No collection of user files, browser data or license keys.
 
