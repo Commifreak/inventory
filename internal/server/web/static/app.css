@@ -49,6 +49,12 @@ header nav { display: flex; gap: .25rem; flex: 1; }
 header nav a { padding: .35rem .7rem; border-radius: 6px; color: var(--muted); }
 header nav a.active, header nav a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .user { display: flex; gap: .75rem; align-items: center; }
+.usermenu { display: none; position: relative; }
+.usermenu summary { list-style: none; cursor: pointer; }
+.usermenu summary::-webkit-details-marker { display: none; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-weight: 600; }
+.usermenu[open] .avatar { border-color: var(--accent); }
+.usermenu-panel { position: absolute; right: 0; top: calc(100% + .45rem); z-index: 30; min-width: 11rem; display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; padding: .7rem .9rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(16,24,40,.18); }
 main { max-width: 1400px; margin: 0 auto; padding: 1.25rem 1.25rem 2rem; }
 main.narrow { max-width: 420px; padding-top: 12vh; }
 footer { text-align: center; font-size: .8rem; padding: 1rem; }
@@ -107,7 +113,12 @@ td.actions { white-space: nowrap; }
 .count { display: inline-block; min-width: 1.2rem; padding: 0 .35rem; border-radius: 999px; background: var(--neutral-bg); font-size: .75rem; text-align: center; }
 .count.st-bg-warning, .count.st-bg-critical { color: #fff; }
 
-.tabs, .subnav { display: flex; gap: .2rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; overflow-x: auto; }
+.tabs, .subnav { display: flex; gap: .2rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; overflow-x: auto; position: relative; scrollbar-width: none; }
+.tabs::-webkit-scrollbar, .subnav::-webkit-scrollbar { display: none; }
+/* app.js sets fade-left/fade-right while more tabs are hidden on that side */
+.fade-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.fade-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem); mask-image: linear-gradient(to right, transparent, #000 2.5rem); }
+.fade-left.fade-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
 .tabs a, .subnav a { padding: .5rem .8rem; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
 .tabs a.active, .subnav a.active { color: var(--text); border-bottom-color: var(--accent); }
 .tabs a:hover, .subnav a:hover { text-decoration: none; color: var(--text); }
@@ -178,7 +189,11 @@ details summary { cursor: pointer; color: var(--accent); margin: .25rem 0; }
 meter { width: 70%; height: .8rem; vertical-align: middle; }
 
 @media (max-width: 720px) {
-  header.top { gap: .5rem; padding: .5rem 1rem; }
+  header.top { gap: .5rem; padding: .5rem 1rem; flex-wrap: nowrap; }
+  .brand-name, header.top .user { display: none; }
+  .usermenu { display: block; }
+  header nav { gap: 0; min-width: 0; }
+  header nav a { padding: .35rem .55rem; }
   main { padding: 1rem; }
   .grid { grid-template-columns: 1fr; }
   dl { grid-template-columns: 1fr; gap: 0; }

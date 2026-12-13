@@ -102,6 +102,32 @@
   window.addEventListener("scroll", function () { if (current) hide(); }, true);
   window.addEventListener("resize", function () { if (current) hide(); });
 
+  // Account menu (phones): close it on a click elsewhere or Escape.
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.usermenu[open]").forEach(function (d) {
+      if (!d.contains(e.target)) d.removeAttribute("open");
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") document.querySelectorAll("details.usermenu[open]").forEach(function (d) { d.removeAttribute("open"); });
+  });
+
+  // Tab bars wider than the screen scroll sideways: show the active tab and
+  // fade the edge where more tabs are hidden.
+  document.querySelectorAll(".tabs, .subnav").forEach(function (bar) {
+    var active = bar.querySelector("a.active");
+    if (active && bar.scrollWidth > bar.clientWidth) {
+      bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+    }
+    var fade = function () {
+      bar.classList.toggle("fade-left", bar.scrollLeft > 2);
+      bar.classList.toggle("fade-right", bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
+    };
+    fade();
+    bar.addEventListener("scroll", fade, { passive: true });
+    window.addEventListener("resize", fade);
+  });
+
   // Install hint: on touch devices, outside the installed app, until dismissed.
   // Chrome/Edge/Samsung offer the install dialog (beforeinstallprompt); iOS
   // has no API, so it gets the Share → Add to Home Screen instructions.
