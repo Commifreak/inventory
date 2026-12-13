@@ -148,6 +148,9 @@ func logHint(l *protocol.EventLogStatus, users protocol.UsersInfo, boot, measure
 	case l.LastEvent.Before(measured.Add(24 * time.Hour)):
 		// Nothing after the last measured boot and its follow-up events.
 		return fmt.Sprintf("The log is enabled, yet Windows has written nothing to it since %s (newest entry: %s) – %s", fmtDate(l.LastEvent), diagPerfEvent(l.LastEventID), tools)
+	case l.LastEvent.Before(boot.Add(-48 * time.Hour)):
+		// Other entries for a while after the last boot, then nothing either.
+		return fmt.Sprintf("The log is enabled, yet Windows stopped measuring boots and has written nothing to it at all since %s (newest entry: %s) – %s", fmtDate(l.LastEvent), diagPerfEvent(l.LastEventID), tools)
 	}
 	return fmt.Sprintf("Windows still writes the log (newest entry: %s on %s) but no boot measurements – %s", diagPerfEvent(l.LastEventID), fmtDate(l.LastEvent), tools)
 }

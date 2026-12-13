@@ -78,6 +78,12 @@ func TestBootViewStale(t *testing.T) {
 	if !strings.Contains(v.StaleHint, "still writes the log (newest entry: shutdown event 200 on") {
 		t.Errorf("writing log: %q", v.StaleHint)
 	}
+	// Other entries after the last boot, but none for months either.
+	stopped := &protocol.EventLogStatus{Enabled: ptr(true), MaxBytes: 1052672, FileBytes: 1052672, LastEvent: now.AddDate(0, -4, 0), LastEventID: 500}
+	v = bootView(&protocol.BootPerf{Boots: old, Log: stopped}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-time.Hour)}, signedIn)
+	if !strings.Contains(v.StaleHint, "stopped measuring boots and has written nothing to it at all since "+fmtDate(stopped.LastEvent)+" (newest entry: event 500)") {
+		t.Errorf("stopped log: %q", v.StaleHint)
+	}
 	off.DiagnosticsOff = []string{"wdi_system_host"}
 	v = bootView(&protocol.BootPerf{Boots: old, Log: off}, protocol.OSInfo{Family: protocol.OSWindows, BootTime: now.Add(-time.Hour)}, signedIn)
 	if !strings.Contains(v.StaleHint, "the Diagnostic System Host service is disabled") {
