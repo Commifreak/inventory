@@ -36,30 +36,31 @@ func (a *Agent) settingsState() []protocol.SettingState {
 	return states
 }
 
-// contextMenuSummary describes which signed-in users have the full context
-// menu (Windows 11). Compliant is nil when nobody is signed in.
-func contextMenuSummary(users map[string]bool) (string, *bool) {
+// userSummary describes which signed-in users have a per-user setting at its
+// target value (target) and which not (other). Compliant is nil when nobody
+// is signed in.
+func userSummary(users map[string]bool, target, other string) (string, *bool) {
 	if len(users) == 0 {
 		return "no user signed in", nil
 	}
-	var full, short []string
-	for u, ok := range users {
-		if ok {
-			full = append(full, u)
+	var ok, not []string
+	for u, v := range users {
+		if v {
+			ok = append(ok, u)
 		} else {
-			short = append(short, u)
+			not = append(not, u)
 		}
 	}
-	slices.Sort(full)
-	slices.Sort(short)
+	slices.Sort(ok)
+	slices.Sort(not)
 	var parts []string
-	if len(full) > 0 {
-		parts = append(parts, "full menu: "+strings.Join(full, ", "))
+	if len(ok) > 0 {
+		parts = append(parts, target+": "+strings.Join(ok, ", "))
 	}
-	if len(short) > 0 {
-		parts = append(parts, "Windows 11 menu: "+strings.Join(short, ", "))
+	if len(not) > 0 {
+		parts = append(parts, other+": "+strings.Join(not, ", "))
 	}
-	return strings.Join(parts, " · "), ptrTo(len(short) == 0)
+	return strings.Join(parts, " · "), ptrTo(len(not) == 0)
 }
 
 // ReadSettings returns the state of the enforceable settings without

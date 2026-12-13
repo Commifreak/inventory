@@ -22,6 +22,12 @@ var enforceOptions = []enforceOption{
 	{protocol.SettingFullContextMenu, "Full right-click menu (Windows 11)",
 		"Windows 11 shows a shortened right-click menu in Explorer and hides the rest behind \"Show more options\". The agent sets a registry value for every signed-in user so the full menu shows right away. Not an official Microsoft setting – a feature update may stop it from working. Windows 10 always shows the full menu.",
 		"Takes effect when the user signs in again (or Explorer restarts)."},
+	{protocol.SettingBatteryPercent, "Show the battery percentage (Windows 11)",
+		"Shows the charge in percent next to the battery icon in the taskbar (Settings → Power & battery, Windows 11 24H2 and later). The agent sets it for every signed-in user. Devices without a battery are not affected.",
+		"Takes effect when the user signs in again (or Explorer restarts)."},
+	{protocol.SettingStartMobileDeviceOff, "Hide the mobile device panel in Start (Windows 11)",
+		"Windows 11 shows a linked phone (Phone Link) in the Start menu. The agent turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user.",
+		"Takes effect when the user signs in again."},
 }
 
 func enforceOptionByName(name string) (enforceOption, bool) {

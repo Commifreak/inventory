@@ -286,7 +286,13 @@ step of 1: no reminders, a mail on every further increase while the alert is ope
   value of CLSID {86ca1aa0-34aa-4e8b-a509-50c905bae2a2} in the classes hive of every
   signed-in user, `HKEY_USERS\<SID>_Classes`; users who are not signed in get it at
   the first check-in after they sign in; takes effect after the next sign-in or
-  Explorer restart; not an official setting, a feature update may break it).
+  Explorer restart; not an official setting, a feature update may break it),
+  `battery_percent` (Windows 11 24H2+, devices with a battery: per-user DWORD
+  `IsBatteryPercentageEnabled` = 1 under `Explorer\Advanced`) and
+  `start_mobile_device_off` (per-user DWORD `IsEnabled` = 0 under
+  `Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe`). The per-user settings are
+  set for every signed-in user and take effect after the next sign-in; the
+  registry values are what the Settings toggles write, not documented policies.
 - Per area, chosen by superadmins (Settings → Areas), all off by default; every
   change is audited (`area.enforce`). Area users see the policy read-only.
 - Enforced: the agent checks at every check-in and sets the value back whenever

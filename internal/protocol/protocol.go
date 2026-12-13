@@ -86,12 +86,14 @@ type AgentDiagnostics struct {
 // the server only turns them on per area, it never sends registry paths,
 // values or commands. Turning one off leaves the device as it is.
 const (
-	SettingFastStartupOff  = "fast_startup_off"  // fast startup (hybrid shutdown) off
-	SettingFullContextMenu = "full_context_menu" // Windows 11: full right-click menu
+	SettingFastStartupOff       = "fast_startup_off"        // fast startup (hybrid shutdown) off
+	SettingFullContextMenu      = "full_context_menu"       // Windows 11: full right-click menu
+	SettingBatteryPercent       = "battery_percent"         // Windows 11: battery percentage in the taskbar
+	SettingStartMobileDeviceOff = "start_mobile_device_off" // Windows 11: no mobile device (Phone Link) panel in Start
 )
 
 // EnforceableSettings lists the settings in display order.
-var EnforceableSettings = []string{SettingFastStartupOff, SettingFullContextMenu}
+var EnforceableSettings = []string{SettingFastStartupOff, SettingFullContextMenu, SettingBatteryPercent, SettingStartMobileDeviceOff}
 
 // SettingState is the state of an enforceable setting on a device.
 type SettingState struct {
