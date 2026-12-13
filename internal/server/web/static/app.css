@@ -208,6 +208,9 @@ details.ips summary { font-family: system-ui, -apple-system, "Segoe UI", Roboto,
 /* "What's new" notice and changelog */
 .whatsnew { display: flex; align-items: flex-start; gap: 1rem; background: var(--info-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem 1rem; margin-bottom: 1rem; }
 .whatsnew details { flex: 1; }
+.installhint { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; background: var(--info-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem 1rem; margin-bottom: 1rem; }
+.installhint[hidden], .installhint [hidden] { display: none; }
+.installhint-actions { display: flex; gap: .5rem; }
 .whatsnew summary { color: var(--text); }
 .whatsnew form { margin: 0; }
 h3.changever { margin: 1rem 0 .3rem; font-size: 1rem; }

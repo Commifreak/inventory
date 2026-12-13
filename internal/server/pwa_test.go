@@ -44,4 +44,7 @@ func TestManifest(t *testing.T) {
 	if !strings.Contains(string(page), `<link rel="manifest" href="/manifest.webmanifest">`) || !strings.Contains(string(page), `apple-touch-icon`) {
 		t.Error("login page does not link the manifest")
 	}
+	if strings.Contains(string(page), `id="installhint"`) {
+		t.Error("install hint on the login page")
+	}
 }
