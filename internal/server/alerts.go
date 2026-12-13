@@ -416,7 +416,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 				}
 				free := float64(v.FreeBytes) / float64(v.SizeBytes) * 100
 				if free < p(rc, "percent") {
-					ev.add(rc, "disk_space", v.Mount, "Volume %s: only %.1f%% free (%s of %s).", v.Mount, free, humanBytes(v.FreeBytes), humanBytes(v.SizeBytes))
+					ev.add(rc, "disk_space", v.Mount, "Volume %s has only %.1f%% free (%s of %s).", v.Mount, free, humanBytes(v.FreeBytes), humanBytes(v.SizeBytes))
 				}
 			}
 		}
