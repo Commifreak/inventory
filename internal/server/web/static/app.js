@@ -101,4 +101,40 @@
   });
   window.addEventListener("scroll", function () { if (current) hide(); }, true);
   window.addEventListener("resize", function () { if (current) hide(); });
+
+  // Install hint: on touch devices, outside the installed app, until dismissed.
+  // Chrome/Edge/Samsung offer the install dialog (beforeinstallprompt); iOS
+  // has no API, so it gets the Share → Add to Home Screen instructions.
+  var hint = document.getElementById("installhint");
+  if (hint) {
+    var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    var dismissed = false;
+    try { dismissed = localStorage.getItem("installHintDismissed") === "1"; } catch (e) { /* storage blocked */ }
+    if (!standalone && !dismissed && window.matchMedia("(pointer: coarse)").matches) {
+      var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      var deferred = null;
+      var mode = function (m) {
+        hint.querySelectorAll("[data-install]").forEach(function (el) { el.hidden = el.getAttribute("data-install") !== m; });
+        hint.querySelector("[data-install-go]").hidden = m !== "prompt";
+        hint.hidden = false;
+      };
+      mode(ios ? "ios" : "other");
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferred = e;
+        mode("prompt");
+      });
+      window.addEventListener("appinstalled", function () { hint.hidden = true; });
+      hint.querySelector("[data-install-go]").addEventListener("click", function () {
+        if (!deferred) return;
+        deferred.prompt();
+        deferred.userChoice.then(function (c) { if (c.outcome === "accepted") hint.hidden = true; });
+        deferred = null;
+      });
+      hint.querySelector("[data-install-dismiss]").addEventListener("click", function () {
+        try { localStorage.setItem("installHintDismissed", "1"); } catch (e) { /* storage blocked */ }
+        hint.hidden = true;
+      });
+    }
+  }
 })();

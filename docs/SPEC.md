@@ -32,7 +32,10 @@ The web UI is installable as an app (PWA: `/manifest.webmanifest`, public, named
 instance; PNG icons incl. maskable and Apple touch icon, generated from `favicon.svg`; theme
 colours for light/dark). Deliberately without service worker: no offline mode (live data,
 per-area visibility) and no push notifications. On iOS the installed app has its own cookies –
-users sign in once inside it.
+users sign in once inside it. Signed-in users on touch devices get a dismissible install hint (not inside
+the installed app, detected via `display-mode: standalone`): an Install button where the browser
+offers `beforeinstallprompt` (Chrome, Edge, Samsung), the Share → Add to Home Screen steps on iOS,
+otherwise the browser menu; dismissing it is remembered in the browser (`localStorage`).
 
 Platforms: Windows 10/11 (amd64, arm64), Linux with systemd (amd64, arm64,
 armv6/7), macOS 12+ (amd64, arm64; minimum of the Go toolchain). Windows Server and non-systemd Linux are

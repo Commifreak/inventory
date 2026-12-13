@@ -36,6 +36,15 @@
 </header>
 {{end}}
 <main class="{{if not .User}}narrow{{end}}">
+  {{if .User}}
+  <section class="installhint" id="installhint" hidden>
+    <span><b>Install as app:</b>
+      <span data-install="prompt">add {{.Instance}} to your home screen – it opens in its own window.</span>
+      <span data-install="ios">tap Share and then "Add to Home Screen" – {{.Instance}} then opens in its own window.</span>
+      <span data-install="other">open the browser menu and choose "Install app" or "Add to Home screen".</span></span>
+    <span class="installhint-actions"><button class="small primary" data-install-go hidden>Install</button> <button class="small" data-install-dismiss>Dismiss</button></span>
+  </section>
+  {{end}}
   {{range .Warnings}}<div class="flash warn">{{.}}</div>{{end}}
   {{if .WhatsNew}}
   <section class="whatsnew">
