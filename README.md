@@ -46,24 +46,28 @@ autostart entries or Defender exclusions, newly installed software and more.
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/screenshots/device-overview.png"><img src="docs/screenshots/device-overview.png" alt="Device overview"></a><br><b>Device overview</b> – OS and end of support, hardware, Secure Boot certificates, Defender, encryption</td>
-    <td width="50%"><a href="docs/screenshots/device-disks.png"><img src="docs/screenshots/device-disks.png" alt="Disks"></a><br><b>Disks</b> – SMART values with trends, storage controllers and their ports</td>
+    <td width="50%"><a href="docs/screenshots/device-overview.png"><img src="docs/screenshots/device-overview.png" alt="Device overview"></a><br><b>Device overview</b> – OS and end of support, hardware and graphics, time sync, boot duration and what slowed it down</td>
+    <td width="50%"><a href="docs/screenshots/device-disks.png"><img src="docs/screenshots/device-disks.png" alt="Disks"></a><br><b>Disks</b> – software RAID, SMART values with trends, storage controllers and their ports</td>
   </tr>
   <tr>
     <td><a href="docs/screenshots/device-updates.png"><img src="docs/screenshots/device-updates.png" alt="Updates"></a><br><b>Updates</b> – pending updates, security updates, history with failures</td>
+    <td><a href="docs/screenshots/device-firmware.png"><img src="docs/screenshots/device-firmware.png" alt="Firmware"></a><br><b>Firmware</b> – Linux package updates and firmware updates via fwupd</td>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/device-settings.png"><img src="docs/screenshots/device-settings.png" alt="Windows settings"></a><br><b>Windows settings</b> – state of the settings an area can enforce</td>
     <td><a href="docs/screenshots/alerts.png"><img src="docs/screenshots/alerts.png" alt="Alerts"></a><br><b>Alerts</b> – open and resolved alerts of all devices</td>
   </tr>
   <tr>
     <td><a href="docs/screenshots/alert-rules.png"><img src="docs/screenshots/alert-rules.png" alt="Alert rules"></a><br><b>Alert rules</b> – thresholds, severity and recipients per rule</td>
-    <td><a href="docs/screenshots/install.png"><img src="docs/screenshots/install.png" alt="Install agents"></a><br><b>Install agents</b> – installers and install commands per enrollment token</td>
+    <td><a href="docs/screenshots/install.png"><img src="docs/screenshots/install.png" alt="Install agents"></a><br><b>Install agents</b> – installers and install commands per enrollment token, Home Assistant add-on</td>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/areas.png"><img src="docs/screenshots/areas.png" alt="Areas"></a><br><b>Areas</b> – users manage their own devices; SSO groups and alert recipients per area</td>
-    <td></td>
+    <td><a href="docs/screenshots/areas.png"><img src="docs/screenshots/areas.png" alt="Areas"></a><br><b>Areas</b> – users manage their own devices; SSO groups, alert recipients and enforced Windows settings per area</td>
+    <td><a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" alt="Phone" width="60%"></a><br><b>On the phone</b> – responsive, installable as an app</td>
   </tr>
 </table>
 
-All screenshots show fictional demo data.
+All screenshots show fictional demo data (regenerated with `scripts/screenshots.sh`).
 
 ## Quick start
 
