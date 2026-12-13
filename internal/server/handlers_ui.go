@@ -27,6 +27,7 @@ func (w *webUI) routes(mux *http.ServeMux) {
 		fileServer.ServeHTTP(rw, r)
 	}))
 
+	mux.HandleFunc("GET /manifest.webmanifest", w.handleManifest)
 	mux.HandleFunc("GET /login", w.handleLoginPage)
 	mux.HandleFunc("POST /login", w.handleLogin)
 	mux.HandleFunc("POST /logout", s.requireUser(w.handleLogout))
@@ -993,4 +994,41 @@ func (w *webUI) handleGeneralSave(rw http.ResponseWriter, r *http.Request) {
 	_ = w.s.store.PutSetting(r.Context(), setGeneral, g)
 	w.s.store.Audit(r.Context(), actor(r), "general.saved", "")
 	redirectFlash(rw, r, "/settings/general", "Saved.")
+}
+
+// handleManifest serves the web app manifest that makes the UI installable
+// (home screen / app window). Public: browsers fetch it without cookies; it
+// only holds the instance name. No service worker – the UI needs live data
+// and is not meant to work offline.
+func (w *webUI) handleManifest(rw http.ResponseWriter, r *http.Request) {
+	name := w.s.generalSettings(r.Context()).InstanceName
+	type icon struct {
+		Src     string `json:"src"`
+		Sizes   string `json:"sizes"`
+		Type    string `json:"type"`
+		Purpose string `json:"purpose,omitempty"`
+	}
+	m := struct {
+		ID              string `json:"id"`
+		Name            string `json:"name"`
+		ShortName       string `json:"short_name"`
+		Description     string `json:"description"`
+		StartURL        string `json:"start_url"`
+		Scope           string `json:"scope"`
+		Display         string `json:"display"`
+		BackgroundColor string `json:"background_color"`
+		ThemeColor      string `json:"theme_color"`
+		Icons           []icon `json:"icons"`
+	}{
+		ID: "/", Name: name, ShortName: name, Description: "Inventory and health of your devices",
+		StartURL: "/", Scope: "/", Display: "standalone", BackgroundColor: "#f5f6f8", ThemeColor: "#ffffff",
+		Icons: []icon{
+			{Src: "/static/icon-192.png", Sizes: "192x192", Type: "image/png", Purpose: "any"},
+			{Src: "/static/icon-512.png", Sizes: "512x512", Type: "image/png", Purpose: "any"},
+			{Src: "/static/icon-maskable-512.png", Sizes: "512x512", Type: "image/png", Purpose: "maskable"},
+		},
+	}
+	rw.Header().Set("Content-Type", "application/manifest+json")
+	rw.Header().Set("Cache-Control", "no-cache")
+	_ = json.NewEncoder(rw).Encode(m)
 }

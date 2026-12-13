@@ -28,6 +28,12 @@ discussed first.
 | Image | `ghcr.io/commifreak/inventory`, linux/amd64 + linux/arm64, distroless, non-root |
 | CI | GitHub Actions: tests (Linux + Windows runner with real collectors), image build with signed agents |
 
+The web UI is installable as an app (PWA: `/manifest.webmanifest`, public, named after the
+instance; PNG icons incl. maskable and Apple touch icon, generated from `favicon.svg`; theme
+colours for light/dark). Deliberately without service worker: no offline mode (live data,
+per-area visibility) and no push notifications. On iOS the installed app has its own cookies –
+users sign in once inside it.
+
 Platforms: Windows 10/11 (amd64, arm64), Linux with systemd (amd64, arm64,
 armv6/7), macOS 12+ (amd64, arm64; minimum of the Go toolchain). Windows Server and non-systemd Linux are
 out of scope.
