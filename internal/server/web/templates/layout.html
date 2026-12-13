@@ -22,7 +22,7 @@
 {{end}}
 {{if .User}}
 <header class="top">
-  <a class="brand" href="/"><img src="/static/favicon.svg" alt="" width="22" height="22"> {{.Instance}}</a>
+  <a class="brand" href="/"><img src="/static/favicon.svg" alt="" width="22" height="22"> <span class="brand-name">{{.Instance}}</span></a>
   <nav>
     <a href="/" {{if eq .Nav "devices"}}class="active"{{end}}>Devices</a>
     <a href="/alerts" {{if eq .Nav "alerts"}}class="active"{{end}}>Alerts</a>
@@ -33,6 +33,14 @@
     {{if and .User.PasswordHash (not .Impersonator)}}<a href="/account/password">Password</a>{{end}}
     <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link">Sign out</button></form>
   </div>
+  <details class="usermenu">
+    <summary aria-label="Account {{.User.Username}}"><span class="avatar">{{initial .User.Username}}</span></summary>
+    <div class="usermenu-panel">
+      <span class="muted">{{.User.Username}}</span>
+      {{if and .User.PasswordHash (not .Impersonator)}}<a href="/account/password">Password</a>{{end}}
+      <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link">Sign out</button></form>
+    </div>
+  </details>
 </header>
 {{end}}
 <main class="{{if not .User}}narrow{{end}}">
