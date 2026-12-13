@@ -22,7 +22,7 @@
 </nav>
 {{end}}
 
-{{define "sectionmeta"}}{{if .}}<p class="meta">Collected {{ago .CollectedAt}} ({{fmtTime .CollectedAt}}){{if .Error}} · <span class="err-text">Error: {{.Error}}</span>{{end}}{{range .Warnings}}<br><span class="warn-text">⚠ {{.}}</span>{{end}}</p>{{else}}<p class="meta">Not collected yet.</p>{{end}}{{end}}
+{{define "sectionmeta"}}<p class="meta">{{with .Snap}}Collected {{ago .CollectedAt}} ({{fmtTime .CollectedAt}}){{else}}Not collected yet{{end}}{{if gt .Every 0}} · every {{every .Every}}{{else}} · collection turned off{{end}}{{if .Pending}} · new data requested for the next check-in{{end}}{{with .Snap}}{{if .Error}} · <span class="err-text">Error: {{.Error}}</span>{{end}}{{range .Warnings}}<br><span class="warn-text">⚠ {{.}}</span>{{end}}{{end}}</p>{{end}}
 
 
 {{define "changecount"}}{{$n := 0}}{{range .}}{{$n = add $n (len .Entries)}}{{end}}{{$n}} change{{if ne $n 1}}s{{end}}{{end}}
