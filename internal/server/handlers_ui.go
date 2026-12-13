@@ -321,7 +321,9 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 	alerts, _ := s.store.DeviceAlerts(ctx, d.ID, 100)
 	now := time.Now()
 	row := s.deviceRow(*d, snaps, alerts, now, s.collectionConfig(ctx).CheckinIntervalSec)
-	data := map[string]any{"D": d, "Row": row, "Tab": tab, "Snaps": snaps, "Alerts": alerts}
+	cfg := s.collectionConfig(ctx)
+	data := map[string]any{"D": d, "Row": row, "Tab": tab, "Snaps": snaps, "Alerts": alerts, "Config": cfg, "Meta": sectionMetas(d, snaps, cfg, now),
+		"NextCheckin": d.LastSeenAt.Add(time.Duration(cfg.CheckinIntervalSec) * time.Second)}
 	if accessFrom(ctx).Super {
 		all, _ := s.store.ListDevices(ctx)
 		data["Duplicates"] = duplicateIdentities(all)[d.ID]
@@ -383,7 +385,6 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 		data["Latest"] = s.agents.Latest(d.OS, d.Arch, true)
 		logs, _ := s.store.ListAgentUpdates(ctx, d.ID, 30)
 		data["UpdateLog"] = logs
-		data["Config"] = s.collectionConfig(ctx)
 		data["OfflineDefault"] = s.alertSettings(ctx).Rules["offline"].Params["hours"]
 		if diag, _ := s.store.GetAgentDiagnostics(ctx, d.ID); diag != nil {
 			data["Diag"] = diag
@@ -402,6 +403,9 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 		area, _ := s.store.AreaByID(ctx, d.AreaID)
 		data["Area"] = area
 		data["Settings"] = settingViews(area, diag, d.BootTime)
+		if diag != nil {
+			data["DiagAt"] = diag.ReceivedAt
+		}
 	case "raw":
 		data["Diag"], _ = s.store.GetAgentDiagnostics(ctx, d.ID)
 	}

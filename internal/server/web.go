@@ -147,6 +147,7 @@ func newWebUI(s *Server) (*webUI, error) {
 		"daysSince":  func(t time.Time) int { return int(time.Since(t).Hours() / 24) },
 		"daysUntil":  func(t time.Time) int { return int(math.Round(time.Until(t).Hours() / 24)) },
 		"collectors": func() []string { return protocol.AllCollectors },
+		"every":      every,
 		"rings":      func() []string { return Rings },
 		"volUsed": func(v protocol.Volume) float64 {
 			if v.SizeBytes == 0 {
