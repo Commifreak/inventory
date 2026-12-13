@@ -19,6 +19,11 @@ Guidance for Claude Code when working in this repository.
   SPEC "Enforced Windows settings") – the server sends only setting names, never paths,
   values or commands; new settings only via agent code.
 - Decisions are documented in `docs/SPEC.md`, status and ideas in `docs/ROADMAP.md` – keep both current.
+- Keep `README.md` (feature list, collected data, alerts, quick start) and the user docs
+  (`docs/AGENT.md`, `docs/CONFIGURATION.md`) current – in the same PR that changes what users
+  see or do. The README screenshots (`docs/screenshots/`, fictional demo data only) belong to
+  that too: refresh the affected ones when a shown page changes noticeably or a new feature
+  deserves one.
 
 ## Commands
 
