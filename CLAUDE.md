@@ -23,7 +23,8 @@ Guidance for Claude Code when working in this repository.
   (`docs/AGENT.md`, `docs/CONFIGURATION.md`) current – in the same PR that changes what users
   see or do. The README screenshots (`docs/screenshots/`, fictional demo data only) belong to
   that too: refresh the affected ones when a shown page changes noticeably or a new feature
-  deserves one.
+  deserves one – `./scripts/screenshots.sh` (demo data in `internal/server/screenshots_test.go`,
+  shot list in `scripts/screenshots.js`; Playwright is preinstalled in Claude sessions).
 
 ## Commands
 

@@ -23,6 +23,20 @@ go run ./cmd/inventory-release verify -dir dist/agents/0.1.0-dev -pub dev.pub
 Image: `docker buildx build -t inventory:dev .` (add
 `--secret id=release_signing_key,src=dev.key` for signed agents).
 
+## README screenshots
+
+`docs/screenshots/*.png` are rendered from fictional demo data, never from real devices:
+
+```bash
+npm install --no-save playwright && npx playwright install chromium   # once
+./scripts/screenshots.sh
+```
+
+`TestScreenshots` (`internal/server/screenshots_test.go`, skipped unless `SCREENSHOT_DIR` is
+set) fills a test server with demo devices and writes the pages as HTML;
+`scripts/screenshots.js` lists the screenshots (page, height, light/dark, phone) and renders
+them with Playwright. Extend the demo data when a new feature should appear in a screenshot.
+
 ## Layout
 
 | Path | |
