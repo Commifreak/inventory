@@ -24,7 +24,27 @@ func TestEnforceSettings(t *testing.T) {
 	k, _ := registry.OpenKey(registry.USERS, "", registry.ENUMERATE_SUB_KEYS)
 	names, _ := k.ReadSubKeyNames(-1)
 	k.Close()
+	// Per-user values: restore the previous value (or remove it) afterwards.
+	userValues := [][2]string{
+		{`\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`, "IsBatteryPercentageEnabled"},
+		{`\Software\Microsoft\Windows\CurrentVersion\Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe`, "IsEnabled"},
+	}
 	for _, n := range names {
+		if strings.HasPrefix(n, "S-1-5-21-") && !strings.HasSuffix(n, "_Classes") {
+			for _, uv := range userValues {
+				key := n + uv[0]
+				if v, ok := regDWord(registry.USERS, key, uv[1]); ok {
+					t.Cleanup(func() { _ = regCreateDWord(registry.USERS, key, uv[1], uint32(v)) })
+				} else {
+					t.Cleanup(func() {
+						if k, err := registry.OpenKey(registry.USERS, key, registry.SET_VALUE); err == nil {
+							_ = k.DeleteValue(uv[1])
+							k.Close()
+						}
+					})
+				}
+			}
+		}
 		if !strings.HasSuffix(n, "_Classes") {
 			continue
 		}
@@ -41,7 +61,11 @@ func TestEnforceSettings(t *testing.T) {
 
 	before := ReadSettings()
 	t.Logf("before: %+v", before)
-	states, changed := platformSettings(map[string]bool{protocol.SettingFastStartupOff: true, protocol.SettingFullContextMenu: true})
+	all := map[string]bool{}
+	for _, n := range protocol.EnforceableSettings {
+		all[n] = true
+	}
+	states, changed := platformSettings(all)
 	t.Logf("enforced: %+v, changed %v", states, changed)
 	after := ReadSettings()
 	t.Logf("after: %+v", after)
@@ -56,7 +80,10 @@ func TestEnforceSettings(t *testing.T) {
 	if after[0].Value != "fast startup off" && after[0].Value != "fast startup off (hibernation is disabled)" {
 		t.Errorf("fast startup: %q", after[0].Value)
 	}
-	if _, again := platformSettings(map[string]bool{protocol.SettingFastStartupOff: true, protocol.SettingFullContextMenu: true}); len(again) != 0 {
+	if len(after) != len(protocol.EnforceableSettings) {
+		t.Errorf("%d settings reported", len(after))
+	}
+	if _, again := platformSettings(all); len(again) != 0 {
 		t.Errorf("changed again: %v", again)
 	}
 }

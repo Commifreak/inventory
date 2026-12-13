@@ -3,7 +3,9 @@ package agent
 import (
 	"strconv"
 	"strings"
+	"unsafe"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/commifreak/inventory/internal/protocol"
@@ -14,7 +16,7 @@ import (
 func platformSettings(enforce map[string]bool) ([]protocol.SettingState, []string) {
 	var states []protocol.SettingState
 	var changed []string
-	for _, f := range []func(bool) (protocol.SettingState, bool){fastStartupSetting, contextMenuSetting} {
+	for _, f := range []func(bool) (protocol.SettingState, bool){fastStartupSetting, contextMenuSetting, batteryPercentSetting, startMobileDeviceSetting} {
 		st, ch := f(false)
 		if enforce[st.Name] {
 			st, ch = f(true)
@@ -61,20 +63,23 @@ func fastStartupSetting(enforce bool) (protocol.SettingState, bool) {
 // back to the full menu; it takes effect when Explorer restarts (sign-in).
 const contextMenuCLSID = `{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}`
 
-// contextMenuSetting reads and sets the menu in the classes hive of every
-// signed-in user (HKEY_USERS\<SID>_Classes); users who are not signed in get
-// it when they sign in and the agent checks again.
-func contextMenuSetting(enforce bool) (protocol.SettingState, bool) {
-	st := protocol.SettingState{Name: protocol.SettingFullContextMenu}
-	build, _ := strconv.Atoi(regString(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, "CurrentBuildNumber"))
-	if build > 0 && build < 22000 {
-		st.NotApplicable = "Windows 10 always shows the full menu"
-		return st, false
-	}
+// windowsBuild returns the build number of Windows (0 if unknown).
+func windowsBuild() int {
+	b, _ := strconv.Atoi(regString(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, "CurrentBuildNumber"))
+	return b
+}
+
+// perUser reads (and with enforce sets) a setting in the registry hive of
+// every signed-in user: HKEY_USERS\<SID> or, with classes, <SID>_Classes.
+// Users who are not signed in get it when they sign in and the agent checks
+// again. isSet reports whether the user's hive has the target value, set
+// writes it.
+func perUser(st *protocol.SettingState, enforce, classes bool, target, other string,
+	isSet func(hive string) bool, set func(hive string) error) bool {
 	k, err := registry.OpenKey(registry.USERS, "", registry.ENUMERATE_SUB_KEYS)
 	if err != nil {
 		st.Error = "cannot read the user profiles: " + err.Error()
-		return st, false
+		return false
 	}
 	names, _ := k.ReadSubKeyNames(-1)
 	k.Close()
@@ -82,27 +87,97 @@ func contextMenuSetting(enforce bool) (protocol.SettingState, bool) {
 	changed := false
 	var errs []string
 	for _, n := range names {
-		sid, ok := strings.CutSuffix(n, "_Classes")
-		if !ok || (!strings.HasPrefix(sid, "S-1-5-21-") && !strings.HasPrefix(sid, "S-1-12-1-")) {
+		sid, isClasses := strings.CutSuffix(n, "_Classes")
+		if isClasses != classes || (!strings.HasPrefix(sid, "S-1-5-21-") && !strings.HasPrefix(sid, "S-1-12-1-")) {
 			continue
 		}
-		path := n + `\CLSID\` + contextMenuCLSID + `\InprocServer32`
-		full := contextMenuFull(path)
+		ok := isSet(n)
 		user := sidName(sid)
-		if enforce && !full {
-			if err := setContextMenuFull(path); err != nil {
+		if enforce && !ok {
+			if err := set(n); err != nil {
 				errs = append(errs, user+": "+err.Error())
 			} else {
-				full, changed = true, true
+				ok, changed = true, true
 			}
 		}
-		users[user] = full
+		users[user] = ok
 	}
-	st.Value, st.Compliant = contextMenuSummary(users)
+	st.Value, st.Compliant = userSummary(users, target, other)
 	if len(errs) > 0 {
-		st.Error = "cannot set the full menu for " + strings.Join(errs, "; ")
+		st.Error = "cannot change the setting for " + strings.Join(errs, "; ")
 	}
+	return changed
+}
+
+// contextMenuSetting: the full menu for every signed-in user, in the user's
+// classes hive.
+func contextMenuSetting(enforce bool) (protocol.SettingState, bool) {
+	st := protocol.SettingState{Name: protocol.SettingFullContextMenu}
+	if b := windowsBuild(); b > 0 && b < 22000 {
+		st.NotApplicable = "Windows 10 always shows the full menu"
+		return st, false
+	}
+	path := func(hive string) string { return hive + `\CLSID\` + contextMenuCLSID + `\InprocServer32` }
+	changed := perUser(&st, enforce, true, "full menu", "Windows 11 menu",
+		func(hive string) bool { return contextMenuFull(path(hive)) },
+		func(hive string) error { return setContextMenuFull(path(hive)) })
 	return st, changed
+}
+
+// batteryPercentSetting: Windows 11 24H2 and later can show the battery
+// percentage next to the taskbar icon (Settings → Power & battery); the
+// toggle is the per-user value IsBatteryPercentageEnabled. Takes effect when
+// Explorer restarts (sign-in).
+func batteryPercentSetting(enforce bool) (protocol.SettingState, bool) {
+	const key, value = `\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`, "IsBatteryPercentageEnabled"
+	st := protocol.SettingState{Name: protocol.SettingBatteryPercent}
+	if b := windowsBuild(); b > 0 && b < 26100 {
+		st.NotApplicable = "needs Windows 11 24H2 or later"
+		return st, false
+	}
+	if !hasBattery() {
+		st.NotApplicable = "the device has no battery"
+		return st, false
+	}
+	changed := perUser(&st, enforce, false, "percentage shown", "percentage hidden",
+		func(hive string) bool { v, ok := regDWord(registry.USERS, hive+key, value); return ok && v == 1 },
+		func(hive string) error { return regCreateDWord(registry.USERS, hive+key, value, 1) })
+	return st, changed
+}
+
+// startMobileDeviceSetting: the Start menu shows the linked phone (Phone
+// Link) unless the per-user value IsEnabled of its Start companion is 0
+// (Settings → Personalization → Start → Show mobile device in Start).
+func startMobileDeviceSetting(enforce bool) (protocol.SettingState, bool) {
+	const key, value = `\Software\Microsoft\Windows\CurrentVersion\Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe`, "IsEnabled"
+	st := protocol.SettingState{Name: protocol.SettingStartMobileDeviceOff}
+	if b := windowsBuild(); b > 0 && b < 22000 {
+		st.NotApplicable = "Windows 10 has no mobile device panel in Start"
+		return st, false
+	}
+	changed := perUser(&st, enforce, false, "panel hidden", "panel shown",
+		func(hive string) bool { v, ok := regDWord(registry.USERS, hive+key, value); return ok && v == 0 },
+		func(hive string) error { return regCreateDWord(registry.USERS, hive+key, value, 0) })
+	return st, changed
+}
+
+// hasBattery asks GetSystemPowerStatus; BatteryFlag 128 = no system battery.
+func hasBattery() bool {
+	var ps struct {
+		ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag byte
+		BatteryLifeTime, BatteryFullLifeTime                            uint32
+	}
+	r, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetSystemPowerStatus").Call(uintptr(unsafe.Pointer(&ps)))
+	return r != 0 && ps.BatteryFlag != 128 && ps.BatteryFlag != 255
+}
+
+func regCreateDWord(root registry.Key, path, name string, v uint32) error {
+	k, _, err := registry.CreateKey(root, path, registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	return k.SetDWordValue(name, v)
 }
 
 func contextMenuFull(path string) bool {
