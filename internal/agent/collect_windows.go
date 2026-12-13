@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -561,8 +562,14 @@ func windowsBootPerfCollect(ctx context.Context, warn func(string, error)) *prot
 		if v, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\WMI\Autologger\WdiContextLog`, "Start"); ok && v == 0 {
 			bp.Log.DiagnosticsOff = append(bp.Log.DiagnosticsOff, "wdi_context_log")
 		}
-		if v, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\DPS`, "Start"); ok && v == 4 {
-			bp.Log.DiagnosticsOff = append(bp.Log.DiagnosticsOff, "dps")
+		for svc, code := range map[string]string{"DPS": "dps", "WdiSystemHost": "wdi_system_host", "WdiServiceHost": "wdi_service_host"} {
+			if v, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\`+svc, "Start"); ok && v == 4 {
+				bp.Log.DiagnosticsOff = append(bp.Log.DiagnosticsOff, code)
+			}
+		}
+		slices.Sort(bp.Log.DiagnosticsOff)
+		if out, err := runCmd(ctx, "wevtutil", "qe", log, "/c:1", "/rd:true", "/f:xml", "/uni:true"); err == nil {
+			bp.Log.LastEvent, bp.Log.LastEventID = newestEvent(decodeUTF16([]byte(out)))
 		}
 	}
 	return bp
