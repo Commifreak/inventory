@@ -103,7 +103,8 @@ software 12 h, autostart 12 h, events 4 h.
   diagnostics switched off – policy "Windows Boot Performance Diagnostics", WdiContextLog autologger,
   Diagnostic Policy Service or Diagnostic System/Service Host, read from the registry – or no user signed
   in since the start: Windows only measures boots that end with a sign-in); otherwise the newest entry of
-  the log (any event ID) tells whether Windows stopped writing it at all or only records no boots; Linux: systemd's "Startup finished" messages of PID 1 from the journal (90 days) with
+  the log (any event ID) tells whether Windows stopped writing it at all (right after the last measured
+  boot or later) or still writes it but records no boots; Linux: systemd's "Startup finished" messages of PID 1 from the journal (90 days) with
   firmware/loader/kernel/initrd/userspace and the slowest units of the current boot from
   `systemd-analyze blame` (only units whose last activation began before the boot finished – blame
   reports the latest activation, so later timer runs or restarts would show up); up to 20 boots, shown as a card with trend on the Overview tab, no
