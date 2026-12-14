@@ -1,6 +1,7 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/ed25519"
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -376,6 +378,9 @@ func TestEndToEnd(t *testing.T) {
 	if raw := get(t, c, ts.URL+"/devices/"+er.DeviceID+"/raw.json"); !strings.Contains(raw, `"sections"`) || !strings.Contains(raw, "Samsung SSD 870") {
 		t.Errorf("raw export incomplete")
 	}
+	if files := unzipFiles(t, get(t, c, ts.URL+"/devices/raw.zip")); len(files) != 1 || !strings.Contains(files["PC-ANNA-"+er.DeviceID+".json"], "Samsung SSD 870") {
+		t.Errorf("raw ZIP export incomplete: %d files", len(files))
+	}
 	for _, tab := range []string{"overview", "disks", "updates", "software", "autostart", "events", "alerts", "agent", "raw"} {
 		p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab="+tab)
 		if !strings.Contains(p, "PC-ANNA") {
@@ -454,4 +459,35 @@ func TestCompareVersions(t *testing.T) {
 			t.Errorf("CompareVersions(%q,%q)=%d want %d", c.a, c.b, got, c.want)
 		}
 	}
+}
+
+// unzipFiles returns the files of a ZIP archive by name.
+func unzipFiles(t *testing.T, data string) map[string]string {
+	t.Helper()
+	zr, err := zip.NewReader(strings.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("not a ZIP: %v", err)
+	}
+	out := map[string]string{}
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		out[f.Name] = string(b)
+	}
+	return out
+}
+
+// unzipNames returns the sorted file names of a ZIP archive.
+func unzipNames(t *testing.T, data string) []string {
+	t.Helper()
+	var names []string
+	for name := range unzipFiles(t, data) {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
 }

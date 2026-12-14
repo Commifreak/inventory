@@ -1,10 +1,13 @@
 package server
 
 import (
+	"archive/zip"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -44,6 +47,7 @@ func (w *webUI) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", s.requireUser(w.handleDashboard))
 	mux.HandleFunc("GET /devices/{id}", s.requireUser(w.handleDevice))
 	mux.HandleFunc("GET /devices/{id}/raw.json", s.requireUser(w.handleDeviceRaw))
+	mux.HandleFunc("GET /devices/raw.zip", s.requireUser(w.handleDevicesRaw))
 	mux.HandleFunc("POST /devices/{id}/settings", s.requireUser(w.handleDeviceSettings))
 	mux.HandleFunc("POST /devices/{id}/rules", s.requireUser(w.handleDeviceRules))
 	mux.HandleFunc("POST /devices/{id}/policies", s.requireUser(w.handleDevicePolicies))
@@ -429,7 +433,55 @@ func (w *webUI) handleDeviceRaw(rw http.ResponseWriter, r *http.Request) {
 	if d == nil {
 		return
 	}
+	rw.Header().Set("Content-Type", "application/json")
+	rw.Header().Set("Cache-Control", "no-store")
+	rw.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="inventory-%s-%s.json"`, safeFile(d.Hostname), time.Now().Format("20060102-1504")))
+	_ = w.writeDeviceRaw(r.Context(), rw, d)
+}
+
+// handleDevicesRaw exports the raw data of all visible devices (optionally of
+// one area: ?area=ID) as a ZIP with one JSON file per device.
+func (w *webUI) handleDevicesRaw(rw http.ResponseWriter, r *http.Request) {
+	devices, err := w.s.visibleDevices(r.Context())
+	if err != nil {
+		http.Error(rw, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if area, _ := strconv.ParseInt(r.URL.Query().Get("area"), 10, 64); area != 0 {
+		devices = slices.DeleteFunc(devices, func(d store.Device) bool { return d.AreaID != area })
+	}
+	w.writeRawZip(rw, r, devices)
+}
+
+// writeRawZip sends the raw data of the devices as a ZIP (one JSON file per
+// device, the same content as the per-device export) and audits the export.
+func (w *webUI) writeRawZip(rw http.ResponseWriter, r *http.Request, devices []store.Device) {
 	ctx := r.Context()
+	now := time.Now()
+	rw.Header().Set("Content-Type", "application/zip")
+	rw.Header().Set("Cache-Control", "no-store")
+	rw.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="inventory-raw-%s.zip"`, now.Format("20060102-1504")))
+	zw := zip.NewWriter(rw)
+	perArea := map[int64]int{}
+	for _, d := range devices {
+		// Hostnames are not unique (re-enrolled machines, several areas).
+		f, err := zw.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("%s-%s.json", safeFile(d.Hostname), safeFile(d.ID)), Method: zip.Deflate, Modified: now})
+		if err != nil {
+			break
+		}
+		if err := w.writeDeviceRaw(ctx, f, &d); err != nil {
+			break
+		}
+		perArea[d.AreaID]++
+	}
+	_ = zw.Close()
+	for area, n := range perArea {
+		w.s.auditArea(r, area, "devices.export", fmt.Sprintf("raw data of %d device(s)", n))
+	}
+}
+
+// writeDeviceRaw writes everything known about a device as indented JSON.
+func (w *webUI) writeDeviceRaw(ctx context.Context, out io.Writer, d *store.Device) error {
 	snaps, _ := w.s.store.Snapshots(ctx, d.ID)
 	events, _ := w.s.store.Events(ctx, d.ID, time.Now().AddDate(0, 0, -90), 1000)
 	diag, _ := w.s.store.GetAgentDiagnostics(ctx, d.ID)
@@ -440,7 +492,7 @@ func (w *webUI) handleDeviceRaw(rw http.ResponseWriter, r *http.Request) {
 		Warnings    []string        `json:"warnings,omitempty"`
 		Data        json.RawMessage `json:"data,omitempty"`
 	}
-	out := struct {
+	raw := struct {
 		Exported time.Time          `json:"exported"`
 		Server   string             `json:"server_version"`
 		Device   map[string]any     `json:"device"`
@@ -452,14 +504,11 @@ func (w *webUI) handleDeviceRaw(rw http.ResponseWriter, r *http.Request) {
 		Device: map[string]any{"id": d.ID, "hostname": d.Hostname, "os": d.OS, "arch": d.Arch, "agent_version": d.AgentVersion,
 			"enrolled_at": d.EnrolledAt, "last_seen_at": d.LastSeenAt, "ring": d.Ring, "update_state": d.UpdateState, "update_error": d.UpdateError}}
 	for name, sn := range snaps {
-		out.Sections[name] = section{CollectedAt: sn.CollectedAt, DurationMs: sn.DurationMs, Error: sn.Error, Warnings: sn.Warnings, Data: sn.Data}
+		raw.Sections[name] = section{CollectedAt: sn.CollectedAt, DurationMs: sn.DurationMs, Error: sn.Error, Warnings: sn.Warnings, Data: sn.Data}
 	}
-	rw.Header().Set("Content-Type", "application/json")
-	rw.Header().Set("Cache-Control", "no-store")
-	rw.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="inventory-%s-%s.json"`, safeFile(d.Hostname), time.Now().Format("20060102-1504")))
-	enc := json.NewEncoder(rw)
+	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
-	_ = enc.Encode(out)
+	return enc.Encode(raw)
 }
 
 func safeFile(s string) string {
@@ -613,6 +662,16 @@ func (w *webUI) handleDevicesBulk(rw http.ResponseWriter, r *http.Request) {
 	action := r.PostFormValue("action")
 	if len(ids) == 0 {
 		redirectError(rw, r, "/", "No devices selected.")
+		return
+	}
+	if action == "raw" {
+		var devices []store.Device
+		for _, id := range ids {
+			if d, err := w.s.store.DeviceByID(ctx, id); err == nil && accessFrom(ctx).sees(d.AreaID) {
+				devices = append(devices, *d)
+			}
+		}
+		w.writeRawZip(rw, r, devices)
 		return
 	}
 	n := 0
