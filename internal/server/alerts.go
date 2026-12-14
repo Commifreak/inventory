@@ -1404,12 +1404,20 @@ func humanDuration(d time.Duration) string {
 	case d < time.Minute:
 		return "less than a minute"
 	case d < time.Hour:
-		return fmt.Sprintf("%d minutes", int(d.Minutes()))
+		return plural(int(d.Minutes()), "minute")
 	case d < 48*time.Hour:
-		return fmt.Sprintf("%d hours", int(d.Hours()))
+		return plural(int(d.Hours()), "hour")
 	default:
-		return fmt.Sprintf("%d days", int(d.Hours()/24))
+		return plural(int(d.Hours()/24), "day")
 	}
+}
+
+// plural returns "1 hour", "2 hours".
+func plural(n int, unit string) string {
+	if n == 1 {
+		return "1 " + unit
+	}
+	return fmt.Sprintf("%d %ss", n, unit)
 }
 
 func humanBytes(b uint64) string {
