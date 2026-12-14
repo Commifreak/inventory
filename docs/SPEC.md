@@ -11,8 +11,8 @@ discussed first.
 - One-click agent installation without any configuration on the client;
   agents get all settings from the server, including updates.
 - Read-only monitoring: no remote actions on clients. Single exception (decided
-  2026-12): a fixed list of Windows settings the agents of an area enforce, see
-  "Enforced Windows settings".
+  2026-12): a fixed list of settings the agents enforce when a policy says so, see
+  "Policies (enforced settings)".
 - Alerts via SMTP, configurable on the server.
 - Everything (UI, mails, code, docs) in English. Project may become open source (MIT).
 - Anyone can run their own server; per-installation secrets are generated automatically.
@@ -283,11 +283,11 @@ step of 1: no reminders, a mail on every further increase while the alert is ope
   Signing out or the session expiring ends it; it also ends when the superadmin
   loses the superadmin rights or is disabled.
 
-## Enforced Windows settings
+## Policies (enforced settings)
 
 - The only thing the server can change on clients. The list is fixed in the
   agent (`protocol.EnforceableSettings`): the server only sends the names of the
-  settings an area enforces (`AgentConfig.Enforce`), never registry paths,
+  settings to enforce (`AgentConfig.Enforce`), never registry paths,
   values or commands; agents ignore names they do not know. New settings come
   only with an agent update – never make the list configurable on the server.
 - Settings: `fast_startup_off` (HiberbootEnabled = 0; takes effect at the next
@@ -302,14 +302,32 @@ step of 1: no reminders, a mail on every further increase while the alert is ope
   `Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe`). The per-user settings are
   set for every signed-in user and take effect after the next sign-in; the
   registry values are what the Settings toggles write, not documented policies.
-- Per area, chosen by superadmins (Settings → Areas), all off by default; every
-  change is audited (`area.enforce`). Area users see the policy read-only.
+- Policies (`policies` table, Settings → Policies): per setting a mode for the
+  scope Global, each area and each device – *not managed* (state only shown),
+  *monitor* (target value, deviations reported, nothing changed) or *enforce*
+  (the agent keeps the target value). Areas and devices *inherit* by default;
+  the effective mode is device > area > global. The page is a matrix (settings
+  grouped by OS × Global and the visible areas) that counts per cell the devices
+  the cell applies to and keep the target (devices with their own policy are only
+  noted), with the deviating devices as links. Device overrides are set on the
+  device's Policies tab, which shows state, effective mode and its source.
+- Rights: superadmins everything; area users the columns of their areas and the
+  overrides of their devices; Global is read-only for them. Changes are audited
+  (`policy.changed`, `device.policy`). The former per-area checkboxes became
+  enforce policies of the areas (migration 0013).
 - Enforced: the agent checks at every check-in and sets the value back whenever
-  it differs. Unticking a setting leaves the devices as they are (no restore).
+  it differs. Moving away from *enforce* leaves the devices as they are (no
+  restore).
 - The agent reports the state of all settings at every check-in (also when not
-  enforced; in the agent diagnostics) with the time it last changed one; the
-  device's "Windows settings" tab shows state, area policy and when a change takes
-  effect. `inventory-agent settings` prints the state locally.
+  managed; in the agent diagnostics) with the time it last changed one.
+  `inventory-agent settings` prints the state locally.
+- Alerts: `policy_deviation` (on by default) for monitored or enforced settings
+  that are not at the target value (enforce: the agent could not set it; an
+  unknown state – old agent, nobody signed in, enforcement not picked up yet –
+  keeps an open alert); `policy_reapplied` (event rule, on by default): the agent
+  set an enforced setting again although it had been as required at the previous
+  check-in (changed back by a user or tool, or a new user signed in); the first
+  enforcement is no event. Both do nothing without monitor/enforce policies.
 
 ## What's new
 

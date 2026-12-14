@@ -22,7 +22,7 @@
   <a href="?tab=autostart" {{if eq $d.Tab "autostart"}}class="active"{{end}}>Autostart</a>
   <a href="?tab=events" {{if eq $d.Tab "events"}}class="active"{{end}}>Events</a>
   <a href="?tab=alerts" {{if eq $d.Tab "alerts"}}class="active"{{end}}>Alerts{{if $d.Row.Alerts}} <span class="count st-bg-{{$d.Row.AlertSev}}">{{$d.Row.Alerts}}</span>{{end}}</a>
-  {{if eq $dev.OS "windows"}}<a href="?tab=settings" {{if eq $d.Tab "settings"}}class="active"{{end}}>Windows settings</a>{{end}}
+  {{if $d.HasPolicies}}<a href="?tab=policies" {{if eq $d.Tab "policies"}}class="active"{{end}}>Policies</a>{{end}}
   <a href="?tab=agent" {{if eq $d.Tab "agent"}}class="active"{{end}}>Agent</a>
   <a href="?tab=raw" {{if eq $d.Tab "raw"}}class="active"{{end}}>Raw data</a>
 </nav>
@@ -34,7 +34,7 @@
 {{else if eq $d.Tab "autostart"}}{{template "tab_autostart" .}}
 {{else if eq $d.Tab "events"}}{{template "tab_events" .}}
 {{else if eq $d.Tab "alerts"}}{{template "tab_alerts" .}}
-{{else if eq $d.Tab "settings"}}{{template "tab_settings" .}}
+{{else if eq $d.Tab "policies"}}{{template "tab_policies" .}}
 {{else if eq $d.Tab "agent"}}{{template "tab_agent" .}}
 {{else if eq $d.Tab "raw"}}{{template "tab_raw" .}}
 {{end}}
@@ -458,7 +458,7 @@
   <div class="tablewrap"><table class="compact">
     <thead><tr><th>Time</th><th>Kind</th><th>Source</th><th>Message</th></tr></thead>
     <tbody>{{range $d.Events}}<tr><td class="nowrap">{{fmtTime .Time}}</td>
-      <td>{{if eq .Kind "bluescreen"}}<span class="badge st-critical">bluescreen</span>{{else if eq .Kind "disk_error"}}<span class="badge st-warning">disk error</span>{{else if eq .Kind "gpu_error"}}<span class="badge st-warning">graphics</span>{{else if eq .Kind "oom"}}<span class="badge st-warning">out of memory</span>{{else if eq .Kind "undervoltage"}}<span class="badge st-warning">undervoltage</span>{{else if eq .Kind "malware"}}<span class="badge st-critical">malware</span>{{else if eq .Kind "admin_added"}}<span class="badge st-warning">new admin</span>{{else if eq .Kind "autostart_added"}}<span class="badge st-info">new autostart</span>{{else if eq .Kind "defender_exclusion"}}<span class="badge st-warning">Defender exclusion</span>{{else if eq .Kind "software_installed"}}<span class="badge st-info">new software</span>{{else if eq .Kind "device_enrolled"}}<span class="badge st-info">enrolled</span>{{else}}{{.Kind}}{{end}}</td>
+      <td>{{if eq .Kind "bluescreen"}}<span class="badge st-critical">bluescreen</span>{{else if eq .Kind "disk_error"}}<span class="badge st-warning">disk error</span>{{else if eq .Kind "gpu_error"}}<span class="badge st-warning">graphics</span>{{else if eq .Kind "oom"}}<span class="badge st-warning">out of memory</span>{{else if eq .Kind "undervoltage"}}<span class="badge st-warning">undervoltage</span>{{else if eq .Kind "malware"}}<span class="badge st-critical">malware</span>{{else if eq .Kind "admin_added"}}<span class="badge st-warning">new admin</span>{{else if eq .Kind "autostart_added"}}<span class="badge st-info">new autostart</span>{{else if eq .Kind "defender_exclusion"}}<span class="badge st-warning">Defender exclusion</span>{{else if eq .Kind "software_installed"}}<span class="badge st-info">new software</span>{{else if eq .Kind "device_enrolled"}}<span class="badge st-info">enrolled</span>{{else if eq .Kind "policy_reapplied"}}<span class="badge st-info">policy re-applied</span>{{else}}{{.Kind}}{{end}}</td>
       <td class="sub">{{.Source}}{{if .EventID}} · {{.EventID}}{{end}}{{if .Disk}} · {{.Disk}}{{end}}{{if .External}} <span class="badge" title="USB or removable disk - not counted by the default alert rule">external</span>{{end}}</td><td class="small break">{{.Message}}</td></tr>{{end}}</tbody>
   </table></div>
   {{else}}<p class="muted">No events recorded.</p>{{end}}
@@ -496,24 +496,37 @@
 {{end}}
 
 {{/* ================================================================== */}}
-{{define "tab_settings"}}{{$d := .Data}}
+{{define "tab_policies"}}{{$d := .Data}}{{$csrf := .CSRF}}
 <p class="meta">Reported with every check-in (every {{every $d.Config.CheckinIntervalSec}}){{with $d.DiagAt}} · last {{ago .}} ({{fmtTime .}}){{end}}</p>
 <section class="card">
-  <h2>Windows settings</h2>
-  <div class="tablewrap"><table class="compact"><thead><tr><th>Setting</th><th>On this device</th><th>Area policy</th></tr></thead><tbody>
-  {{range $d.Settings}}<tr>
+  <h2>Policies</h2>
+  <form method="post" action="/devices/{{$d.D.ID}}/policies">
+  {{template "csrf" $csrf}}
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Setting</th><th>On this device</th><th>Policy {{template "tip" "The mode that applies to this device and where it comes from: this device's own choice, else its area, else Global (Settings → Policies)."}}</th><th>This device</th></tr></thead><tbody>
+  {{range $d.Policies}}<tr>
     <td>{{.Label}} {{template "tip" .Tip}}</td>
-    <td>{{with .State}}
-      {{if .NotApplicable}}<span class="badge st-unknown">not applicable</span> <span class="sub">{{.NotApplicable}}</span>
-      {{else}}{{if isSet .Compliant}}{{if derefB .Compliant}}<span class="badge st-ok">yes</span>{{else}}<span class="badge {{if .Enforced}}st-warning{{else}}st-unknown{{end}}">no</span>{{end}}{{end}} {{.Value}}{{end}}
-      {{if not .ChangedAt.IsZero}}<div class="sub">changed by the agent {{fmtTime .ChangedAt}}</div>{{end}}
-      {{if .Error}}<div class="err-text small">{{.Error}}</div>{{end}}
+    <td>{{if .State}}{{if .State.NotApplicable}}<span class="badge st-unknown">not applicable</span> <span class="sub">{{.State.NotApplicable}}</span>{{else}}
+      {{if eq .Status "yes"}}<span class="badge st-ok">as required</span>{{else if eq .Status "no"}}<span class="badge st-warning">deviates</span>{{else if eq .Status "unknown"}}<span class="badge st-unknown">unknown</span>{{end}}
+      {{.State.Value}}{{end}}
+      {{if not .State.ChangedAt.IsZero}}<div class="sub">changed by the agent {{fmtTime .State.ChangedAt}}</div>{{end}}
+      {{if .State.Error}}<div class="err-text small">{{.State.Error}}</div>{{end}}
     {{else}}<span class="muted">not reported – the agent is too old</span>{{end}}
     {{if .Pending}}<div class="sub">{{.Note}}</div>{{end}}</td>
-    <td>{{if .AreaPolicy}}<span class="badge st-info">enforced</span>{{if .Waiting}} <span class="sub">from the next check-in</span>{{end}}{{else}}<span class="muted">not managed</span>{{end}}</td>
+    <td>{{if .Effective.Managed}}<span class="badge {{if eq .Effective.Mode "enforce"}}st-info{{else}}st-unknown{{end}}">{{policyModeLabel .Effective.Mode}}</span>
+      <span class="sub">{{if eq .Effective.Source "device"}}this device{{else if eq .Effective.Source "area"}}area {{with $d.Area}}{{.Name}}{{end}}{{else}}Global{{end}}</span>
+      {{if .Waiting}}<div class="sub">enforced from the next check-in</div>{{end}}
+      {{else}}<span class="muted">not managed</span>{{end}}</td>
+    <td><select name="p_{{.Name}}" aria-label="Policy for {{.Label}} on this device">
+      <option value="" {{if eq .Override ""}}selected{{end}}>inherit</option>
+      <option value="off" {{if eq .Override "off"}}selected{{end}}>not managed</option>
+      <option value="monitor" {{if eq .Override "monitor"}}selected{{end}}>monitor</option>
+      <option value="enforce" {{if eq .Override "enforce"}}selected{{end}}>enforce</option>
+    </select></td>
   </tr>{{end}}
   </tbody></table></div>
-  <p class="hint">The agent reports these settings at every check-in. Settings the device's area{{with $d.Area}} {{.Name}}{{end}} enforces (Settings → Areas, superadmins) are set back to the chosen value whenever they differ; settings that are not managed are only shown, never changed.</p>
+  <button class="primary">Save</button>
+  </form>
+  <p class="hint">The agent reports these settings at every check-in. <b>Monitor</b> sets the expected value and reports deviations; <b>enforce</b> also has the agent set it back whenever it differs; <b>not managed</b> only shows the state. "Inherit" uses the area's policy, else the global one (<a href="/settings/policies">Settings → Policies</a>).</p>
 </section>
 {{end}}
 

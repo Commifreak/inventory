@@ -700,6 +700,7 @@ const (
 	EventDefenderExclusion = "defender_exclusion" // new Defender exclusion
 	EventSoftwareInstalled = "software_installed" // software never seen on the device (Windows, macOS)
 	EventDeviceEnrolled    = "device_enrolled"    // device enrolled or re-enrolled (agent installed again)
+	EventPolicyReapplied   = "policy_reapplied"   // the agent set an enforced setting again
 )
 
 type CriticalEvent struct {

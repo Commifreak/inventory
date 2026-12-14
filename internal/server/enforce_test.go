@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,70 +13,155 @@ import (
 	"github.com/commifreak/inventory/internal/server/store"
 )
 
-// TestEnforceSettings: superadmins choose per area which Windows settings the
-// agents enforce; check-ins of Windows devices carry them, the device tab
-// shows the reported state.
-func TestEnforceSettings(t *testing.T) {
+func TestEffectivePolicies(t *testing.T) {
+	all := []store.Policy{
+		{Setting: "a", Mode: store.PolicyMonitor},                 // global
+		{AreaID: 2, Setting: "a", Mode: store.PolicyEnforce},      // area 2
+		{AreaID: 3, Setting: "b", Mode: store.PolicyEnforce},      // other area
+		{DeviceID: "d1", Setting: "a", Mode: store.PolicyOff},     // device override
+		{DeviceID: "d9", Setting: "b", Mode: store.PolicyMonitor}, // other device
+	}
+	if e := effectivePolicies(all, 2, "d2"); e["a"] != (effectivePolicy{store.PolicyEnforce, "area"}) || e["b"].Mode != "" {
+		t.Errorf("area device: %+v", e)
+	}
+	if e := effectivePolicies(all, 2, "d1"); e["a"] != (effectivePolicy{store.PolicyOff, "device"}) {
+		t.Errorf("override: %+v", e)
+	}
+	if e := effectivePolicies(all, 5, "d5"); e["a"] != (effectivePolicy{store.PolicyMonitor, "global"}) {
+		t.Errorf("global: %+v", e)
+	}
+}
+
+// TestPolicies: global, area and device policies decide what Windows agents
+// enforce; area admins manage their area's column and their devices; the
+// rules report deviations and re-applied settings.
+func TestPolicies(t *testing.T) {
 	s, ts, _ := newTestServer(t)
 	ctx := context.Background()
 	toks, _ := s.store.ListTokens(ctx)
 	api := ts.URL + protocol.APIPrefix
+	areaB, _ := s.store.CreateArea(ctx, "Workshop", "")
+	tokB, _ := s.store.CreateToken(ctx, randomToken(24), "Workshop", areaB.ID)
 	win := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC-WIN", OS: "windows", Arch: "amd64", HardwareID: "HW-W", MachineID: "M-W"})
 	lin := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "srv-lin", OS: "linux", Arch: "amd64", HardwareID: "HW-L", MachineID: "M-L"})
-	checkin := func(cred string, diag *protocol.AgentDiagnostics) []string {
+	winB := enroll(t, ts, tokB.Token, protocol.Identity{Hostname: "PC-B", OS: "windows", Arch: "amd64", HardwareID: "HW-B", MachineID: "M-B"})
+	checkin := func(cred string, settings ...protocol.SettingState) []string {
 		t.Helper()
 		var cr protocol.CheckinResponse
+		var diag *protocol.AgentDiagnostics
+		if settings != nil {
+			diag = &protocol.AgentDiagnostics{Settings: settings}
+		}
 		if code := postJSON(t, api+"/checkin", cred, protocol.CheckinRequest{AgentVersion: "0.0.9", Diagnostics: diag}, &cr); code != 200 {
 			t.Fatalf("checkin: %d", code)
 		}
 		return cr.Config.Enforce
 	}
-	if e := checkin(win.Credential, nil); len(e) != 0 {
+	if e := checkin(win.Credential); len(e) != 0 {
 		t.Fatalf("enforced without policy: %v", e)
 	}
 
 	admin, _ := s.store.UserByName(ctx, "admin")
 	_ = s.store.SetPassword(ctx, admin.ID, admin.PasswordHash, false)
 	adm, _ := login(t, ts, "admin", "initial-password-1")
-	adm.post("/settings/areas/1", url.Values{"name": {"Default"}, "enforce": {protocol.SettingFastStartupOff, "reg add HKLM"}})
-	if a, _ := s.store.AreaByID(ctx, 1); !slices.Equal(a.Enforce, []string{protocol.SettingFastStartupOff}) {
-		t.Fatalf("area enforce: %v", a.Enforce)
+	// Global: monitor fast startup; area 1: enforce it; bogus values ignored.
+	adm.post("/settings/policies", url.Values{
+		"p_0_" + protocol.SettingFastStartupOff:  {store.PolicyMonitor},
+		"p_1_" + protocol.SettingFastStartupOff:  {store.PolicyEnforce},
+		"p_1_" + protocol.SettingFullContextMenu: {"reg add HKLM"},
+	})
+	if e := checkin(win.Credential); !slices.Equal(e, []string{protocol.SettingFastStartupOff}) {
+		t.Errorf("area 1 check-in: %v", e)
 	}
-	if e := checkin(win.Credential, nil); !slices.Equal(e, []string{protocol.SettingFastStartupOff}) {
-		t.Errorf("windows check-in: %v", e)
+	if e := checkin(winB.Credential); len(e) != 0 {
+		t.Errorf("workshop (global monitor only) enforces %v", e)
 	}
-	if e := checkin(lin.Credential, nil); len(e) != 0 {
+	if e := checkin(lin.Credential); len(e) != 0 {
 		t.Errorf("linux check-in: %v", e)
 	}
 	audit, _ := s.store.ListAudit(ctx, 20, true, nil)
 	if !slices.ContainsFunc(audit, func(a store.AuditEntry) bool {
-		return a.Action == "area.enforce" && strings.Contains(a.Details, "agents enforce Turn off fast startup")
+		return a.Action == "policy.changed" && strings.Contains(a.Details, "Global: Turn off fast startup: not managed → monitor")
 	}) {
-		t.Error("policy change not audited")
+		t.Error("global policy change not audited")
 	}
 
-	// Area admins cannot change the policy.
-	addUser(t, s, "bob", false, 1)
+	// Area admins: their area's column and their devices, nothing else.
+	addUser(t, s, "bob", false, areaB.ID)
 	bob, _ := login(t, ts, "bob", "area-password-123")
-	bob.post("/settings/areas/1", url.Values{"recipients": {"bob@example.com"}, "enforce": {protocol.SettingFullContextMenu}})
-	if a, _ := s.store.AreaByID(ctx, 1); !slices.Equal(a.Enforce, []string{protocol.SettingFastStartupOff}) {
-		t.Errorf("bob changed the policy: %v", a.Enforce)
+	bid := strconv.FormatInt(areaB.ID, 10)
+	bob.post("/settings/policies", url.Values{
+		"p_0_" + protocol.SettingFastStartupOff:           {store.PolicyEnforce},
+		"p_1_" + protocol.SettingFastStartupOff:           {store.PolicyOff},
+		"p_" + bid + "_" + protocol.SettingBatteryPercent: {store.PolicyEnforce},
+	})
+	all, _ := s.store.ListPolicies(ctx)
+	if eff := effectivePolicies(all, 1, win.DeviceID); eff[protocol.SettingFastStartupOff].Mode != store.PolicyEnforce {
+		t.Errorf("bob changed area 1: %+v", eff)
 	}
-	if _, p := bob.get("/settings/areas"); !strings.Contains(p, "Windows settings the agents enforce: Turn off fast startup") || strings.Contains(p, `name="enforce"`) {
-		t.Error("area admins should see the policy read-only")
+	if eff := effectivePolicies(all, areaB.ID, winB.DeviceID); eff[protocol.SettingFastStartupOff].Mode != store.PolicyMonitor || eff[protocol.SettingBatteryPercent].Mode != store.PolicyEnforce {
+		t.Errorf("workshop policies: %+v", eff)
+	}
+	if code, _ := bob.post("/devices/"+win.DeviceID+"/policies", url.Values{"p_" + protocol.SettingFastStartupOff: {store.PolicyOff}}); code != 404 {
+		t.Errorf("bob set a policy on a device of area 1: %d", code)
+	}
+	bob.post("/devices/"+winB.DeviceID+"/policies", url.Values{"p_" + protocol.SettingFastStartupOff: {store.PolicyEnforce}})
+	if e := checkin(winB.Credential); !slices.Equal(e, []string{protocol.SettingFastStartupOff, protocol.SettingBatteryPercent}) {
+		t.Errorf("workshop device with override: %v", e)
+	}
+	if _, p := bob.get("/settings/policies"); !strings.Contains(p, `name="p_`+bid+`_`) || strings.Contains(p, `name="p_0_`) || strings.Contains(p, `name="p_1_`) {
+		t.Error("bob's policies page offers the wrong columns")
 	}
 
-	// The device tab shows the reported state.
-	checkin(win.Credential, &protocol.AgentDiagnostics{Settings: []protocol.SettingState{
-		{Name: protocol.SettingFastStartupOff, Compliant: ptr(true), Value: "fast startup off", Enforced: true, ChangedAt: time.Now()},
-	}})
-	_, p := adm.get("/devices/" + win.DeviceID + "?tab=settings")
-	for _, want := range []string{"fast startup off", "changed by the agent", "Takes effect at the next shutdown.", "enforced", "not reported – the agent is too old", "not managed"} {
+	// Monitored and deviating: alert; enforced and re-applied: event.
+	adm.post("/devices/"+win.DeviceID+"/policies", url.Values{"p_" + protocol.SettingStartMobileDeviceOff: {store.PolicyMonitor}})
+	now := time.Now()
+	ok := func(name string, changed time.Time) protocol.SettingState {
+		return protocol.SettingState{Name: name, Compliant: ptr(true), Value: "fine", Enforced: name == protocol.SettingFastStartupOff, ChangedAt: changed}
+	}
+	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now.Add(-time.Hour)),
+		protocol.SettingState{Name: protocol.SettingStartMobileDeviceOff, Compliant: ptr(false), Value: "panel shown: PC\\anna"})
+	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now),
+		protocol.SettingState{Name: protocol.SettingStartMobileDeviceOff, Compliant: ptr(false), Value: "panel shown: PC\\anna"})
+	s.runAlerts(ctx, nil)
+	open, _ := s.store.OpenAlertsForDevice(ctx, win.DeviceID)
+	got := map[string]string{}
+	for _, a := range open {
+		got[a.Rule+"/"+a.Subject] = a.Message
+	}
+	if m := got["policy_deviation/"+protocol.SettingStartMobileDeviceOff]; !strings.Contains(m, "panel shown: PC\\anna – the policy (monitor) expects the panel hidden") {
+		t.Errorf("deviation alert: %q (%v)", m, got)
+	}
+	if m := got["policy_reapplied/"]; !strings.Contains(m, "Policy re-applied: Turn off fast startup") {
+		t.Errorf("re-applied alert: %q (%v)", m, got)
+	}
+	// Unknown state (nobody signed in) keeps the open alert.
+	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now), protocol.SettingState{Name: protocol.SettingStartMobileDeviceOff, Value: "no user signed in"})
+	s.runAlerts(ctx, nil)
+	if a, _ := s.store.OpenAlertsForDevice(ctx, win.DeviceID); !slices.ContainsFunc(a, func(a store.Alert) bool { return a.Rule == "policy_deviation" }) {
+		t.Error("unknown state resolved the alert")
+	}
+	// As required again: resolved.
+	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now), ok(protocol.SettingStartMobileDeviceOff, time.Time{}))
+	s.runAlerts(ctx, nil)
+	if a, _ := s.store.OpenAlertsForDevice(ctx, win.DeviceID); slices.ContainsFunc(a, func(a store.Alert) bool { return a.Rule == "policy_deviation" }) {
+		t.Error("deviation alert not resolved")
+	}
+
+	// Pages.
+	_, p := adm.get("/devices/" + win.DeviceID + "?tab=policies")
+	for _, want := range []string{"as required", "area Default", "this device", "not reported – the agent is too old", `name="p_` + protocol.SettingStartMobileDeviceOff + `"`} {
 		if !strings.Contains(p, want) {
-			t.Errorf("settings tab lacks %q", want)
+			t.Errorf("device policies tab lacks %q", want)
 		}
 	}
-	if _, p := adm.get("/devices/" + lin.DeviceID); strings.Contains(p, "?tab=settings") {
-		t.Error("linux device has a Windows settings tab")
+	if _, p := adm.get("/devices/" + lin.DeviceID); strings.Contains(p, "?tab=policies") {
+		t.Error("linux device has a Policies tab")
+	}
+	if _, p := adm.get("/settings/policies"); !strings.Contains(p, "1 of 1 as required") || !strings.Contains(p, "Workshop") {
+		t.Errorf("policies page lacks compliance or areas")
+	}
+	if _, p := adm.get("/settings/alerts"); !strings.Contains(p, "without such policies this rule does nothing") {
+		t.Error("alert rule hint missing")
 	}
 }

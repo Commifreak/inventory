@@ -15,9 +15,9 @@ Guidance for Claude Code when working in this repository.
   personal data (domains, names, IPs, serial numbers of clients).
 - The product is **read-only monitoring**: agents report data, the server never executes
   anything on clients. Do not add remote actions without an explicit decision. Only exception:
-  the fixed list of enforced Windows settings per area (`internal/agent/settings_windows.go`,
-  SPEC "Enforced Windows settings") – the server sends only setting names, never paths,
-  values or commands; new settings only via agent code.
+  the fixed list of settings policies can enforce (`internal/agent/settings_windows.go`, catalog
+  in `internal/server/policy.go`, SPEC "Policies (enforced settings)") – the server sends only
+  setting names, never paths, values or commands; new settings only via agent code.
 - Decisions are documented in `docs/SPEC.md`, status and ideas in `docs/ROADMAP.md` – keep both current.
 - Keep `README.md` (feature list, collected data, alerts, quick start) and the user docs
   (`docs/AGENT.md`, `docs/CONFIGURATION.md`) current – in the same PR that changes what users
@@ -63,7 +63,7 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
 | `cmd/inventory-server`, `cmd/inventory-agent`, `cmd/inventory-release` | entry points (server, agent CLI/installer, manifest + signing tool) |
 | `internal/protocol` | wire format shared by agent and server (`data.go` = collector payloads) |
 | `internal/server` | HTTP handlers, ingest, alert rules (`alerts.go` catalog), update targeting (`agents.go`), end-of-support data (`eol.go`), OIDC, areas/access (`access.go`, `handlers_areas.go`), web UI (`web/templates`, `web/static`) |
-| `internal/server/store` | SQLite access; schema changes only via new files in `migrations/` (next: `0013_*.sql`) |
+| `internal/server/store` | SQLite access; schema changes only via new files in `migrations/` (next: `0014_*.sql`) |
 | `internal/agent` | agent loop, self-update, collectors per OS (`*_windows.go`, `*_linux.go`, `*_darwin.go`), installers; shared parsers: `smbios.go` (memory/slots), `sysprofiler.go` (macOS), `proxy.go` (system proxy), `diag.go` (agent diagnostics) |
 | `internal/release` | Ed25519 signing; trusted public key in `keys/official.pub` |
 | `ha-addon/Dockerfile` | image of the Home Assistant add-on (definition in the separate repo `Commifreak/inventory-ha-addon`); add-on mode of the agent: `internal/agent/addon_linux.go` |
@@ -151,7 +151,7 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   (`IsBatteryPercentageEnabled`) and the Start mobile device panel (`Start\Companions\…YourPhone…`
   `IsEnabled`) are the undocumented per-user values behind the Settings toggles. Search for reports
   of it no longer working, read the Windows CI log (`settings:` line, `TestEnforceSettings`) and
-  ask the maintainer for a raw export / the "Windows settings" tab of a current client.
+  ask the maintainer for a raw export / the device's "Policies" tab of a current client.
   Mention the result to the maintainer; fix in a PR if needed.
 
 ## Releases

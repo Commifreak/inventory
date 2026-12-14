@@ -199,7 +199,10 @@ func TestScreenshots(t *testing.T) {
 	_ = s.store.PutSetting(ctx, setSMTP, SMTPSettings{Host: "mail.example.com", From: "inventory@example.com", Port: 587})
 	// The test server bundles another agent version: no update in progress.
 	_, _ = s.store.DB.Exec(`UPDATE devices SET update_state='', update_target=''`)
-	_ = s.store.SetAreaEnforce(ctx, 1, []string{protocol.SettingFastStartupOff, protocol.SettingFullContextMenu})
+	_ = s.store.SetPolicy(ctx, 0, "", protocol.SettingFastStartupOff, store.PolicyMonitor)
+	_ = s.store.SetPolicy(ctx, 1, "", protocol.SettingFastStartupOff, store.PolicyEnforce)
+	_ = s.store.SetPolicy(ctx, 1, "", protocol.SettingFullContextMenu, store.PolicyEnforce)
+	_ = s.store.SetPolicy(ctx, 0, ids["LAPTOP-02"], protocol.SettingStartMobileDeviceOff, store.PolicyMonitor)
 	s.runAlerts(ctx, nil)
 
 	admin, _ := s.store.UserByName(ctx, "admin")
@@ -232,7 +235,8 @@ func TestScreenshots(t *testing.T) {
 	dump("/devices/"+ids["nas"]+"?tab=disks", "device-disks")
 	dump("/devices/"+ids["nas"]+"?tab=updates", "device-firmware")
 	dump("/devices/"+ids["LAPTOP-02"]+"?tab=updates", "device-updates")
-	dump("/devices/"+ids["WORKSTATION-01"]+"?tab=settings", "device-settings")
+	dump("/devices/"+ids["WORKSTATION-01"]+"?tab=policies", "device-policies")
+	dump("/settings/policies", "policies")
 	dump("/alerts", "alerts")
 	dump("/settings/alerts", "alert-rules")
 	dump("/settings/install", "install")

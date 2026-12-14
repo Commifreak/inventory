@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -41,6 +42,7 @@ type RuleDef struct {
 	DiskScope             bool // offers "system disk only"
 	ExternalOption        bool // offers "include USB/removable disks"
 	DefaultSystemDiskOnly bool
+	Link                  string // page the description refers to
 }
 
 // RuleCatalog lists all alert rules.
@@ -143,6 +145,10 @@ var RuleCatalog = []RuleDef{
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 336}}},
 	{ID: "software_installed", Group: "Events", Title: "New software installed", Description: "Software that was never seen on the device before was installed within the given time (Windows and macOS apps; updates, runtimes and Windows updates do not count). Off by default.",
 		DefaultEnabled: false, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 168}}},
+	{ID: "policy_deviation", Group: "Policies", Title: "Setting differs from policy", Description: "A setting is not at the value its policy expects: it is monitored and differs, or it is enforced and the agent could not set it. Only checks settings set to monitor or enforce under Settings → Policies – without such policies this rule does nothing.",
+		DefaultEnabled: true, DefaultSeverity: SevWarning, Link: "/settings/policies"},
+	{ID: "policy_reapplied", Group: "Policies", Title: "Policy re-applied", Description: "The agent had to set an enforced setting again within the given time – a user or a tool changed it back, or a new user signed in. Only for settings set to enforce under Settings → Policies.",
+		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 168}}, Link: "/settings/policies"},
 	{ID: "oom", Group: "Events", Title: "Out of memory", Description: "The kernel killed processes because memory ran out (Linux).",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"hours", "Within", "hours", 24}}},
 }
@@ -597,6 +603,10 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		}
 	}
 
+	if rc, on := rule("policy_deviation"); on {
+		s.evalPolicies(ctx, ev, rc, d)
+	}
+
 	// --- events ---
 	for _, it := range []struct {
 		rule, kind, label string
@@ -613,6 +623,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		{"defender_exclusion_added", protocol.EventDefenderExclusion, "new Defender exclusion(s)", true},
 		{"software_installed", protocol.EventSoftwareInstalled, "newly installed program(s)", true},
 		{"device_enrolled", protocol.EventDeviceEnrolled, "enrollment(s)", true},
+		{"policy_reapplied", protocol.EventPolicyReapplied, "re-applied setting(s)", true},
 	} {
 		rc, on := rule(it.rule)
 		if !on {
@@ -646,6 +657,80 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		}
 	}
 	return ev
+}
+
+// evalPolicies reports settings that are monitored or enforced and not at
+// their target value. Settings whose state is not known (old agent, nobody
+// signed in, enforcement not picked up yet) keep an open alert as it is.
+func (s *Server) evalPolicies(ctx context.Context, ev *evaluation, rc RuleConfig, d *store.Device) {
+	all, err := s.store.ListPolicies(ctx)
+	if err != nil {
+		return
+	}
+	eff := effectivePolicies(all, d.AreaID, d.ID)
+	diag, err := s.store.GetAgentDiagnostics(ctx, d.ID)
+	if err != nil {
+		return
+	}
+	var open []store.Alert
+	ev.ok("policy_deviation")
+	for _, ps := range policyCatalog {
+		e := eff[ps.Name]
+		if ps.OS != d.OS || !e.Managed() {
+			continue
+		}
+		st := settingState(diag, ps.Name)
+		switch compliance(st, e) {
+		case compliantNo:
+			if e.Mode == store.PolicyEnforce {
+				ev.add(rc, "policy_deviation", ps.Name, "%s: %s – the policy enforces %s, but the agent could not set it: %s", ps.Label, st.Value, ps.Target, cmp.Or(st.Error, "unknown error"))
+			} else {
+				ev.add(rc, "policy_deviation", ps.Name, "%s: %s – the policy (monitor) expects %s.", ps.Label, st.Value, ps.Target)
+			}
+		case compliantUnknown:
+			if open == nil {
+				open, _ = s.store.OpenAlertsForDevice(ctx, d.ID)
+			}
+			for _, a := range open {
+				if a.Rule == "policy_deviation" && a.Subject == ps.Name {
+					ev.add(rc, "policy_deviation", ps.Name, "%s", a.Message)
+				}
+			}
+		}
+	}
+}
+
+// policyEvents records an event for every enforced setting the agent set
+// again since the previous check-in although it had been as required – a
+// user or a tool changed it back. The first enforcement is no such event.
+func (s *Server) policyEvents(ctx context.Context, d *store.Device, prev *store.AgentDiagnostics, cur []protocol.SettingState, now time.Time) bool {
+	if prev == nil {
+		return false
+	}
+	tx, err := s.store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false
+	}
+	defer tx.Rollback()
+	added := false
+	for _, st := range cur {
+		old := settingState(prev, st.Name)
+		if !st.Enforced || st.ChangedAt.IsZero() || old == nil || old.Compliant == nil || !*old.Compliant || !st.ChangedAt.After(old.ChangedAt) {
+			continue
+		}
+		ps, ok := policySettingByName(st.Name)
+		if !ok {
+			continue
+		}
+		msg := fmt.Sprintf("Policy re-applied: %s – it had been changed back (or a new user signed in); the agent set it again: %s", ps.Label, st.Value)
+		if _, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: d.ID, Key: fmt.Sprintf("policy|%s|%d", st.Name, st.ChangedAt.Unix()), Kind: protocol.EventPolicyReapplied,
+			Time: st.ChangedAt, Source: "inventory", Message: truncate(msg, 4000), ReceivedAt: now}); err != nil {
+			s.log.Error("policy event", "device", d.ID, "err", err)
+			return false
+		}
+		added = true
+	}
+	return added && tx.Commit() == nil
 }
 
 // evalFirmware evaluates the fwupd rules: the latest attempt per device
