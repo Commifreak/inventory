@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/bits"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/yusufpapurcu/wmi"
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/commifreak/inventory/internal/protocol"
@@ -514,7 +516,12 @@ func windowsSecureBoot() *protocol.SecureBootInfo {
 		return sb
 	}
 	db, err := firmwareVar("db", "{"+efiImgDB+"}")
-	if err != nil {
+	switch {
+	case errors.Is(err, windows.ERROR_ENVVAR_NOT_FOUND):
+		// No db at all: the keys were cleared or never installed (setup mode).
+		sb.NoKeys = true
+		return sb
+	case err != nil:
 		sb.Error = "reading UEFI db: " + err.Error()
 	}
 	kek, _ := firmwareVar("KEK", "{"+efiGlobal+"}")

@@ -105,7 +105,7 @@
     <dl>
       {{with .Security.SecureBoot}}
         <dt>Secure Boot</dt><dd>{{if not .Supported}}<span class="muted">not available (legacy BIOS or no UEFI variables)</span>{{else if .Enabled}}<span class="badge st-ok">enabled</span>{{else}}<span class="badge st-warning">disabled</span>{{end}}</dd>
-        {{if and .Supported (or (isSet .DBHasWindowsUEFICA2023) (isSet .KEKHas2023) (isSet .DBHasMicrosoftUEFICA2023) (isSet .DBHasOptionROMCA2023) .ServicingStatus .Error)}}
+        {{if and .Supported (or (isSet .DBHasWindowsUEFICA2023) (isSet .KEKHas2023) (isSet .DBHasMicrosoftUEFICA2023) (isSet .DBHasOptionROMCA2023) .ServicingStatus .Error .NoKeys)}}
         <dt>2023 certificates {{template "tip" "Microsoft's Secure Boot certificates from 2011 expire in 2026. Windows Update adds the 2023 successors to the firmware (KEK and the allowed-signature database DB) and switches to a boot manager signed with them. Without them the device gets no further Secure Boot or boot manager updates. Microsoft UEFI CA and Option ROM CA are only needed for non-Windows boot loaders (e.g. Linux) and add-in card firmware."}}</dt><dd>
           {{if isSet .DBHasWindowsUEFICA2023}}Windows UEFI CA 2023 {{template "yesno" derefB .DBHasWindowsUEFICA2023}}<br>{{end}}
           {{if isSet .KEKHas2023}}KEK CA 2023 {{template "yesno" derefB .KEKHas2023}}<br>{{end}}
@@ -114,7 +114,8 @@
           {{if isSet .DBHasOptionROMCA2023}}Option ROM UEFI CA 2023 {{template "thirdparty" dict "Has" (derefB .DBHasOptionROMCA2023) "Needed" $thirdParty2011}}<br>{{end}}
           {{if not $thirdParty2011}}<span class="sub">Third-party CAs are only needed to boot non-Windows loaders (e.g. Linux) or option ROMs with Secure Boot; this device never trusted the 2011 third-party CA.</span><br>{{end}}
           {{if .ServicingStatus}}<span class="muted">Servicing status: {{.ServicingStatus}}</span> {{template "tip" "Progress of the certificate update as recorded by Windows (UEFICA2023Status): NotStarted – not begun yet; InProgress – running, usually waiting for a restart or a further update step; Updated – done, new certificates and boot manager in place."}}<br>{{end}}
-          {{if .Error}}<span class="warn-text">{{.Error}}</span>{{end}}
+          {{if .NoKeys}}<span class="muted">no Secure Boot keys in the firmware</span> {{template "tip" "The firmware has no Secure Boot key databases – they were cleared or never installed (setup mode), so there are no certificates to check. To use Secure Boot, restore the factory keys in the firmware setup and turn Secure Boot on; Windows then adds the 2023 certificates by itself."}}<br>{{end}}
+          {{if .Error}}<span class="{{if .Enabled}}warn-text{{else}}muted{{end}}">{{.Error}}</span>{{end}}
         </dd>{{end}}
       {{end}}
       {{with .Security.HSI}}<dt>Platform security {{template "tip" "fwupd's Host Security ID: how well firmware and platform protect against attacks. HSI:0 – basic protections missing; HSI:1 – the critical ones in place; HSI:2 to HSI:4 – increasingly strong protections (IOMMU, Boot Guard, memory encryption). Many consumer devices only reach HSI:0 or 1. Failed checks show what is missing, often a firmware setting. A runtime issue (!) is e.g. a tainted kernel."}}</dt><dd><span class="badge st-info">{{.Level}}</span>{{if .RuntimeIssue}} <span class="badge st-warning">runtime issue</span>{{end}}
