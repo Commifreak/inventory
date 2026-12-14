@@ -46,6 +46,7 @@ func (w *webUI) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /devices/{id}/raw.json", s.requireUser(w.handleDeviceRaw))
 	mux.HandleFunc("POST /devices/{id}/settings", s.requireUser(w.handleDeviceSettings))
 	mux.HandleFunc("POST /devices/{id}/rules", s.requireUser(w.handleDeviceRules))
+	mux.HandleFunc("POST /devices/{id}/policies", s.requireUser(w.handleDevicePolicies))
 	mux.HandleFunc("POST /devices/{id}/update-now", s.requireUser(w.handleDeviceUpdateNow))
 	mux.HandleFunc("POST /devices/{id}/collect", s.requireUser(w.handleDeviceCollect))
 	mux.HandleFunc("POST /devices/{id}/revoke", s.requireUser(w.handleDeviceRevoke))
@@ -61,6 +62,8 @@ func (w *webUI) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /settings/tokens", s.requireUser(w.handleTokenCreate))
 	mux.HandleFunc("POST /settings/tokens/{id}/revoke", s.requireUser(w.handleTokenRevoke))
 	mux.HandleFunc("GET /downloads/windows/{token}/{arch}", s.requireUser(w.handleWindowsDownload))
+	mux.HandleFunc("GET /settings/policies", s.requireUser(w.handlePoliciesPage))
+	mux.HandleFunc("POST /settings/policies", s.requireUser(w.handlePoliciesSave))
 	mux.HandleFunc("GET /settings/areas", s.requireUser(w.handleAreasPage))
 	mux.HandleFunc("POST /settings/areas", s.requireSuper(w.handleAreaCreate))
 	mux.HandleFunc("POST /settings/areas/{id}", s.requireUser(w.handleAreaSave))
@@ -314,8 +317,11 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tab := r.URL.Query().Get("tab")
-	if tab == "" {
+	switch tab {
+	case "":
 		tab = "overview"
+	case "settings": // renamed
+		tab = "policies"
 	}
 	snaps, _ := s.store.Snapshots(ctx, d.ID)
 	alerts, _ := s.store.DeviceAlerts(ctx, d.ID, 100)
@@ -323,6 +329,7 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 	row := s.deviceRow(*d, snaps, alerts, now, s.collectionConfig(ctx).CheckinIntervalSec)
 	cfg := s.collectionConfig(ctx)
 	data := map[string]any{"D": d, "Row": row, "Tab": tab, "Snaps": snaps, "Alerts": alerts, "Config": cfg, "Meta": sectionMetas(d, snaps, cfg, now),
+		"HasPolicies": hasPolicies(d.OS),
 		"NextCheckin": d.LastSeenAt.Add(time.Duration(cfg.CheckinIntervalSec) * time.Second),
 		// The agent adds up to 10 % jitter; like the online state, a check-in
 		// is only overdue after twice the interval.
@@ -401,11 +408,12 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 			global[id] = rc.Enabled
 		}
 		data["GlobalRules"] = global
-	case "settings":
+	case "policies":
 		diag, _ := s.store.GetAgentDiagnostics(ctx, d.ID)
+		all, _ := s.store.ListPolicies(ctx)
 		area, _ := s.store.AreaByID(ctx, d.AreaID)
 		data["Area"] = area
-		data["Settings"] = settingViews(area, diag, d.BootTime)
+		data["Policies"] = policyViews(d, all, diag, d.BootTime)
 		if diag != nil {
 			data["DiagAt"] = diag.ReceivedAt
 		}

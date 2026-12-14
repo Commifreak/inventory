@@ -115,10 +115,10 @@ func newWebUI(s *Server) (*webUI, error) {
 			}
 			return fmtNum(math.Round(*f*10) / 10)
 		},
-		"ruleCatalog":    func() []RuleDef { return RuleCatalog },
-		"enforceOptions": func() []enforceOption { return enforceOptions },
-		"hasString":      func(list []string, v string) bool { return slices.Contains(list, v) },
-		"hasID":          func(list []int64, v int64) bool { return slices.Contains(list, v) },
+		"ruleCatalog":     func() []RuleDef { return RuleCatalog },
+		"policyModeLabel": policyModeLabel,
+		"hasString":       func(list []string, v string) bool { return slices.Contains(list, v) },
+		"hasID":           func(list []int64, v int64) bool { return slices.Contains(list, v) },
 		"ruleTitle": func(id string) string {
 			if d := ruleDef(id); d != nil {
 				return d.Title

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -121,25 +120,6 @@ func (w *webUI) handleAreaSave(rw http.ResponseWriter, r *http.Request) {
 			return
 		}
 		details += fmt.Sprintf("; name %q, group %q", name, group)
-		// Settings the agents enforce: superadmins only, from the fixed list.
-		var enforce []string
-		for _, o := range enforceOptions {
-			if slices.Contains(r.PostForm["enforce"], o.Name) {
-				enforce = append(enforce, o.Name)
-			}
-		}
-		if !slices.Equal(enforce, a.Enforce) {
-			if err := w.s.store.SetAreaEnforce(ctx, a.ID, enforce); err != nil {
-				redirectError(rw, r, "/settings/areas", err.Error())
-				return
-			}
-			var labels []string
-			for _, n := range enforce {
-				o, _ := enforceOptionByName(n)
-				labels = append(labels, o.Label)
-			}
-			w.s.auditArea(r, a.ID, "area.enforce", fmt.Sprintf("%s: agents enforce %s", a.Name, cmp.Or(strings.Join(labels, ", "), "nothing")))
-		}
 	}
 	w.s.auditArea(r, a.ID, "area.saved", details)
 	redirectFlash(rw, r, "/settings/areas", "Area saved.")

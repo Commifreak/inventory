@@ -9,9 +9,10 @@ status, software inventory and e-mail alerts, in one Docker container.
 - **Zero-touch** – agents get all settings from the server and update themselves
   (signed updates, rollout rings, pause, manual update, automatic rollback).
 - **Monitoring, not remote control** – agents only report; the server cannot run commands
-  on clients. The one exception is opt-in: a short, fixed list of Windows settings an area
-  can have its agents keep (fast startup off, full right-click menu, battery percentage,
-  no phone panel in Start) – the server only names them, the agent knows what to change.
+  on clients. The one exception is opt-in: policies for a short, fixed list of Windows
+  settings (fast startup off, full right-click menu, battery percentage, no phone panel in
+  Start), monitored or enforced globally, per area or per device – the server only names
+  them, the agent knows what to change.
 - **Home Assistant OS** – the agent also runs as a Home Assistant add-on.
 - **Installable web app** – the UI works on phones and can be installed as an app.
 - **Areas** – several users manage their own devices and enrollment tokens on one
@@ -28,14 +29,15 @@ status, software inventory and e-mail alerts, in one Docker container.
 | Security | Defender (incl. passive mode), Secure Boot and the 2023 UEFI CA certificates, TPM, activation, BitLocker / LUKS / FileVault, battery health |
 | Autostart | Run keys, startup folders, scheduled tasks, services · systemd, cron @reboot, XDG · launchd |
 | Events | Bluescreens / kernel panics, graphics driver crashes, disk and SD card errors, out-of-memory kills, Raspberry Pi undervoltage |
-| Windows settings | State of the settings an area can enforce (see above), with the area's policy |
+| Policies | State of the settings policies can monitor or enforce (see above), with the policy that applies |
 
 Alerts (SMTP) are rule based and configurable in the UI, per rule and per device:
 SMART failures, thresholds and growing error counters, low disk space, failed or long
 pending updates, pending reboots, end of support, Defender off, missing Secure Boot
 certificates, degraded RAID arrays, firmware updates, bluescreens and graphics driver
 crashes, disk errors, devices offline, newly enrolled devices, new administrators,
-autostart entries or Defender exclusions, newly installed software and more.
+autostart entries or Defender exclusions, newly installed software, settings that differ
+from their policy and more.
 
 ## Screenshots
 
@@ -54,7 +56,7 @@ autostart entries or Defender exclusions, newly installed software and more.
     <td><a href="docs/screenshots/device-firmware.png"><img src="docs/screenshots/device-firmware.png" alt="Firmware"></a><br><b>Firmware</b> – Linux package updates and firmware updates via fwupd</td>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/device-settings.png"><img src="docs/screenshots/device-settings.png" alt="Windows settings"></a><br><b>Windows settings</b> – state of the settings an area can enforce</td>
+    <td><a href="docs/screenshots/policies.png"><img src="docs/screenshots/policies.png" alt="Policies"></a><br><b>Policies</b> – monitor or enforce settings globally and per area, with how many devices comply</td>
     <td><a href="docs/screenshots/alerts.png"><img src="docs/screenshots/alerts.png" alt="Alerts"></a><br><b>Alerts</b> – open and resolved alerts of all devices</td>
   </tr>
   <tr>
@@ -62,7 +64,7 @@ autostart entries or Defender exclusions, newly installed software and more.
     <td><a href="docs/screenshots/install.png"><img src="docs/screenshots/install.png" alt="Install agents"></a><br><b>Install agents</b> – installers and install commands per enrollment token, Home Assistant add-on</td>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/areas.png"><img src="docs/screenshots/areas.png" alt="Areas"></a><br><b>Areas</b> – users manage their own devices; SSO groups, alert recipients and enforced Windows settings per area</td>
+    <td><a href="docs/screenshots/areas.png"><img src="docs/screenshots/areas.png" alt="Areas"></a><br><b>Areas</b> – users manage their own devices; SSO groups and alert recipients per area</td>
     <td><a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" alt="Phone" width="60%"></a><br><b>On the phone</b> – responsive, installable as an app</td>
   </tr>
 </table>

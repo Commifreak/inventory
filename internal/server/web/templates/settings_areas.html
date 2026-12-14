@@ -6,6 +6,7 @@
   {{if .Super}}<p class="hint">Every device and enrollment token belongs to one area. Users who are not superadmins only see the devices, tokens, alerts and audit entries of their areas.
   Users get an area through its single sign-on group (synchronised at every login) or manually under <a href="/settings/users">Users</a>.</p>
   {{else}}<p class="hint">Alert mails for the devices of an area go to its recipients (in addition to the recipients set by the administrator).</p>{{end}}
+  <p class="hint">Which settings the agents of an area monitor or enforce is set under <a href="/settings/policies">Policies</a>.</p>
   {{if not $d.SMTP}}<p class="warn-text">E-mail is not configured on this server yet – recipients get no mails until it is.</p>{{end}}
 </section>
 
@@ -24,14 +25,6 @@
     </div>
     {{end}}
     <label>Alert recipients <small class="muted">(comma separated)</small> <input name="recipients" value="{{join .Recipients ", "}}" placeholder="you@example.com"></label>
-    {{$enf := .Enforce}}
-    {{if $super}}
-    <fieldset class="checklist"><legend>Windows settings the agents enforce {{template "tip" "The agents of this area keep these settings at the chosen value on every check-in, also when a user changes them back. Unticking a setting leaves the devices as they are. The list is fixed in the agent: the server cannot change anything else on the devices."}}</legend>
-      {{range enforceOptions}}<label class="check"><input type="checkbox" name="enforce" value="{{.Name}}" {{if hasString $enf .Name}}checked{{end}}> <span>{{.Label}} {{template "tip" .Tip}}</span></label>{{end}}
-    </fieldset>
-    {{else if $enf}}
-    <p class="sub">Windows settings the agents enforce: {{range $i, $o := enforceOptions}}{{if hasString $enf $o.Name}}{{$o.Label}}; {{end}}{{end}}</p>
-    {{end}}
     <button class="primary">Save</button>
   </form>
 </section>

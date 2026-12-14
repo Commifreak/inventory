@@ -23,7 +23,7 @@
     {{range $d.Catalog}}{{if eq .Group $g}}{{$rc := index $d.Settings.Rules .ID}}{{$id := .ID}}
     <tr>
       <td><input type="checkbox" name="en_{{.ID}}" value="1" {{if $rc.Enabled}}checked{{end}} aria-label="enable {{.Title}}"></td>
-      <td><b>{{.Title}}</b><div class="sub">{{.Description}}</div></td>
+      <td><b>{{.Title}}</b><div class="sub">{{.Description}}{{with .Link}} <a href="{{.}}">Open</a>{{end}}</div></td>
       <td class="nowrap">
         {{range .Params}}<label class="inline">{{.Label}} <input name="p_{{$id}}_{{.Key}}" class="tiny" inputmode="decimal" value="{{fnum (index $rc.Params .Key)}}"> {{.Unit}}</label><br>{{end}}
         {{if .ExternalOption}}<label class="check small"><input type="checkbox" name="ext_{{.ID}}" value="1" {{if $rc.IncludeExternal}}checked{{end}}> include USB/removable disks</label>{{end}}

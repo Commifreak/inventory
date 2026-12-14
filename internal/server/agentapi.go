@@ -180,8 +180,13 @@ func (s *Server) handleCheckin(w http.ResponseWriter, r *http.Request) {
 		_ = s.store.SetManaged(ctx, d.ID, m)
 		d.Managed = m
 	}
+	policyEvent := false
 	if diag := req.Diagnostics; diag != nil {
-		_ = s.store.PutAgentDiagnostics(ctx, d.ID, now, sanitizeDiagnostics(*diag))
+		clean := sanitizeDiagnostics(*diag)
+		if prev, err := s.store.GetAgentDiagnostics(ctx, d.ID); err == nil {
+			policyEvent = s.policyEvents(ctx, d, prev, clean.Settings, now)
+		}
+		_ = s.store.PutAgentDiagnostics(ctx, d.ID, now, clean)
 	}
 
 	// Update bookkeeping.
@@ -203,10 +208,8 @@ func (s *Server) handleCheckin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := protocol.CheckinResponse{Config: s.collectionConfig(ctx), ServerTime: now.UTC()}
-	if d.OS == protocol.OSWindows {
-		if a, err := s.store.AreaByID(ctx, d.AreaID); err == nil {
-			resp.Config.Enforce = a.Enforce
-		}
+	if all, err := s.store.ListPolicies(ctx); err == nil {
+		resp.Config.Enforce = enforcedSettings(effectivePolicies(all, d.AreaID, d.ID), d.OS)
 	}
 	if target, _ := TargetVersion(d, s.updatePolicy(ctx), s.agents); target != "" && target != req.AgentVersion {
 		// Back off after a failed attempt at the same version.
@@ -231,7 +234,7 @@ func (s *Server) handleCheckin(w http.ResponseWriter, r *http.Request) {
 		_ = s.store.SetCollectNow(ctx, d.ID, "")
 	}
 	writeJSON(w, http.StatusOK, resp)
-	if wasOffline {
+	if wasOffline || policyEvent {
 		s.kickAlerts(d.ID)
 	}
 }

@@ -4,8 +4,8 @@ A single static binary per platform, no runtime dependencies. It runs as a
 service (Windows service / systemd / launchd) with system privileges, enrolls
 itself with the token embedded in the installer and then only reports data.
 It does not accept commands from the server. The only thing the server can have it
-change is a fixed list of Windows settings, if the device's area enforces them
-(see [Enforced Windows settings](#enforced-windows-settings)).
+change is a fixed list of settings, if a policy enforces them
+(see [Policies](#policies-enforced-settings)).
 
 ## Installation
 
@@ -85,10 +85,13 @@ Windows: *Settings → Apps → Inventory Agent → Uninstall* or
 Linux/macOS: `sudo inventory-agent uninstall`. This removes the service,
 binary and local data. Delete the device in the web UI afterwards.
 
-## Enforced Windows settings
+## Policies (enforced settings)
 
-Superadmins can choose per area (*Settings → Areas*) which of these settings the
-Windows agents of the area keep at their value; all are off by default:
+Under *Settings → Policies* each setting gets a mode globally, per area and per device
+(device > area > global; areas and devices inherit by default): *not managed*,
+*monitor* (the expected value; deviations are reported) or *enforce* (the agent keeps
+the value). Area admins manage the columns of their areas and their devices. Settings
+the agents can keep (Windows; all not managed by default):
 
 | Setting | What the agent sets | Takes effect |
 |---|---|---|
@@ -97,17 +100,20 @@ Windows agents of the area keep at their value; all are off by default:
 | Show the battery percentage (Windows 11 24H2+, devices with a battery) | `IsBatteryPercentageEnabled` = 1, per signed-in user | after signing in again |
 | Hide the mobile device panel in Start (Windows 11) | `IsEnabled` = 0 of the Phone Link Start companion, per signed-in user | after signing in again |
 
-The agent checks at every check-in and sets a value back when it differs. Unticking a
-setting leaves the device as it is. Per-user settings reach users who are not signed in
-at the first check-in after they sign in. The device's *Windows settings* tab shows the
-current state of all four, also when they are not enforced. The server only sends the
+With *enforce* the agent checks at every check-in and sets a value back when it
+differs (the alert rule "Policy re-applied" reports when it had to); moving away from
+*enforce* leaves the device as it is. Per-user settings reach users who are not signed in
+at the first check-in after they sign in. The device's *Policies* tab shows the current
+state of all settings, also when they are not managed. The server only sends the
 names of the settings; what they change is part of the agent and cannot be extended from
 the server.
+
+![The Policies tab of a device: state, the policy that applies and the device's own choice](screenshots/device-policies.png)
 
 ## What the agent does not do
 
 - No remote commands, scripts or file transfer.
-- No changes to the system apart from the enforced Windows settings above: update
+- No changes to the system apart from the enforced settings above: update
   searches only read; on Linux package lists
   are not refreshed (the timestamp of the last refresh is reported instead).
 - No collection of user files, browser data or license keys.
