@@ -249,8 +249,10 @@ func demoSettings(host string, now time.Time) []protocol.SettingState {
 	user := host + `\anna`
 	return []protocol.SettingState{
 		{Name: protocol.SettingFastStartupOff, Compliant: ptr(true), Value: "fast startup off", Enforced: true, ChangedAt: now.AddDate(0, 0, -6)},
-		{Name: protocol.SettingFullContextMenu, Compliant: ptr(true), Value: "full menu: " + user, Enforced: true, ChangedAt: now.Add(-40 * time.Minute)},
+		{Name: protocol.SettingFullContextMenu, Compliant: ptr(true), Value: "full menu: " + user, Enforced: true, ChangedAt: now.Add(-40 * time.Minute),
+			Users: []protocol.SettingUser{{User: user, Set: true}}},
 		{Name: protocol.SettingBatteryPercent, NotApplicable: "the device has no battery"},
-		{Name: protocol.SettingStartMobileDeviceOff, Compliant: ptr(false), Value: "panel shown: " + user},
+		{Name: protocol.SettingStartMobileDeviceOff, Compliant: ptr(false), Value: "panel shown: " + user,
+			Users: []protocol.SettingUser{{User: user}}},
 	}
 }

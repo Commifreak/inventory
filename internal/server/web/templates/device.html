@@ -503,31 +503,30 @@
   <h2>Policies</h2>
   <form method="post" action="/devices/{{$d.D.ID}}/policies">
   {{template "csrf" $csrf}}
-  <div class="tablewrap"><table class="compact"><thead><tr><th>Setting</th><th>On this device</th><th>Policy {{template "tip" "The mode that applies to this device and where it comes from: this device's own choice, else its area, else Global (Settings → Policies)."}}</th><th>This device</th></tr></thead><tbody>
-  {{range $d.Policies}}<tr>
+  <div class="tablewrap"><table class="compact policystate"><thead><tr><th>Setting</th><th>Current state</th><th>Policy {{template "tip" "What applies to this device: \"inherit\" follows its area, else Global (Settings → Policies); the other choices apply to this device only. Monitor sets the expected state and reports deviations, enforce also has the agent set it, not managed only shows the state."}}</th></tr></thead><tbody>
+  {{range $d.Policies}}{{$v := .}}<tr>
     <td>{{.Label}} {{template "tip" .Tip}}</td>
-    <td>{{if .State}}{{if .State.NotApplicable}}<span class="badge st-unknown">not applicable</span> <span class="sub">{{.State.NotApplicable}}</span>{{else}}
-      {{if eq .Status "yes"}}<span class="badge st-ok">as required</span>{{else if eq .Status "no"}}<span class="badge st-warning">deviates</span>{{else if eq .Status "unknown"}}<span class="badge st-unknown">unknown</span>{{end}}
-      {{.State.Value}}{{end}}
-      {{if not .State.ChangedAt.IsZero}}<div class="sub">changed by the agent {{fmtTime .State.ChangedAt}}</div>{{end}}
-      {{if .State.Error}}<div class="err-text small">{{.State.Error}}</div>{{end}}
-    {{else}}<span class="muted">not reported – the agent is too old</span>{{end}}
-    {{if .Pending}}<div class="sub">{{.Note}}</div>{{end}}</td>
-    <td>{{if .Effective.Managed}}<span class="badge {{if eq .Effective.Mode "enforce"}}st-info{{else}}st-unknown{{end}}">{{policyModeLabel .Effective.Mode}}</span>
-      <span class="sub">{{if eq .Effective.Source "device"}}this device{{else if eq .Effective.Source "area"}}area {{with $d.Area}}{{.Name}}{{end}}{{else}}Global{{end}}</span>
-      {{if .Waiting}}<div class="sub">enforced from the next check-in</div>{{end}}
-      {{else}}<span class="muted">not managed</span>{{end}}</td>
+    <td>{{if not .State}}<span class="muted">not reported – the agent is too old</span>
+      {{else if .State.NotApplicable}}<span class="badge st-unknown">not applicable</span> <span class="sub">{{.State.NotApplicable}}</span>
+      {{else}}
+        {{range .Chips}}<span class="statechip"><span class="badge {{if $v.Effective.Managed}}{{if .Set}}st-ok{{else}}st-warning{{end}}{{else}}st-neutral{{end}}">{{.Word}}</span>{{with .Who}} <span class="sub">{{.}}</span>{{end}}</span>{{end}}
+        {{if not .Chips}}<span class="muted">{{or .State.Value "unknown"}}</span>{{end}}
+        <div class="sub">{{if eq .Status "yes"}}<span class="st-text-ok">✓ as required</span>{{else if eq .Status "no"}}<span class="st-text-warning">✗ required: {{.SetWord}}</span>{{else if eq .Status "unknown"}}not known yet{{else if not .Effective.Managed}}Windows default: {{.UnsetWord}}{{end}}{{if not .State.ChangedAt.IsZero}} · changed by the agent {{fmtTime .State.ChangedAt}}{{end}}</div>
+        {{if .State.Error}}<div class="err-text small">{{.State.Error}}</div>{{end}}
+        {{if .Pending}}<div class="sub">{{.Note}}</div>{{end}}
+      {{end}}</td>
     <td><select name="p_{{.Name}}" aria-label="Policy for {{.Label}} on this device">
-      <option value="" {{if eq .Override ""}}selected{{end}}>inherit</option>
-      <option value="off" {{if eq .Override "off"}}selected{{end}}>not managed</option>
-      <option value="monitor" {{if eq .Override "monitor"}}selected{{end}}>monitor</option>
-      <option value="enforce" {{if eq .Override "enforce"}}selected{{end}}>enforce</option>
-    </select></td>
+      <option value="" {{if eq .Override ""}}selected{{end}}>inherit · {{if .Inherited.Managed}}{{policyModeLabel .Inherited.Mode}} {{.SetWord}} ({{if eq .Inherited.Source "area"}}area {{with $d.Area}}{{.Name}}{{end}}{{else}}Global{{end}}){{else}}not managed{{end}}</option>
+      <option value="off" {{if eq .Override "off"}}selected{{end}}>not managed – this device</option>
+      <option value="monitor" {{if eq .Override "monitor"}}selected{{end}}>monitor {{.SetWord}} – this device</option>
+      <option value="enforce" {{if eq .Override "enforce"}}selected{{end}}>enforce {{.SetWord}} – this device</option>
+    </select>
+    {{if .Waiting}}<div class="sub">enforced from the next check-in</div>{{end}}</td>
   </tr>{{end}}
   </tbody></table></div>
   <button class="primary">Save</button>
   </form>
-  <p class="hint">The agent reports these settings at every check-in. <b>Monitor</b> sets the expected value and reports deviations; <b>enforce</b> also has the agent set it back whenever it differs; <b>not managed</b> only shows the state. "Inherit" uses the area's policy, else the global one (<a href="/settings/policies">Settings → Policies</a>).</p>
+  <p class="hint">The agent reports these settings at every check-in. Green: as the policy requires; yellow: differs from it; grey: not managed. Policies for all devices or an area are set under <a href="/settings/policies">Settings → Policies</a>.</p>
 </section>
 {{end}}
 

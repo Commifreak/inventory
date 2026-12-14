@@ -18,7 +18,7 @@
     <h2>{{.Label}}</h2>
     <div class="tablewrap"><table class="compact policies"><thead><tr><th>Setting</th><th>Global</th>{{range $d.Areas}}<th>{{.Name}}</th>{{end}}</tr></thead><tbody>
     {{range .Rows}}{{$row := .}}<tr>
-      <td>{{.Label}} {{template "tip" .Tip}}</td>
+      <td>{{.Label}} {{template "tip" .Tip}}<div class="sub">target: {{.SetWord}} · Windows default: {{.UnsetWord}}</div></td>
       <td>{{template "policycell" (dict "C" .Global "Name" .Name "Label" .Label "Global" true "Modes" $d.Modes)}}</td>
       {{range .Areas}}<td>{{template "policycell" (dict "C" . "Name" $row.Name "Label" $row.Label "Global" false "Modes" $d.Modes)}}</td>{{end}}
     </tr>{{end}}

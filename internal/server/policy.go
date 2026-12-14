@@ -1,7 +1,9 @@
 package server
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/commifreak/inventory/internal/protocol"
@@ -12,26 +14,29 @@ import (
 // fixed in the agent (protocol.EnforceableSettings); the server only decides
 // per scope whether a setting is not managed, monitored or enforced.
 type policySetting struct {
-	Name   string
-	OS     string // protocol.OSWindows, …
-	Label  string
-	Target string // the value the policy expects, for messages
-	Tip    string
-	Note   string // when a change takes effect
+	Name    string
+	OS      string // protocol.OSWindows, …
+	Label   string // what the setting is about ("Fast startup")
+	SetWord string // the state a policy expects ("Off")
+	// UnsetWord is the other state, which is also Windows' default ("On").
+	UnsetWord string
+	PerUser   bool // set per signed-in user
+	Tip       string
+	Note      string // when a change takes effect
 }
 
 var policyCatalog = []policySetting{
-	{protocol.SettingFastStartupOff, protocol.OSWindows, "Turn off fast startup", "fast startup off",
-		"With fast startup, Shut down hibernates the Windows kernel instead of ending it: drivers and pending updates are not started fresh and Windows does not measure the boot. Turned off, Shut down really shuts down and the next power on is a cold boot. Restart is not affected either way.",
+	{protocol.SettingFastStartupOff, protocol.OSWindows, "Fast startup", "Off", "On", false,
+		"With fast startup (the Windows default), Shut down hibernates the Windows kernel instead of ending it: drivers and pending updates are not started fresh and Windows does not measure the boot. A policy turns it off, so Shut down really shuts down and the next power on is a cold boot. Restart is not affected either way.",
 		"Takes effect at the next shutdown."},
-	{protocol.SettingFullContextMenu, protocol.OSWindows, "Full right-click menu (Windows 11)", "the full menu for every user",
-		"Windows 11 shows a shortened right-click menu in Explorer and hides the rest behind \"Show more options\". The agent sets a registry value for every signed-in user so the full menu shows right away. Not an official Microsoft setting – a feature update may stop it from working. Windows 10 always shows the full menu.",
+	{protocol.SettingFullContextMenu, protocol.OSWindows, "Right-click menu (Windows 11)", "Full", "Compact", true,
+		"Windows 11 shows a compact right-click menu in Explorer and hides the rest behind \"Show more options\". A policy has the agent set a registry value for every signed-in user so the full menu shows right away. Not an official Microsoft setting – a feature update may stop it from working. Windows 10 always shows the full menu.",
 		"Takes effect when the user signs in again (or Explorer restarts)."},
-	{protocol.SettingBatteryPercent, protocol.OSWindows, "Show the battery percentage (Windows 11)", "the battery percentage shown for every user",
-		"Shows the charge in percent next to the battery icon in the taskbar (Settings → Power & battery, Windows 11 24H2 and later). The agent sets it for every signed-in user. Devices without a battery are not affected.",
+	{protocol.SettingBatteryPercent, protocol.OSWindows, "Battery percentage in the taskbar (Windows 11)", "Shown", "Hidden", true,
+		"The charge in percent next to the battery icon in the taskbar (Settings → Power & battery, Windows 11 24H2 and later; hidden by default). A policy shows it for every signed-in user. Devices without a battery are not affected.",
 		"Takes effect when the user signs in again (or Explorer restarts)."},
-	{protocol.SettingStartMobileDeviceOff, protocol.OSWindows, "Hide the mobile device panel in Start (Windows 11)", "the panel hidden for every user",
-		"Windows 11 shows a linked phone (Phone Link) in the Start menu. The agent turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user.",
+	{protocol.SettingStartMobileDeviceOff, protocol.OSWindows, "Phone panel in Start (Windows 11)", "Hidden", "Shown", true,
+		"Windows 11 shows a linked phone (Phone Link) in the Start menu by default. A policy turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user.",
 		"Takes effect when the user signs in again."},
 }
 
@@ -159,26 +164,99 @@ func compliance(st *protocol.SettingState, eff effectivePolicy) string {
 	return compliantNo
 }
 
+// stateChip is a state shown as a badge, with the users it applies to
+// (per-user settings).
+type stateChip struct {
+	Word string
+	Who  string
+	Set  bool // the policy's target state; false = Windows' default
+}
+
+// shortUser drops the computer or domain part of a user name.
+func shortUser(u string) string {
+	if i := strings.LastIndexByte(u, '\\'); i >= 0 {
+		return u[i+1:]
+	}
+	return u
+}
+
+// stateChips turns a reported state into badges: one for machine-wide
+// settings, one per state with its users for per-user settings.
+func stateChips(ps policySetting, st *protocol.SettingState) []stateChip {
+	if st == nil || st.NotApplicable != "" {
+		return nil
+	}
+	word := func(set bool) string {
+		if set {
+			return ps.SetWord
+		}
+		return ps.UnsetWord
+	}
+	if ps.PerUser && len(st.Users) > 0 {
+		var set, unset []string
+		for _, u := range st.Users {
+			if u.Set {
+				set = append(set, shortUser(u.User))
+			} else {
+				unset = append(unset, shortUser(u.User))
+			}
+		}
+		var out []stateChip
+		if len(set) > 0 {
+			out = append(out, stateChip{Word: ps.SetWord, Who: strings.Join(set, ", "), Set: true})
+		}
+		if len(unset) > 0 {
+			out = append(out, stateChip{Word: ps.UnsetWord, Who: strings.Join(unset, ", ")})
+		}
+		return out
+	}
+	if st.Compliant == nil {
+		return nil
+	}
+	return []stateChip{{Word: word(*st.Compliant), Set: *st.Compliant}}
+}
+
+// deviationText describes a state that differs from the policy's target.
+func deviationText(ps policySetting, st *protocol.SettingState) string {
+	if ps.PerUser && len(st.Users) > 0 {
+		var who []string
+		for _, u := range st.Users {
+			if !u.Set {
+				who = append(who, shortUser(u.User))
+			}
+		}
+		return fmt.Sprintf("%s for %s", ps.UnsetWord, strings.Join(who, ", "))
+	}
+	if st.Value != "" && ps.PerUser {
+		return st.Value // older agents
+	}
+	return ps.UnsetWord
+}
+
 // policyView is a row of the device's Policies tab.
 type policyView struct {
 	policySetting
 	State     *protocol.SettingState // nil: the agent did not report it
+	Chips     []stateChip
 	Effective effectivePolicy
-	Override  string // the device's own mode, "" = inherit
-	Status    string // compliant* (only for managed settings)
-	Waiting   bool   // enforced, the agent has not picked it up yet
-	Pending   bool   // changed by the agent since the last start
+	Inherited effectivePolicy // what applies without the device's own choice
+	Override  string          // the device's own mode, "" = inherit
+	Status    string          // compliant* (only for managed settings)
+	Waiting   bool            // enforced, the agent has not picked it up yet
+	Pending   bool            // changed by the agent since the last start
 }
 
 // policyViews combines policies and the reported state for a device.
 func policyViews(d *store.Device, all []store.Policy, diag *store.AgentDiagnostics, boot time.Time) []policyView {
 	eff := effectivePolicies(all, d.AreaID, d.ID)
+	inherited := effectivePolicies(all, d.AreaID, "")
 	var out []policyView
 	for _, p := range policyCatalog {
 		if p.OS != d.OS {
 			continue
 		}
-		v := policyView{policySetting: p, State: settingState(diag, p.Name), Effective: eff[p.Name]}
+		v := policyView{policySetting: p, State: settingState(diag, p.Name), Effective: eff[p.Name], Inherited: inherited[p.Name]}
+		v.Chips = stateChips(p, v.State)
 		for _, pol := range all {
 			if pol.DeviceID == d.ID && pol.Setting == p.Name {
 				v.Override = pol.Mode

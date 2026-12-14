@@ -158,9 +158,9 @@ func (w *webUI) handlePoliciesSave(rw http.ResponseWriter, r *http.Request) {
 			if to == "inherit" {
 				to = "not managed"
 			}
-			w.s.store.Audit(ctx, actor(r), "policy.changed", fmt.Sprintf("Global: %s: %s → %s", ps.Label, from, to))
+			w.s.store.Audit(ctx, actor(r), "policy.changed", fmt.Sprintf("Global: %s (%s): %s → %s", ps.Label, ps.SetWord, from, to))
 		} else {
-			w.s.auditArea(r, areaID, "policy.changed", fmt.Sprintf("%s: %s: %s → %s", areaName, ps.Label, from, to))
+			w.s.auditArea(r, areaID, "policy.changed", fmt.Sprintf("%s: %s (%s): %s → %s", areaName, ps.Label, ps.SetWord, from, to))
 		}
 		return nil
 	}
@@ -217,7 +217,7 @@ func (w *webUI) handleDevicePolicies(rw http.ResponseWriter, r *http.Request) {
 			redirectError(rw, r, back, err.Error())
 			return
 		}
-		w.s.auditArea(r, d.AreaID, "device.policy", fmt.Sprintf("%s: %s: %s → %s", d.Name(), ps.Label, policyModeLabel(cur), policyModeLabel(v[0])))
+		w.s.auditArea(r, d.AreaID, "device.policy", fmt.Sprintf("%s: %s (%s): %s → %s", d.Name(), ps.Label, ps.SetWord, policyModeLabel(cur), policyModeLabel(v[0])))
 	}
 	w.s.kickAlerts(d.ID)
 	redirectFlash(rw, r, back, "Policies of this device saved. The agent picks them up at its next check-in.")

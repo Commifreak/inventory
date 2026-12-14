@@ -103,6 +103,7 @@ func perUser(st *protocol.SettingState, enforce, classes bool, target, other str
 		users[user] = ok
 	}
 	st.Value, st.Compliant = userSummary(users, target, other)
+	st.Users = settingUsers(users)
 	if len(errs) > 0 {
 		st.Error = "cannot change the setting for " + strings.Join(errs, "; ")
 	}

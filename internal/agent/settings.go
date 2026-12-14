@@ -63,6 +63,16 @@ func userSummary(users map[string]bool, target, other string) (string, *bool) {
 	return strings.Join(parts, " · "), ptrTo(len(not) == 0)
 }
 
+// settingUsers lists the users of a per-user setting, sorted by name.
+func settingUsers(users map[string]bool) []protocol.SettingUser {
+	out := make([]protocol.SettingUser, 0, len(users))
+	for u, set := range users {
+		out = append(out, protocol.SettingUser{User: u, Set: set})
+	}
+	slices.SortFunc(out, func(a, b protocol.SettingUser) int { return strings.Compare(a.User, b.User) })
+	return out
+}
+
 // ReadSettings returns the state of the enforceable settings without
 // changing anything ("inventory-agent settings").
 func ReadSettings() []protocol.SettingState {
