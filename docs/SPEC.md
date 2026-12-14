@@ -130,7 +130,8 @@ software 12 h, autostart 12 h, events 4 h.
 - **Security:** Defender (state, passive mode, signature age, tamper protection);
   Secure Boot with presence of the 2023 certificates (Windows UEFI CA 2023,
   Microsoft UEFI CA 2023, Option ROM CA 2023, KEK 2K CA 2023) and Windows
-  servicing status; TPM; fwupd Host Security ID (Linux: HSI level, runtime issue, the checks behind it; fwupd 2.x has no
+  servicing status (no db variable at all – keys cleared, setup mode – is shown as
+  "no Secure Boot keys", not as an error); TPM; fwupd Host Security ID (Linux: HSI level, runtime issue, the checks behind it; fwupd 2.x has no
   HostSecurityId in its JSON – the level is computed like fwupd does: all checks of a level and the
   lower ones pass; "!" when a runtime check fails); activation; BitLocker/LUKS/FileVault; battery health.
 - **SMART:** smartctl (embedded on Windows, system package on Linux, Homebrew on
