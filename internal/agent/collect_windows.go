@@ -511,6 +511,12 @@ func windowsSecureBoot() *protocol.SecureBootInfo {
 	sb.Supported = true
 	sb.Enabled = v == 1
 	sb.ServicingStatus = regString(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing`, "UEFICA2023Status")
+	// 0: Windows UEFI CA 2023 not in db, 1: in db, 2: in db and Windows starts
+	// from the boot manager signed with it.
+	if c, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing`, "WindowsUEFICA2023Capable"); ok {
+		bm := c == 2
+		sb.BootManager2023 = &bm
+	}
 	if err := enablePrivilege("SeSystemEnvironmentPrivilege"); err != nil {
 		sb.Error = "cannot read UEFI variables: " + err.Error()
 		return sb

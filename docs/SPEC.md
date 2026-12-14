@@ -130,7 +130,9 @@ software 12 h, autostart 12 h, events 4 h.
   administrators).
 - **Security:** Defender (state, passive mode, signature age, tamper protection);
   Secure Boot with presence of the 2023 certificates (Windows UEFI CA 2023,
-  Microsoft UEFI CA 2023, Option ROM CA 2023, KEK 2K CA 2023) and Windows
+  Microsoft UEFI CA 2023, Option ROM CA 2023, KEK 2K CA 2023), whether Windows starts
+  from the boot manager signed with Windows UEFI CA 2023 (`WindowsUEFICA2023Capable` = 2;
+  Microsoft calls it informational, so it complements the status) and Windows
   servicing status (no db variable at all – keys cleared, setup mode – is shown as
   "no Secure Boot keys", not as an error); TPM; fwupd Host Security ID (Linux: HSI level, runtime issue, the checks behind it; fwupd 2.x has no
   HostSecurityId in its JSON – the level is computed like fwupd does: all checks of a level and the
@@ -211,9 +213,10 @@ cached in DATA_DIR/eol, no built-in table), Office/Visio/Project (perpetual rele
 (detected from the software inventory; endoflife.date "office";
 Microsoft 365 Apps excluded; the UI warns when endoflife.date could not
 be reached for 3 days), Defender off, Defender signatures old, Secure Boot
-2023 certificate update incomplete (Windows UEFI CA 2023 missing in db, or present
-while the Windows servicing status is not "Updated" – the certificates can come
-from the firmware defaults while the boot manager is still the 2011-signed one), not activated, system drive not encrypted (off by
+2023 certificate update incomplete (Windows UEFI CA 2023 missing in db; present but
+Windows still starts the 2011-signed boot manager – the certificates can come from
+the firmware defaults; 2023 boot manager but KEK 2023 missing; without boot manager
+information: servicing status not "Updated"), not activated, system drive not encrypted (off by
 default), battery worn (off by default), bluescreen, disk errors, OOM,
 undervoltage (Raspberry Pi; kernel events or undervoltage present right now),
 no active antivirus / third-party antivirus outdated (Windows Security Center),

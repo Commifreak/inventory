@@ -62,6 +62,7 @@ jobs:
           $sec = $r.sections.system.data.security
           "antivirus:"; $sec.antivirus | Format-Table name, enabled, up_to_date, defender | Out-String
           "firewall:"; $sec.firewall | Format-Table name, enabled, active | Out-String
+          "secure boot: $($sec.secure_boot | ConvertTo-Json -Compress)"
           "defender exclusions: $($sec.defender.exclusions -join ', ') / detections: $(@($sec.defender.detections).Count)"
           "time sync: $($r.sections.system.data.os.time_sync | ConvertTo-Json -Compress)"
           "boot: $($r.sections.system.data.boot | ConvertTo-Json -Compress -Depth 4)"

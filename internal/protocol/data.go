@@ -330,6 +330,10 @@ type SecureBootInfo struct {
 	KEKHas2023               *bool `json:"kek_2023,omitempty"`
 	// Windows servicing status (UEFICA2023Status), e.g. "Updated", "InProgress", "NotStarted".
 	ServicingStatus string `json:"servicing_status,omitempty"`
+	// BootManager2023: Windows starts from the boot manager signed with
+	// Windows UEFI CA 2023 (WindowsUEFICA2023Capable = 2); false while it is
+	// still the 2011-signed one. Nil when Windows does not report it.
+	BootManager2023 *bool `json:"boot_manager_2023,omitempty"`
 	// NoKeys: the firmware has no Secure Boot keys (no db variable, e.g. in
 	// setup mode after the keys were cleared) – nothing to check.
 	NoKeys bool   `json:"no_keys,omitempty"`

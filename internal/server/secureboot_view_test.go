@@ -43,20 +43,25 @@ func TestSecureBootNoKeys(t *testing.T) {
 	}
 }
 
-// TestSecureBootServicing: certificates present but the Windows update not
-// finished (boot manager not replaced) is reported; "Updated" is fine.
+// TestSecureBootServicing: certificates present but the boot manager not
+// replaced is reported (for sure with WindowsUEFICA2023Capable, otherwise
+// from the servicing status); a replaced boot manager is fine.
 func TestSecureBootServicing(t *testing.T) {
 	yes, no := true, false
 	for _, c := range []struct {
-		db     *bool
-		status string
-		want   string // part of the alert message, "" = no alert
+		db, bm, kek *bool
+		status      string
+		want        string // part of the alert message, "" = no alert
+		page        string // part of the device page
 	}{
-		{&no, "NotStarted", "is missing in the UEFI db"},
-		{&yes, "NotStarted", "has not finished the Secure Boot update (servicing status: NotStarted)"},
-		{&yes, "InProgress", "waits for a restart"},
-		{&yes, "Updated", ""},
-		{&yes, "", ""}, // older Windows without the servicing value
+		{&no, &no, nil, "NotStarted", "is missing in the UEFI db", "2011 certificate (expired)"},
+		{&yes, &no, nil, "NotStarted", "still starts with the boot manager signed with the expired 2011 certificate. Servicing status: NotStarted.", "2011 certificate (expired)"},
+		{&yes, &no, nil, "InProgress", "waits for a restart", ""},
+		{&yes, &yes, &yes, "NotStarted", "", "2023 certificate"}, // status lags behind
+		{&yes, &yes, &no, "Updated", "'KEK CA 2023' is missing", ""},
+		{&yes, nil, nil, "NotStarted", "probably still signed with the expired 2011 certificate", ""},
+		{&yes, nil, nil, "Updated", "", ""},
+		{&yes, nil, nil, "", "", ""}, // older Windows without the servicing values
 	} {
 		s, ts, _ := newTestServer(t)
 		ctx := context.Background()
@@ -65,7 +70,7 @@ func TestSecureBootServicing(t *testing.T) {
 		rep := sampleReport(time.Now())
 		sec := rep.Sections[protocol.CollectSystem]
 		si := sec.Data.(protocol.SystemInfo)
-		si.Security.SecureBoot = &protocol.SecureBootInfo{Supported: true, Enabled: true, DBHasWindowsUEFICA2023: c.db, ServicingStatus: c.status}
+		si.Security.SecureBoot = &protocol.SecureBootInfo{Supported: true, Enabled: true, DBHasWindowsUEFICA2023: c.db, BootManager2023: c.bm, KEKHas2023: c.kek, ServicingStatus: c.status}
 		sec.Data = si
 		rep.Sections[protocol.CollectSystem] = sec
 		postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, rep, nil)
@@ -78,7 +83,15 @@ func TestSecureBootServicing(t *testing.T) {
 			}
 		}
 		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
-			t.Errorf("db=%v status=%q: alert %q, want %q", *c.db, c.status, got, c.want)
+			t.Errorf("db=%v bm=%v status=%q: alert %q, want %q", c.db, c.bm, c.status, got, c.want)
+		}
+		if c.page != "" {
+			admin, _ := s.store.UserByName(ctx, "admin")
+			_ = s.store.SetPassword(ctx, admin.ID, admin.PasswordHash, false)
+			adm, _ := login(t, ts, "admin", "initial-password-1")
+			if _, p := adm.get("/devices/" + er.DeviceID); !strings.Contains(p, "Boot manager") || !strings.Contains(p, c.page) {
+				t.Errorf("bm=%v: device page lacks %q", c.bm, c.page)
+			}
 		}
 	}
 }
