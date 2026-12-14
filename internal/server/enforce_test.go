@@ -155,6 +155,12 @@ func TestPolicies(t *testing.T) {
 			t.Errorf("device policies tab lacks %q", want)
 		}
 	}
+	// Just switched to enforce, the agent has not applied it yet.
+	adm.post("/devices/"+win.DeviceID+"/policies", url.Values{"p_" + protocol.SettingStartMobileDeviceOff: {store.PolicyEnforce}})
+	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now), panel)
+	if _, p := adm.get("/devices/" + win.DeviceID + "?tab=policies"); !strings.Contains(p, "the agent changes it at its next check-in") || strings.Contains(p, "not known yet") {
+		t.Error("pending enforcement not shown as such")
+	}
 	if _, p := adm.get("/devices/" + lin.DeviceID); strings.Contains(p, "?tab=policies") {
 		t.Error("linux device has a Policies tab")
 	}
