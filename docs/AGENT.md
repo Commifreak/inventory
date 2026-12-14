@@ -157,6 +157,12 @@ new version does not come up and check in, the previous binary is restored.
   and the latest warnings/errors of the agent (last 30 days, also those logged
   while the server was unreachable; sent with the next check-in). The raw data
   export contains them too.
+- *Raw data*: a device's *Raw data* tab downloads everything the server knows
+  about it as JSON (collected data, events of the last 90 days, agent
+  diagnostics). Below the device list, *Raw data of all devices (ZIP)* – or the
+  bulk action *Download raw data (ZIP)* for selected devices – bundles one such
+  file per device, e.g. to check all clients at once; area admins get only the
+  devices of their areas. Exports are recorded in the audit log.
 - *Device does not appear*: check `inventory-agent status` and the log. The
   client needs outbound HTTPS to the server URL (no inbound ports), directly or
   through the system proxy (see *Proxy*).

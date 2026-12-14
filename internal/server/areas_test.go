@@ -189,6 +189,16 @@ func TestAreaIsolation(t *testing.T) {
 	if b, _ := s.store.DeviceByID(ctx, devB.DeviceID); b.CollectNow == "" {
 		t.Error("bulk action not applied to bob's device")
 	}
+	// Raw data exports contain only bob's devices (PC-BRAVO and the PC-ALPHA
+	// re-enrolled in area B).
+	_, zipAll := bob.get("/devices/raw.zip")
+	_, zipSel := bob.post("/devices/bulk", url.Values{"ids": {devA.DeviceID, devB.DeviceID}, "action": {"raw"}})
+	for name, z := range map[string]string{"all": zipAll, "selected": zipSel} {
+		files := strings.Join(unzipNames(t, z), " ")
+		if !strings.Contains(files, devB.DeviceID) || strings.Contains(files, devA.DeviceID) || (name == "all") != strings.Contains(files, dup.DeviceID) {
+			t.Errorf("raw ZIP (%s) for bob: %v", name, files)
+		}
+	}
 	// Own device works.
 	if code, p := bob.get("/devices/" + devB.DeviceID + "?tab=agent"); code != 200 || strings.Contains(p, `action="/devices/`+devB.DeviceID+`/area"`) {
 		t.Errorf("own device page: %d (area admins must not get the move form)", code)
