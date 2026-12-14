@@ -118,7 +118,7 @@ var RuleCatalog = []RuleDef{
 		DefaultEnabled: true, DefaultSeverity: SevWarning},
 	{ID: "malware_active", Group: "Security", Title: "Malware not removed", Description: "Microsoft Defender detected a threat within the given time that was not removed, quarantined or blocked (e.g. allowed or removal failed).",
 		DefaultEnabled: true, DefaultSeverity: SevCritical, Params: []ParamDef{{"days", "Within", "days", 30}}},
-	{ID: "secureboot_certs", Group: "Security", Title: "Secure Boot 2023 certificates missing", Description: "Secure Boot is enabled but the 'Windows UEFI CA 2023' certificate is not in the UEFI db.",
+	{ID: "secureboot_certs", Group: "Security", Title: "Secure Boot 2023 certificate update incomplete", Description: "Secure Boot is enabled but the 'Windows UEFI CA 2023' certificate is not in the UEFI db, or it is there but Windows has not finished its update (servicing status not 'Updated' – usually the boot manager is still signed with the expired 2011 certificate).",
 		DefaultEnabled: true, DefaultSeverity: SevWarning},
 	{ID: "not_activated", Group: "Security", Title: "Windows not activated", Description: "Windows reports no valid license.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning},
@@ -485,12 +485,23 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		}
 		if rc, on := rule("secureboot_certs"); on {
 			ev.ok("secureboot_certs")
-			if sb := sec.SecureBoot; sb != nil && sb.Enabled && sb.DBHasWindowsUEFICA2023 != nil && !*sb.DBHasWindowsUEFICA2023 {
-				msg := "Secure Boot is enabled but 'Windows UEFI CA 2023' is missing in the UEFI db."
-				if sb.ServicingStatus != "" {
-					msg += " Servicing status: " + sb.ServicingStatus + "."
+			if sb := sec.SecureBoot; sb != nil && sb.Enabled && sb.DBHasWindowsUEFICA2023 != nil {
+				switch {
+				case !*sb.DBHasWindowsUEFICA2023:
+					msg := "Secure Boot is enabled but 'Windows UEFI CA 2023' is missing in the UEFI db."
+					if sb.ServicingStatus != "" {
+						msg += " Servicing status: " + sb.ServicingStatus + "."
+					}
+					ev.add(rc, "secureboot_certs", "", "%s", msg)
+				case sb.ServicingStatus != "" && sb.ServicingStatus != "Updated":
+					// The certificates can come from the firmware defaults while
+					// Windows has not replaced the boot manager yet.
+					msg := "The 2023 certificates are in the UEFI db, but Windows has not finished the Secure Boot update (servicing status: " + sb.ServicingStatus + ") – the boot manager is probably still signed with the expired 2011 certificate."
+					if sb.ServicingStatus == "InProgress" {
+						msg += " Usually it waits for a restart."
+					}
+					ev.add(rc, "secureboot_certs", "", "%s", msg)
 				}
-				ev.add(rc, "secureboot_certs", "", "%s", msg)
 			}
 		}
 		if rc, on := rule("not_activated"); on {

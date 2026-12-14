@@ -42,3 +42,43 @@ func TestSecureBootNoKeys(t *testing.T) {
 		t.Error("secureboot_certs alert without keys")
 	}
 }
+
+// TestSecureBootServicing: certificates present but the Windows update not
+// finished (boot manager not replaced) is reported; "Updated" is fine.
+func TestSecureBootServicing(t *testing.T) {
+	yes, no := true, false
+	for _, c := range []struct {
+		db     *bool
+		status string
+		want   string // part of the alert message, "" = no alert
+	}{
+		{&no, "NotStarted", "is missing in the UEFI db"},
+		{&yes, "NotStarted", "has not finished the Secure Boot update (servicing status: NotStarted)"},
+		{&yes, "InProgress", "waits for a restart"},
+		{&yes, "Updated", ""},
+		{&yes, "", ""}, // older Windows without the servicing value
+	} {
+		s, ts, _ := newTestServer(t)
+		ctx := context.Background()
+		toks, _ := s.store.ListTokens(ctx)
+		er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC", OS: "windows", Arch: "amd64", HardwareID: "HW"})
+		rep := sampleReport(time.Now())
+		sec := rep.Sections[protocol.CollectSystem]
+		si := sec.Data.(protocol.SystemInfo)
+		si.Security.SecureBoot = &protocol.SecureBootInfo{Supported: true, Enabled: true, DBHasWindowsUEFICA2023: c.db, ServicingStatus: c.status}
+		sec.Data = si
+		rep.Sections[protocol.CollectSystem] = sec
+		postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, rep, nil)
+		s.runAlerts(ctx, nil)
+		open, _ := s.store.OpenAlertsForDevice(ctx, er.DeviceID)
+		got := ""
+		for _, a := range open {
+			if a.Rule == "secureboot_certs" {
+				got = a.Message
+			}
+		}
+		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("db=%v status=%q: alert %q, want %q", *c.db, c.status, got, c.want)
+		}
+	}
+}

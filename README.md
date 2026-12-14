@@ -33,8 +33,8 @@ status, software inventory and e-mail alerts, in one Docker container.
 
 Alerts (SMTP) are rule based and configurable in the UI, per rule and per device:
 SMART failures, thresholds and growing error counters, low disk space, failed or long
-pending updates, pending reboots, end of support, Defender off, missing Secure Boot
-certificates, degraded RAID arrays, firmware updates, bluescreens and graphics driver
+pending updates, pending reboots, end of support, Defender off, incomplete Secure Boot
+certificate update, degraded RAID arrays, firmware updates, bluescreens and graphics driver
 crashes, disk errors, devices offline, newly enrolled devices, new administrators,
 autostart entries or Defender exclusions, newly installed software, settings that differ
 from their policy and more.

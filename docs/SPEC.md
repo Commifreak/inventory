@@ -211,7 +211,9 @@ cached in DATA_DIR/eol, no built-in table), Office/Visio/Project (perpetual rele
 (detected from the software inventory; endoflife.date "office";
 Microsoft 365 Apps excluded; the UI warns when endoflife.date could not
 be reached for 3 days), Defender off, Defender signatures old, Secure Boot
-2023 certificates missing, not activated, system drive not encrypted (off by
+2023 certificate update incomplete (Windows UEFI CA 2023 missing in db, or present
+while the Windows servicing status is not "Updated" – the certificates can come
+from the firmware defaults while the boot manager is still the 2011-signed one), not activated, system drive not encrypted (off by
 default), battery worn (off by default), bluescreen, disk errors, OOM,
 undervoltage (Raspberry Pi; kernel events or undervoltage present right now),
 no active antivirus / third-party antivirus outdated (Windows Security Center),
