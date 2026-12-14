@@ -35,3 +35,18 @@ func TestSectionMetas(t *testing.T) {
 		t.Errorf("pending: %+v", s)
 	}
 }
+
+func TestHumanDuration(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		30 * time.Second: "less than a minute",
+		time.Minute:      "1 minute",
+		15 * time.Minute: "15 minutes",
+		time.Hour:        "1 hour",
+		47 * time.Hour:   "47 hours",
+		48 * time.Hour:   "2 days",
+	} {
+		if got := humanDuration(d); got != want {
+			t.Errorf("humanDuration(%v) = %q, want %q", d, got, want)
+		}
+	}
+}

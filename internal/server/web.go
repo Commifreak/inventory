@@ -198,6 +198,7 @@ func newWebUI(s *Server) (*webUI, error) {
 type page struct {
 	Title    string
 	Nav      string
+	Wide     bool // the page uses more of large screens (wide tables)
 	User     *store.User
 	CSRF     string
 	Flash    string

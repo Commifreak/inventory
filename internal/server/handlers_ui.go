@@ -293,7 +293,7 @@ func (w *webUI) handleDashboard(rw http.ResponseWriter, r *http.Request) {
 		sortBy = "status"
 	}
 	sortRows(rows, sortBy)
-	w.render(rw, r, "dashboard", page{Title: "Devices", Nav: "devices", Data: map[string]any{
+	w.render(rw, r, "dashboard", page{Title: "Devices", Nav: "devices", Wide: true, Data: map[string]any{
 		"Rows": rows, "Counts": counts, "Q": r.URL.Query().Get("q"), "Problems": problems, "Sort": sortBy, "Area": areaFilter,
 		"OpenAlerts": len(alerts), "Versions": s.agents.Versions(),
 	}})

@@ -43,7 +43,7 @@
   </details>
 </header>
 {{end}}
-<main class="{{if not .User}}narrow{{end}}">
+<main class="{{if not .User}}narrow{{else if .Wide}}wide{{end}}">
   {{if .User}}
   <section class="installhint" id="installhint" hidden>
     <span><b>Install as app:</b>
