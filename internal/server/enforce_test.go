@@ -81,7 +81,7 @@ func TestPolicies(t *testing.T) {
 	}
 	audit, _ := s.store.ListAudit(ctx, 20, true, nil)
 	if !slices.ContainsFunc(audit, func(a store.AuditEntry) bool {
-		return a.Action == "policy.changed" && strings.Contains(a.Details, "Global: Turn off fast startup: not managed → monitor")
+		return a.Action == "policy.changed" && strings.Contains(a.Details, "Global: Fast startup (Off): not managed → monitor")
 	}) {
 		t.Error("global policy change not audited")
 	}
@@ -119,20 +119,20 @@ func TestPolicies(t *testing.T) {
 	ok := func(name string, changed time.Time) protocol.SettingState {
 		return protocol.SettingState{Name: name, Compliant: ptr(true), Value: "fine", Enforced: name == protocol.SettingFastStartupOff, ChangedAt: changed}
 	}
-	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now.Add(-time.Hour)),
-		protocol.SettingState{Name: protocol.SettingStartMobileDeviceOff, Compliant: ptr(false), Value: "panel shown: PC\\anna"})
-	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now),
-		protocol.SettingState{Name: protocol.SettingStartMobileDeviceOff, Compliant: ptr(false), Value: "panel shown: PC\\anna"})
+	panel := protocol.SettingState{Name: protocol.SettingStartMobileDeviceOff, Compliant: ptr(false), Value: "panel shown: PC\\anna",
+		Users: []protocol.SettingUser{{User: "PC\\anna"}, {User: "PC\\ben", Set: true}}}
+	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now.Add(-time.Hour)), panel)
+	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now), panel)
 	s.runAlerts(ctx, nil)
 	open, _ := s.store.OpenAlertsForDevice(ctx, win.DeviceID)
 	got := map[string]string{}
 	for _, a := range open {
 		got[a.Rule+"/"+a.Subject] = a.Message
 	}
-	if m := got["policy_deviation/"+protocol.SettingStartMobileDeviceOff]; !strings.Contains(m, "panel shown: PC\\anna – the policy (monitor) expects the panel hidden") {
+	if m := got["policy_deviation/"+protocol.SettingStartMobileDeviceOff]; !strings.Contains(m, "Phone panel in Start (Windows 11) is Shown for anna – the policy (monitor) expects Hidden.") {
 		t.Errorf("deviation alert: %q (%v)", m, got)
 	}
-	if m := got["policy_reapplied/"]; !strings.Contains(m, "Policy re-applied: Turn off fast startup") {
+	if m := got["policy_reapplied/"]; !strings.Contains(m, "Policy re-applied: Fast startup – it had been changed back (or a new user signed in); the agent set it to Off again.") {
 		t.Errorf("re-applied alert: %q (%v)", m, got)
 	}
 	// Unknown state (nobody signed in) keeps the open alert.
@@ -150,7 +150,7 @@ func TestPolicies(t *testing.T) {
 
 	// Pages.
 	_, p := adm.get("/devices/" + win.DeviceID + "?tab=policies")
-	for _, want := range []string{"as required", "area Default", "this device", "not reported – the agent is too old", `name="p_` + protocol.SettingStartMobileDeviceOff + `"`} {
+	for _, want := range []string{"✓ as required", "inherit · enforce Off (area Default)", "monitor Hidden – this device", "not reported – the agent is too old", `name="p_` + protocol.SettingStartMobileDeviceOff + `"`} {
 		if !strings.Contains(p, want) {
 			t.Errorf("device policies tab lacks %q", want)
 		}

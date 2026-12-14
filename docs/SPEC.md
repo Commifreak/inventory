@@ -320,7 +320,12 @@ step of 1: no reminders, a mail on every further increase while the alert is ope
   it differs. Moving away from *enforce* leaves the devices as they are (no
   restore).
 - The agent reports the state of all settings at every check-in (also when not
-  managed; in the agent diagnostics) with the time it last changed one.
+  managed; in the agent diagnostics) with the time it last changed one; per-user
+  settings list each signed-in user with whether they have the target state. The UI
+  names each setting by its subject with two fixed state words (target / Windows
+  default, e.g. Fast startup Off / On, Right-click menu Full / Compact) and shows the
+  state as badges (green as required, yellow deviating, grey not managed); the device's
+  policy choice is one select that also shows what "inherit" resolves to.
   `inventory-agent settings` prints the state locally.
 - Alerts: `policy_deviation` (on by default) for monitored or enforced settings
   that are not at the target value (enforce: the agent could not set it; an

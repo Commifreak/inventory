@@ -45,6 +45,8 @@ code { background: var(--surface-2); padding: .05rem .3rem; border-radius: 4px; 
 .st-text-ok { color: var(--ok); }
 table.policies select { width: auto; min-width: 9rem; margin: 0; }
 details.deviating summary { cursor: pointer; }
+.statechip { display: inline-block; margin: 0 .6rem .2rem 0; }
+table.policystate select { width: auto; max-width: 100%; margin: 0; }
 
 header.top { display: flex; align-items: center; gap: 1.5rem; padding: .6rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .brand { font-weight: 650; color: var(--text); display: flex; align-items: center; gap: .5rem; }
@@ -106,6 +108,7 @@ td.actions { white-space: nowrap; }
 .st-critical { background: var(--crit-bg); color: var(--crit); }
 .st-info { background: var(--info-bg); color: var(--info); }
 .st-unknown { background: var(--neutral-bg); color: var(--muted); }
+.st-neutral { background: var(--neutral-bg); color: var(--text); }
 .dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: var(--muted); vertical-align: middle; }
 .on-online { background: var(--ok); }
 .on-stale { background: var(--warn); }

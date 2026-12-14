@@ -14,3 +14,10 @@ func TestUserSummary(t *testing.T) {
 		t.Errorf("all full: %v", c)
 	}
 }
+
+func TestSettingUsers(t *testing.T) {
+	got := settingUsers(map[string]bool{`PC\\Bob`: false, `PC\\Anna`: true})
+	if len(got) != 2 || got[0].User != `PC\\Anna` || !got[0].Set || got[1].Set {
+		t.Errorf("users: %+v", got)
+	}
+}

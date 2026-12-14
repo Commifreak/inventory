@@ -101,8 +101,12 @@ type SettingState struct {
 	// Compliant: the device has the setting's target value; nil when it
 	// cannot be told (no user signed in) or does not apply.
 	Compliant *bool `json:"compliant,omitempty"`
-	// Value describes the current value, e.g. "on" or per user.
+	// Value describes the current value, e.g. "on" or per user (text for
+	// older servers; the UI uses Compliant and Users).
 	Value string `json:"value,omitempty"`
+	// Users: per-user settings, whether each signed-in user has the target
+	// value (absent from older agents).
+	Users []SettingUser `json:"users,omitempty"`
 	// NotApplicable explains why the setting does not apply to the device.
 	NotApplicable string `json:"not_applicable,omitempty"`
 	// Enforced: the agent enforces the setting (area policy).
@@ -110,6 +114,12 @@ type SettingState struct {
 	// ChangedAt is when the agent last changed the setting.
 	ChangedAt time.Time `json:"changed_at,omitzero"`
 	Error     string    `json:"error,omitempty"`
+}
+
+// SettingUser is the state of a per-user setting for one signed-in user.
+type SettingUser struct {
+	User string `json:"user"`
+	Set  bool   `json:"set"` // has the setting's target value
 }
 
 // AgentLogEntry is a warning or error logged by the agent.

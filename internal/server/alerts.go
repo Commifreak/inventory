@@ -683,9 +683,9 @@ func (s *Server) evalPolicies(ctx context.Context, ev *evaluation, rc RuleConfig
 		switch compliance(st, e) {
 		case compliantNo:
 			if e.Mode == store.PolicyEnforce {
-				ev.add(rc, "policy_deviation", ps.Name, "%s: %s – the policy enforces %s, but the agent could not set it: %s", ps.Label, st.Value, ps.Target, cmp.Or(st.Error, "unknown error"))
+				ev.add(rc, "policy_deviation", ps.Name, "%s is %s – the policy enforces %s, but the agent could not set it: %s", ps.Label, deviationText(ps, st), ps.SetWord, cmp.Or(st.Error, "unknown error"))
 			} else {
-				ev.add(rc, "policy_deviation", ps.Name, "%s: %s – the policy (monitor) expects %s.", ps.Label, st.Value, ps.Target)
+				ev.add(rc, "policy_deviation", ps.Name, "%s is %s – the policy (monitor) expects %s.", ps.Label, deviationText(ps, st), ps.SetWord)
 			}
 		case compliantUnknown:
 			if open == nil {
@@ -722,7 +722,7 @@ func (s *Server) policyEvents(ctx context.Context, d *store.Device, prev *store.
 		if !ok {
 			continue
 		}
-		msg := fmt.Sprintf("Policy re-applied: %s – it had been changed back (or a new user signed in); the agent set it again: %s", ps.Label, st.Value)
+		msg := fmt.Sprintf("Policy re-applied: %s – it had been changed back (or a new user signed in); the agent set it to %s again.", ps.Label, ps.SetWord)
 		if _, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: d.ID, Key: fmt.Sprintf("policy|%s|%d", st.Name, st.ChangedAt.Unix()), Kind: protocol.EventPolicyReapplied,
 			Time: st.ChangedAt, Source: "inventory", Message: truncate(msg, 4000), ReceivedAt: now}); err != nil {
 			s.log.Error("policy event", "device", d.ID, "err", err)
