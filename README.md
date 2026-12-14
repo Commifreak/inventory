@@ -26,7 +26,7 @@ status, software inventory and e-mail alerts, in one Docker container.
 | System | OS and build, end of support, hardware (memory modules, slots, storage controllers, graphics cards and drivers), volumes, network (IPs, gateway, DNS, Wi-Fi), time servers, boot duration and what slowed it down, last logons and administrators |
 | Firmware | Linux (fwupd): devices, available and failed firmware updates, platform security (HSI) |
 | Software RAID | Linux md arrays: state, rebuilds, last scrub, mismatches, read errors and bad blocks |
-| Security | Defender (incl. passive mode), Secure Boot and the 2023 UEFI CA certificates, TPM, activation, BitLocker / LUKS / FileVault, battery health |
+| Security | Defender (incl. passive mode), Secure Boot, the 2023 UEFI CA certificates and the boot manager they sign, TPM, activation, BitLocker / LUKS / FileVault, battery health |
 | Autostart | Run keys, startup folders, scheduled tasks, services · systemd, cron @reboot, XDG · launchd |
 | Events | Bluescreens / kernel panics, graphics driver crashes, disk and SD card errors, out-of-memory kills, Raspberry Pi undervoltage |
 | Policies | State of the settings policies can monitor or enforce (see above), with the policy that applies |
