@@ -153,6 +153,13 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   of it no longer working, read the Windows CI log (`settings:` line, `TestEnforceSettings`) and
   ask the maintainer for a raw export / the device's "Policies" tab of a current client.
   Mention the result to the maintainer; fix in a PR if needed.
+- Secure Boot (`windowsSecureBoot` in `internal/agent/collect_windows.go`, rule `secureboot_certs`):
+  every now and then and before each release, check Microsoft's Secure Boot certificate
+  guidance (KB5062710 and the articles it links) for news: new certificates in db/KEK,
+  the DBX revocation of "Windows Production PCA 2011" (announced without a date, irreversible),
+  SVN updates, new `UEFICA2023Status` values or registry/event IDs (TPM-WMI 1795–1808).
+  Compare with what the agent reads and what the rule and the Security card show; ask the
+  maintainer for a raw export of a current client. Mention the result; fix in a PR if needed.
 
 ## Releases
 
