@@ -31,7 +31,7 @@ status, software inventory and e-mail alerts, in one Docker container.
 | Events | Bluescreens / kernel panics, graphics driver crashes, disk and SD card errors, out-of-memory kills, Raspberry Pi undervoltage |
 | Policies | State of the settings policies can monitor or enforce (see above), with the policy that applies |
 
-Alerts (SMTP) are rule based and configurable in the UI, per rule and per device:
+Alerts (e-mail, webhooks, Telegram) are rule based and configurable in the UI, per rule and per device:
 SMART failures, thresholds and growing error counters, low disk space, failed or long
 pending updates, pending reboots, end of support, Defender off, incomplete Secure Boot
 certificate update, degraded RAID arrays, firmware updates, bluescreens and graphics driver
@@ -69,7 +69,11 @@ from their policy and more.
   </tr>
   <tr>
     <td><a href="docs/screenshots/security.png"><img src="docs/screenshots/security.png" alt="Security view"></a><br><b>Security view</b> – Secure Boot, encryption, firewall, antivirus, TPM, end of support and security updates of all devices at a glance</td>
+    <td><a href="docs/screenshots/channels.png"><img src="docs/screenshots/channels.png" alt="Channels"></a><br><b>Channels</b> – alerts to webhooks (e.g. Home Assistant) and Telegram chats, global or per area</td>
+  </tr>
+  <tr>
     <td><a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" alt="Phone" width="60%"></a><br><b>On the phone</b> – responsive, installable as an app</td>
+    <td></td>
   </tr>
 </table>
 

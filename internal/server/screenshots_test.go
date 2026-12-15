@@ -212,6 +212,16 @@ func TestScreenshots(t *testing.T) {
 	_ = s.store.SetPolicy(ctx, 1, "", protocol.SettingFullContextMenu, store.PolicyEnforce)
 	_ = s.store.SetPolicy(ctx, 0, ids["LAPTOP-02"], protocol.SettingStartMobileDeviceOff, store.PolicyMonitor)
 	s.runAlerts(ctx, nil)
+	// Notification channels (after the alert run: no deliveries to the demo URLs).
+	hookSecret, _ := s.secrets.Encrypt("demo-secret")
+	tgToken, _ := s.secrets.Encrypt("123456:demo")
+	for _, c := range []store.Channel{
+		{Name: "Home Assistant", Kind: store.ChannelWebhook, Config: store.ChannelConfig{URL: "https://homeassistant.example/api/webhook/inventory", SecretEnc: hookSecret}, MinSeverity: SevWarning, Enabled: true},
+		{Name: "Family chat", AreaID: family.ID, Kind: store.ChannelTelegram, Config: store.ChannelConfig{TokenEnc: tgToken, ChatID: "-1001234567890"}, MinSeverity: SevCritical, Enabled: true},
+	} {
+		_ = s.store.CreateChannel(ctx, &c)
+		_ = s.store.SetChannelResult(ctx, c.ID, nil, now.Add(-2*time.Hour))
+	}
 
 	admin, _ := s.store.UserByName(ctx, "admin")
 	_ = s.store.SetPassword(ctx, admin.ID, admin.PasswordHash, false)
@@ -247,6 +257,7 @@ func TestScreenshots(t *testing.T) {
 	dump("/devices/"+ids["WORKSTATION-01"]+"?tab=policies", "device-policies")
 	dump("/settings/policies", "policies")
 	dump("/software", "software")
+	dump("/settings/channels", "channels")
 	dump("/alerts", "alerts")
 	dump("/settings/alerts", "alert-rules")
 	dump("/settings/install", "install")

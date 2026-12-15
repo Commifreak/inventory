@@ -1215,10 +1215,28 @@ func (s *Server) newEventsMessage(ctx context.Context, deviceID string, e *event
 }
 
 func (s *Server) notifyDevice(ctx context.Context, d *store.Device, as AlertSettings, ch alertChanges, now time.Time) {
-	smtp := s.smtpSettings(ctx)
-	if !smtp.Configured() {
-		return
+	delivered := s.notifyChannels(ctx, d, as, ch, now)
+	if s.smtpSettings(ctx).Configured() {
+		for id := range s.notifyMail(ctx, d, as, ch) {
+			delivered[id] = true
+		}
 	}
+	// Notified once delivered on any way (mail or channel).
+	for _, a := range slices.Concat(ch.opened, ch.updated, ch.increased, ch.renotify, ch.resolved) {
+		if !delivered[a.ID] {
+			continue
+		}
+		_ = s.store.MarkAlertNotified(ctx, a.ID, now)
+		if v, ok := ch.levels[a.ID]; ok && a.ResolvedAt.IsZero() {
+			_ = s.store.SetAlertNotifiedValue(ctx, a.ID, v)
+		}
+	}
+}
+
+// notifyMail mails a device's alert changes, grouped by recipient list, and
+// returns the IDs of the alerts delivered.
+func (s *Server) notifyMail(ctx context.Context, d *store.Device, as AlertSettings, ch alertChanges) map[int64]bool {
+	delivered := map[int64]bool{}
 	// Group alerts by recipient list.
 	type batch struct {
 		to []string
@@ -1285,12 +1303,10 @@ func (s *Server) notifyDevice(ctx context.Context, d *store.Device, as AlertSett
 			continue
 		}
 		for _, a := range slices.Concat(b.opened, b.updated, b.increased, b.renotify, b.resolved) {
-			_ = s.store.MarkAlertNotified(ctx, a.ID, now)
-			if v, ok := ch.levels[a.ID]; ok && a.ResolvedAt.IsZero() {
-				_ = s.store.SetAlertNotifiedValue(ctx, a.ID, v)
-			}
+			delivered[a.ID] = true
 		}
 	}
+	return delivered
 }
 
 // mergeRecipients joins recipient lists without duplicates (case insensitive).
