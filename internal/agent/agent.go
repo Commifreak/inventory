@@ -155,6 +155,9 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 	}
 	a.state.LastCheckin = time.Now()
 	a.state.UpdateResult = nil
+	// The settings were checked before this check-in with the previous
+	// policies; a changed list is applied with a quick extra check-in.
+	policiesChanged := !slices.Equal(a.config().Enforce, resp.Config.Enforce)
 	a.state.ServerConfig = &resp.Config
 	if a.state.PendingUpdate != nil && a.state.PendingUpdate.To == Version {
 		a.log.Info("update confirmed", "version", Version)
@@ -188,8 +191,16 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 			_ = SaveState(a.state)
 		}
 	}
+	if policiesChanged {
+		a.log.Info("policies changed, applying them now", "enforce", resp.Config.Enforce)
+		return policyApplyWait, nil
+	}
 	return a.nextWait(), nil
 }
+
+// policyApplyWait is the wait before the extra check-in that applies changed
+// policies.
+const policyApplyWait = 30 * time.Second
 
 func (a *Agent) config() protocol.AgentConfig {
 	if a.state.ServerConfig != nil && a.state.ServerConfig.CheckinIntervalSec > 0 {

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -377,5 +378,34 @@ func TestSystemDisksRAID(t *testing.T) {
 	}
 	if !sys.has(protocol.Disk{Device: "/dev/sdx", Serial: "f68"}) {
 		t.Error("serial match")
+	}
+}
+
+// TestPolicyChangeQuickCheckin: settings are checked before the check-in, so
+// a changed policy list is applied by an extra check-in shortly after.
+func TestPolicyChangeQuickCheckin(t *testing.T) {
+	testRoot = t.TempDir()
+	defer func() { testRoot = "" }()
+	oldDiag := diag
+	diag = &diagLog{path: diagPath}
+	defer func() { diag = oldDiag }()
+	enforce := []string{protocol.SettingFastStartupOff}
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == protocol.APIPrefix+"/checkin" {
+			_ = json.NewEncoder(w).Encode(protocol.CheckinResponse{Config: protocol.AgentConfig{CheckinIntervalSec: 900, Enforce: enforce}})
+		}
+	}))
+	defer ts.Close()
+	a := &Agent{cfg: &Config{ServerURL: ts.URL, Credential: "c", DeviceID: "d"}, state: &State{}, log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		client: NewClient(ts.URL, "c"), colls: map[string]Collector{}}
+	for i, want := range []time.Duration{policyApplyWait, 900 * time.Second} {
+		wait, err := a.cycle(t.Context())
+		if err != nil || wait != want {
+			t.Fatalf("cycle %d: wait %v (%v), want %v", i, wait, err, want)
+		}
+	}
+	enforce = nil // policy removed: applied (nothing changed back) and reported quickly as well
+	if wait, _ := a.cycle(t.Context()); wait != policyApplyWait {
+		t.Fatalf("removed policy: wait %v", wait)
 	}
 }

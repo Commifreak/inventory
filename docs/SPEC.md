@@ -323,7 +323,9 @@ step of 1: no reminders, a mail on every further increase while the alert is ope
   (`policy.changed`, `device.policy`). The former per-area checkboxes became
   enforce policies of the areas (migration 0013).
 - Enforced: the agent checks at every check-in and sets the value back whenever
-  it differs. Moving away from *enforce* leaves the devices as they are (no
+  it differs. It checks before the check-in, so a changed policy list (received
+  with the check-in response) triggers an extra check-in after 30 s that applies
+  and reports it. Moving away from *enforce* leaves the devices as they are (no
   restore).
 - The agent reports the state of all settings at every check-in (also when not
   managed; in the agent diagnostics) with the time it last changed one; per-user
