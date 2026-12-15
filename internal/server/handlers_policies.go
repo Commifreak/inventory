@@ -19,10 +19,17 @@ type policyCell struct {
 	AreaID    int64
 	Mode      string // "" = inherit (areas only)
 	Editable  bool
-	OK, Total int // devices with a known state that keep / should keep the target
-	Unknown   int // managed, but the state is not known (yet)
+	OK, Total int             // devices that keep / should keep the target (Total includes pending ones)
+	Pending   []policyPending // managed, but the state is not known (yet)
 	Deviating []store.Device
 	Overrides []policyOverride // devices of the area with their own policy (not counted)
+}
+
+// policyPending is a device whose state for a managed setting is not known
+// (yet), with the reason.
+type policyPending struct {
+	Device store.Device
+	Reason string
 }
 
 // policyOverride is a device with its own policy for a setting.
@@ -106,7 +113,8 @@ func (w *webUI) handlePoliciesPage(rw http.ResponseWriter, r *http.Request) {
 				if !eff.Managed() {
 					continue
 				}
-				c := compliance(settingState(diags[d.ID], ps.Name), eff)
+				st := settingState(diags[d.ID], ps.Name)
+				c := compliance(st, eff)
 				for _, cell := range cells {
 					switch c {
 					case compliantYes:
@@ -116,7 +124,8 @@ func (w *webUI) handlePoliciesPage(rw http.ResponseWriter, r *http.Request) {
 						cell.Total++
 						cell.Deviating = append(cell.Deviating, d)
 					case compliantUnknown:
-						cell.Unknown++
+						cell.Total++
+						cell.Pending = append(cell.Pending, policyPending{Device: d, Reason: pendingReason(st, eff)})
 					}
 				}
 			}

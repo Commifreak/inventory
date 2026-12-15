@@ -158,6 +158,9 @@ func TestPolicies(t *testing.T) {
 	if _, p := adm.get("/settings/policies"); !strings.Contains(p, "with its own policy</summary>") || !strings.Contains(p, `href="/devices/`+win.DeviceID+`?tab=policies">`) {
 		t.Error("policies page does not list the devices with their own policy")
 	}
+	if _, p := adm.get("/settings/policies"); !strings.Contains(p, "pending – state not known yet</summary>") || !strings.Contains(p, "not reported (agent too old or no check-in yet)") {
+		t.Error("policies page does not list pending devices with a reason")
+	}
 	// Just switched to enforce, the agent has not applied it yet.
 	adm.post("/devices/"+win.DeviceID+"/policies", url.Values{"p_" + protocol.SettingStartMobileDeviceOff: {store.PolicyEnforce}})
 	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now), panel)
