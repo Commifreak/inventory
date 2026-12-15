@@ -32,19 +32,20 @@ type Channel struct {
 	Config      ChannelConfig
 	MinSeverity string // warning or critical
 	Enabled     bool
+	Weekly      bool // also gets the weekly summary
 	LastOKAt    time.Time
 	LastError   string
 	LastErrorAt time.Time
 	CreatedAt   time.Time
 }
 
-const channelCols = `id, IFNULL(area_id, 0), name, kind, config, min_severity, enabled, last_ok_at, last_error, last_error_at, created_at`
+const channelCols = `id, IFNULL(area_id, 0), name, kind, config, min_severity, enabled, weekly, last_ok_at, last_error, last_error_at, created_at`
 
 func scanChannel(row interface{ Scan(...any) error }) (*Channel, error) {
 	var c Channel
 	var cfg string
 	var ok, errAt, created int64
-	if err := row.Scan(&c.ID, &c.AreaID, &c.Name, &c.Kind, &cfg, &c.MinSeverity, &c.Enabled, &ok, &c.LastError, &errAt, &created); err != nil {
+	if err := row.Scan(&c.ID, &c.AreaID, &c.Name, &c.Kind, &cfg, &c.MinSeverity, &c.Enabled, &c.Weekly, &ok, &c.LastError, &errAt, &created); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -92,8 +93,8 @@ func (s *Store) CreateChannel(ctx context.Context, c *Channel) error {
 		area = c.AreaID
 	}
 	c.CreatedAt = time.Now()
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO channels(area_id, name, kind, config, min_severity, enabled, created_at) VALUES(?,?,?,?,?,?,?)`,
-		area, c.Name, c.Kind, string(cfg), c.MinSeverity, c.Enabled, c.CreatedAt.Unix())
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO channels(area_id, name, kind, config, min_severity, enabled, weekly, created_at) VALUES(?,?,?,?,?,?,?,?)`,
+		area, c.Name, c.Kind, string(cfg), c.MinSeverity, c.Enabled, c.Weekly, c.CreatedAt.Unix())
 	if err != nil {
 		return err
 	}
@@ -104,6 +105,12 @@ func (s *Store) CreateChannel(ctx context.Context, c *Channel) error {
 // SetChannelEnabled turns a channel on or off.
 func (s *Store) SetChannelEnabled(ctx context.Context, id int64, on bool) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE channels SET enabled=? WHERE id=?`, on, id)
+	return err
+}
+
+// SetChannelWeekly turns the weekly summary of a channel on or off.
+func (s *Store) SetChannelWeekly(ctx context.Context, id int64, on bool) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE channels SET weekly=? WHERE id=?`, on, id)
 	return err
 }
 

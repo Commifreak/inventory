@@ -52,11 +52,37 @@ func (s SMTPSettings) Configured() bool { return s.Host != "" && s.From != "" }
 
 // AlertSettings controls alert evaluation and notification.
 type AlertSettings struct {
-	Recipients     []string              `json:"recipients"`
-	RenotifyHours  int                   `json:"renotify_hours"` // 0 = never re-notify
-	NotifyResolved bool                  `json:"notify_resolved"`
+	Recipients     []string `json:"recipients"`
+	RenotifyHours  int      `json:"renotify_hours"` // 0 = never re-notify
+	NotifyResolved bool     `json:"notify_resolved"`
+	// ReminderMode: which open alerts get reminders every RenotifyHours –
+	// "all", "critical" (warnings only appear in the weekly summary) or "none".
+	ReminderMode string `json:"reminder_mode"`
+	// Weekly summary of open problems (mail and channels), on the weekday
+	// (0 = Sunday) and hour given (server time zone).
+	WeeklySummary  bool                  `json:"weekly_summary"`
+	SummaryWeekday int                   `json:"summary_weekday"`
+	SummaryHour    int                   `json:"summary_hour"`
 	Rules          map[string]RuleConfig `json:"rules"`
 }
+
+// reminds reports whether open alerts of the severity get reminders.
+func (a AlertSettings) reminds(severity string) bool {
+	switch a.ReminderMode {
+	case RemindNone:
+		return false
+	case RemindCritical:
+		return severity == SevCritical
+	}
+	return true
+}
+
+// Reminder modes.
+const (
+	RemindAll      = "all"
+	RemindCritical = "critical"
+	RemindNone     = "none"
+)
 
 // RuleConfig is the configuration of one alert rule.
 type RuleConfig struct {
@@ -105,7 +131,7 @@ func (s *Server) smtpSettings(ctx context.Context) SMTPSettings {
 }
 
 func (s *Server) alertSettings(ctx context.Context) AlertSettings {
-	a := AlertSettings{RenotifyHours: 24, NotifyResolved: true}
+	a := AlertSettings{RenotifyHours: 24, NotifyResolved: true, ReminderMode: RemindCritical, WeeklySummary: true, SummaryWeekday: 1, SummaryHour: 8}
 	_, _ = s.store.GetSetting(ctx, setAlerts, &a)
 	if a.Rules == nil {
 		a.Rules = map[string]RuleConfig{}

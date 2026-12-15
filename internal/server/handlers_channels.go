@@ -62,7 +62,8 @@ func (w *webUI) handleChannelCreate(rw http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	acc := accessFrom(ctx)
 	_ = r.ParseForm()
-	c := store.Channel{Name: strings.TrimSpace(r.PostFormValue("name")), Kind: r.PostFormValue("kind"), Enabled: true, MinSeverity: SevWarning}
+	c := store.Channel{Name: strings.TrimSpace(r.PostFormValue("name")), Kind: r.PostFormValue("kind"), Enabled: true, MinSeverity: SevWarning,
+		Weekly: r.PostFormValue("weekly") == "1"}
 	if r.PostFormValue("min_severity") == SevCritical {
 		c.MinSeverity = SevCritical
 	}
@@ -129,6 +130,11 @@ func (w *webUI) handleChannelAction(rw http.ResponseWriter, r *http.Request) {
 		_ = w.s.store.SetChannelEnabled(ctx, c.ID, on)
 		w.auditChannel(r, *c, "channel."+r.PathValue("action")+"d")
 		redirectFlash(rw, r, channelsPage, fmt.Sprintf("Channel %s %sd.", c.Name, r.PathValue("action")))
+	case "weekly-on", "weekly-off":
+		on := r.PathValue("action") == "weekly-on"
+		_ = w.s.store.SetChannelWeekly(ctx, c.ID, on)
+		w.auditChannel(r, *c, "channel."+r.PathValue("action"))
+		redirectFlash(rw, r, channelsPage, fmt.Sprintf("Weekly summary for %s turned %s.", c.Name, strings.TrimPrefix(r.PathValue("action"), "weekly-")))
 	case "delete":
 		_ = w.s.store.DeleteChannel(ctx, c.ID)
 		w.auditChannel(r, *c, "channel.deleted")

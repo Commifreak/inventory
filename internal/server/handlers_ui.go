@@ -951,6 +951,7 @@ func (w *webUI) handleAlertSettingsPage(rw http.ResponseWriter, r *http.Request)
 	}
 	w.render(rw, r, "settings_alerts", page{Title: "Alert rules", Nav: "settings", Data: map[string]any{
 		"Settings": w.s.alertSettings(ctx), "Catalog": RuleCatalog, "Groups": groups, "SMTP": w.s.smtpSettings(ctx).Configured(),
+		"Weekdays": weekdays, "Hours": hoursOfDay,
 	}})
 }
 
@@ -961,6 +962,16 @@ func (w *webUI) handleAlertSettingsSave(rw http.ResponseWriter, r *http.Request)
 	as.NotifyResolved = r.PostFormValue("notify_resolved") == "1"
 	if n, err := strconv.Atoi(r.PostFormValue("renotify_hours")); err == nil && n >= 0 {
 		as.RenotifyHours = n
+	}
+	if m := r.PostFormValue("reminder_mode"); m == RemindAll || m == RemindCritical || m == RemindNone {
+		as.ReminderMode = m
+	}
+	as.WeeklySummary = r.PostFormValue("weekly_summary") == "1"
+	if n, err := strconv.Atoi(r.PostFormValue("summary_weekday")); err == nil && n >= 0 && n <= 6 {
+		as.SummaryWeekday = n
+	}
+	if n, err := strconv.Atoi(r.PostFormValue("summary_hour")); err == nil && n >= 0 && n <= 23 {
+		as.SummaryHour = n
 	}
 	for _, def := range RuleCatalog {
 		rc := as.Rules[def.ID]

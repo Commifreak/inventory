@@ -252,7 +252,14 @@ as events. Every rule can be disabled per device (Alerts tab), e.g. for a
 firewall that is off on purpose.
 
 Notifications: one mail per device and evaluation with new/still open/resolved
-alerts (HTML with a plain text alternative, inline styles, light and dark colours), reminders every N hours (default 24) for state alerts, optional resolve mails, per-device mute.
+alerts (HTML with a plain text alternative, inline styles, light and dark colours), reminders every N hours (default 24) for state alerts – for all open alerts, for critical ones only (default; warnings then only appear in the weekly summary) or none – optional resolve mails, per-device mute.
+Weekly summary (default on, Monday 08:00 server time, configurable under Alert rules): open
+alerts per device (critical first), agents that are not up to date and devices enrolled during the
+week; the global recipients and global channels get all devices, each area's recipients (minus
+global ones) and channels only that area's; channels only with their "weekly summary" switch on
+(default on; webhook event `weekly_summary`). Nothing to report – no message. The scheduled time
+is stored after sending (`settings.summary_sent`), so a restart sends no duplicate; a summary more
+than a day late is skipped.
 Event alerts (bluescreens, disk error events, graphics driver crashes, OOM kills, undervoltage, malware detections, new
 administrators/autostart entries/Defender exclusions/software) get no reminders – the events are in the
 past and the alert closes when they leave the rule's time window; events received after the last

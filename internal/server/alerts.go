@@ -1085,6 +1085,7 @@ func (s *Server) alertLoop(ctx context.Context) {
 			s.runAlerts(ctx, nil)
 		case <-t.C:
 			s.runAlerts(ctx, nil)
+			s.maybeSendSummary(ctx, time.Now())
 		}
 	}
 }
@@ -1165,7 +1166,7 @@ func (s *Server) reconcile(ctx context.Context, d *store.Device, ev *evaluation,
 					a.Message = msg
 					ch.updated = append(ch.updated, a)
 				}
-			case as.RenotifyHours > 0 && now.Sub(a.LastNotifiedAt) > time.Duration(as.RenotifyHours)*time.Hour:
+			case as.RenotifyHours > 0 && now.Sub(a.LastNotifiedAt) > time.Duration(as.RenotifyHours)*time.Hour && as.reminds(a.Severity):
 				ch.renotify = append(ch.renotify, a)
 			}
 			continue
