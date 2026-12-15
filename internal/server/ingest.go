@@ -35,7 +35,9 @@ func (s *Server) ingest(ctx context.Context, d *store.Device, sections map[strin
 		}
 		var sec rawSection
 		if err := json.Unmarshal(raw, &sec); err != nil {
-			return fmt.Errorf("section %s: %w", name, err)
+			// A section the server cannot read must not discard the others.
+			s.log.Warn("unreadable report section", "device", d.ID, "section", name, "err", err)
+			continue
 		}
 		if sec.CollectedAt.IsZero() || sec.CollectedAt.After(now.Add(24*time.Hour)) {
 			sec.CollectedAt = now
@@ -44,11 +46,23 @@ func (s *Server) ingest(ctx context.Context, d *store.Device, sections map[strin
 			DurationMs: sec.DurationMs, Error: truncate(sec.Error, 2000), Warnings: sec.Warnings}
 		if sec.Error == "" && len(sec.Data) > 0 && string(sec.Data) != "null" {
 			// Decode into the typed structure: validates and normalises the payload.
+			// A savepoint undoes what a failing section derived so far.
+			if _, err := tx.ExecContext(ctx, `SAVEPOINT section`); err != nil {
+				return err
+			}
 			norm, err := s.derive(ctx, tx, d, name, sec, now)
 			if err != nil {
-				return fmt.Errorf("section %s: %w", name, err)
+				if _, rerr := tx.ExecContext(ctx, `ROLLBACK TO section`); rerr != nil {
+					return rerr
+				}
+				s.log.Warn("unreadable report section", "device", d.ID, "section", name, "err", err)
+				snap.Error = truncate("the server could not read this data: "+err.Error(), 2000)
+			} else {
+				snap.Data = norm
 			}
-			snap.Data = norm
+			if _, err := tx.ExecContext(ctx, `RELEASE section`); err != nil {
+				return err
+			}
 		}
 		if err := s.store.PutSnapshot(ctx, tx, snap); err != nil {
 			return err
