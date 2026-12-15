@@ -26,7 +26,7 @@ status, software inventory and e-mail alerts, in one Docker container.
 | System | OS and build, end of support, hardware (memory modules, slots, storage controllers, graphics cards and drivers), volumes, network (IPs, gateway, DNS, Wi-Fi), time servers, boot duration and what slowed it down, last logons and administrators |
 | Firmware | Linux (fwupd): devices, available and failed firmware updates, platform security (HSI) |
 | Software RAID | Linux md arrays: state, rebuilds, last scrub, mismatches, read errors and bad blocks |
-| Security | Defender (incl. passive mode), Secure Boot, the 2023 UEFI CA certificates and the boot manager they sign, TPM, activation, BitLocker / LUKS / FileVault, battery health |
+| Security | Defender (incl. passive mode), Secure Boot, the 2023 UEFI CA certificates and the boot manager they sign, TPM, activation, BitLocker / LUKS / FileVault, battery health – also as a security view of all devices in the device list |
 | Autostart | Run keys, startup folders, scheduled tasks, services · systemd, cron @reboot, XDG · launchd |
 | Events | Bluescreens / kernel panics, graphics driver crashes, disk and SD card errors, out-of-memory kills, Raspberry Pi undervoltage |
 | Policies | State of the settings policies can monitor or enforce (see above), with the policy that applies |
@@ -68,8 +68,8 @@ from their policy and more.
     <td><a href="docs/screenshots/software.png"><img src="docs/screenshots/software.png" alt="Software"></a><br><b>Software</b> – installed programs of all devices by name and version, with the devices</td>
   </tr>
   <tr>
+    <td><a href="docs/screenshots/security.png"><img src="docs/screenshots/security.png" alt="Security view"></a><br><b>Security view</b> – Secure Boot, encryption, firewall, antivirus, TPM, end of support and security updates of all devices at a glance</td>
     <td><a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" alt="Phone" width="60%"></a><br><b>On the phone</b> – responsive, installable as an app</td>
-    <td></td>
   </tr>
 </table>
 

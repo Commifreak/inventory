@@ -21,6 +21,7 @@ if (!pages || !out) {
 const shots = [
   { file: 'dashboard', page: 'dashboard' },
   { file: 'dashboard-dark', page: 'dashboard', dark: true },
+  { file: 'security', page: 'security' },
   { file: 'device-overview', page: 'device-overview', height: 1180 },
   { file: 'device-disks', page: 'device-disks', height: 1100 },
   { file: 'device-updates', page: 'device-updates', height: 900 },

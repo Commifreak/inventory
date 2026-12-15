@@ -257,7 +257,15 @@ func (w *webUI) handleDashboard(rw http.ResponseWriter, r *http.Request) {
 	for _, d := range devices {
 		visible[d.ID] = true
 	}
-	snaps, _ := s.store.AllSnapshots(ctx, protocol.CollectSMART, protocol.CollectUpdates)
+	view := r.URL.Query().Get("view")
+	if view != "security" {
+		view = "list"
+	}
+	collectors := []string{protocol.CollectSMART, protocol.CollectUpdates}
+	if view == "security" {
+		collectors = append(collectors, protocol.CollectSystem)
+	}
+	snaps, _ := s.store.AllSnapshots(ctx, collectors...)
 	alerts, _ := s.store.OpenAlerts(ctx)
 	alerts = slices.DeleteFunc(alerts, func(a store.Alert) bool { return !visible[a.DeviceID] })
 	areaFilter, _ := strconv.ParseInt(r.URL.Query().Get("area"), 10, 64)
@@ -275,6 +283,9 @@ func (w *webUI) handleDashboard(rw http.ResponseWriter, r *http.Request) {
 			row.AgentLatest = latest
 		}
 		row.Duplicates = dupes[d.ID]
+		if view == "security" {
+			row.Sec = s.securityRow(d, snaps[d.ID], now)
+		}
 		if areaFilter != 0 && d.AreaID != areaFilter {
 			continue
 		}
@@ -294,8 +305,15 @@ func (w *webUI) handleDashboard(rw http.ResponseWriter, r *http.Request) {
 		sortBy = "status"
 	}
 	sortRows(rows, sortBy)
+	filter := url.Values{}
+	for _, k := range []string{"q", "area", "problems", "sort"} {
+		if v := r.URL.Query().Get(k); v != "" {
+			filter.Set(k, v)
+		}
+	}
 	w.render(rw, r, "dashboard", page{Title: "Devices", Nav: "devices", Wide: true, Data: map[string]any{
 		"Rows": rows, "Counts": counts, "Q": r.URL.Query().Get("q"), "Problems": problems, "Sort": sortBy, "Area": areaFilter,
+		"View": view, "Filter": filter.Encode(),
 		"OpenAlerts": len(alerts), "Versions": s.agents.Versions(),
 	}})
 }

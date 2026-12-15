@@ -66,6 +66,8 @@ func TestScreenshots(t *testing.T) {
 			si.Security.SecureBoot.DBHasMicrosoftUEFICA2023 = ptr(true)
 			si.Security.SecureBoot.ServicingStatus = "Updated"
 			si.Security.SecureBoot.BootManager2023 = ptr(true)
+			si.Security.TPM = &protocol.TPMInfo{Present: true, Version: "2.0"}
+			si.Security.Firewall = []protocol.FirewallProfile{{Name: "Domain", Enabled: true}, {Name: "Private", Enabled: true, Active: true}, {Name: "Public", Enabled: true}}
 			si.Volumes = []protocol.Volume{{Mount: "C:", FS: "NTFS", SizeBytes: 950 << 30, FreeBytes: 512 << 30, System: true, Encrypted: ptr(true), Encryption: "BitLocker (on)"}}
 		})
 	}
@@ -104,12 +106,17 @@ func TestScreenshots(t *testing.T) {
 			setSec(r, protocol.CollectUpdates, up)
 			delete(r.Sections, protocol.CollectEvents)
 		}, 0},
-		{"OFFICE-PC", "windows", "amd64", toks[0].Token, func(r *protocol.Report) {}, 0},
+		{"OFFICE-PC", "windows", "amd64", toks[0].Token, func(r *protocol.Report) {
+			sys(r, func(si *protocol.SystemInfo) {
+				si.Security.TPM = &protocol.TPMInfo{Present: true, Version: "2.0"}
+				si.Security.Firewall = []protocol.FirewallProfile{{Name: "Domain", Enabled: true}, {Name: "Private", Enabled: true}, {Name: "Public", Enabled: false, Active: true}}
+			})
+		}, 0},
 		{"nas", "linux", "amd64", tokF.Token, func(r *protocol.Report) {
 			sys(r, func(si *protocol.SystemInfo) {
 				si.OS = protocol.OSInfo{Family: "linux", Name: "Debian GNU/Linux 12 (bookworm)", Version: "12", DistroID: "debian", DistroVersion: "12", Kernel: "6.1.0-27-amd64", Arch: "amd64", BootTime: now.Add(-40 * 24 * time.Hour)}
 				si.Hardware.Manufacturer, si.Hardware.Model, si.Hardware.CPU = "HP", "ProDesk 400 G6", "Intel Core i5-9500T"
-				si.Security = protocol.SecurityInfo{}
+				si.Security = protocol.SecurityInfo{SecureBoot: &protocol.SecureBootInfo{Supported: true, Enabled: true}, TPM: &protocol.TPMInfo{Present: true, Version: "2.0"}}
 				si.Volumes = []protocol.Volume{{Mount: "/", FS: "ext4", SizeBytes: 230 << 30, FreeBytes: 180 << 30, System: true}, {Mount: "/srv/data", FS: "ext4", SizeBytes: 3700 << 30, FreeBytes: 1900 << 30}}
 				si.Hardware.GPUs = []protocol.GPU{{Name: "Intel UHD Graphics 630", Vendor: "Intel", Driver: "i915", Integrated: true}}
 				si.OS.TimeSync = &protocol.TimeSync{Service: "chrony", Enabled: ptr(true), Servers: []protocol.TimeServer{{Name: "fritz.box", Source: "dhcp"}, {Name: "2.debian.pool.ntp.org", Source: "config"}}}
@@ -143,8 +150,8 @@ func TestScreenshots(t *testing.T) {
 			sys(r, func(si *protocol.SystemInfo) {
 				si.OS = protocol.OSInfo{Family: "linux", Name: "Debian GNU/Linux 12 (bookworm)", Version: "12", DistroID: "debian", Kernel: "6.6.51+rpt-rpi-v8", Arch: "arm64", BootTime: now.Add(-9 * 24 * time.Hour)}
 				si.Hardware = protocol.HardwareInfo{Manufacturer: "Raspberry Pi", Model: "Raspberry Pi 4 Model B Rev 1.4", CPU: "ARM Cortex-A72", CPUCores: 4, CPUThreads: 4, MemoryBytes: 4 << 30}
-				si.Security = protocol.SecurityInfo{}
-				si.Volumes = []protocol.Volume{{Mount: "/", FS: "ext4", SizeBytes: 29 << 30, FreeBytes: 21 << 30, System: true}}
+				si.Security = protocol.SecurityInfo{SecureBoot: &protocol.SecureBootInfo{}, TPM: &protocol.TPMInfo{}}
+				si.Volumes = []protocol.Volume{{Mount: "/", FS: "ext4", SizeBytes: 29 << 30, FreeBytes: 21 << 30, System: true, Encrypted: ptr(false), Encryption: "none"}}
 				si.PiPower = &protocol.PiPowerInfo{Source: "vcgencmd", UndervoltageSinceBoot: true, ThrottledSinceBoot: true}
 			})
 			setSec(r, protocol.CollectSMART, protocol.SmartData{Source: "sysfs", Disks: []protocol.Disk{{Device: "/dev/mmcblk0", Model: "SD32G", Protocol: "SD", MediaType: "Flash", Bus: "SD", System: true, SizeBytes: 31 << 30}}})
@@ -156,7 +163,7 @@ func TestScreenshots(t *testing.T) {
 			sys(r, func(si *protocol.SystemInfo) {
 				si.OS = protocol.OSInfo{Family: "darwin", Name: "macOS Sequoia 15.7", Version: "15.7", Arch: "arm64", BootTime: now.Add(-3 * 24 * time.Hour)}
 				si.Hardware = protocol.HardwareInfo{Manufacturer: "Apple", Model: "MacBook Air (M2, 2022)", CPU: "Apple M2", CPUCores: 8, CPUThreads: 8, MemoryBytes: 16 << 30}
-				si.Security = protocol.SecurityInfo{}
+				si.Security = protocol.SecurityInfo{SecureBoot: &protocol.SecureBootInfo{Supported: true, Enabled: true}, Firewall: []protocol.FirewallProfile{{Name: "Application firewall", Enabled: true, Active: true}}}
 				si.Volumes = []protocol.Volume{{Mount: "/", FS: "apfs", SizeBytes: 460 << 30, FreeBytes: 210 << 30, System: true, Encrypted: ptr(true), Encryption: "FileVault"}}
 			})
 			setSec(r, protocol.CollectSMART, protocol.SmartData{Source: "smartctl 7.5", Disks: []protocol.Disk{healthy("APPLE SSD AP0512Z", "A1", 33, 2)}})
@@ -232,6 +239,7 @@ func TestScreenshots(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(out, "static", f.Name()), b, 0o644)
 	}
 	dump("/", "dashboard")
+	dump("/?view=security", "security")
 	dump("/devices/"+ids["WORKSTATION-01"], "device-overview")
 	dump("/devices/"+ids["nas"]+"?tab=disks", "device-disks")
 	dump("/devices/"+ids["nas"]+"?tab=updates", "device-firmware")

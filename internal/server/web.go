@@ -505,6 +505,7 @@ type DeviceRow struct {
 	LastReport    time.Time // latest collector data received
 	Overall       string
 	Duplicates    []store.Device // same hardware in other areas (superadmins only)
+	Sec           *SecurityRow   // security view only
 }
 
 func (s *Server) onlineState(d *store.Device, now time.Time, checkin int) string {

@@ -146,6 +146,13 @@ software 12 h, autostart 12 h, events 4 h.
   "no Secure Boot keys", not as an error); TPM; fwupd Host Security ID (Linux: HSI level, runtime issue, the checks behind it; fwupd 2.x has no
   HostSecurityId in its JSON – the level is computed like fwupd does: all checks of a level and the
   lower ones pass; "!" when a runtime check fails); activation; BitLocker/LUKS/FileVault; battery health.
+  The device list has a *Security* view (`/?view=security`, same filters as the list):
+  per device Secure Boot (yellow when off, without keys, 2023 certificate missing or
+  2011 boot manager), system volume encryption, firewall (red when the profile of a
+  connected network or all profiles are off), antivirus (Defender with real-time
+  protection and signatures ≤ 7 days, or another active product), TPM, end of support
+  (yellow within 3 months) and pending security updates; "not collected" where the OS
+  agent does not report it.
 - **SMART:** smartctl (embedded on Windows, system package on Linux, Homebrew on
   macOS), fallback to the Windows storage API – also per disk when smartctl cannot read
   it (NVMe behind Intel RST/VMD, driver `iaStorVD`, passes no NVMe commands through); system disk flagged; external
