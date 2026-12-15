@@ -34,7 +34,7 @@ var policyCatalog = []policySetting{
 		"Takes effect when the user signs in again (or Explorer restarts)."},
 	{protocol.SettingBatteryPercent, protocol.OSWindows, "Battery percentage in the taskbar (Windows 11)", "Shown", "Hidden", true,
 		"The charge in percent next to the battery icon in the taskbar (Settings → Power & battery, Windows 11 24H2 and later; hidden by default). A policy shows it for every signed-in user. Devices without a battery are not affected.",
-		"Takes effect when the user signs in again (or Explorer restarts)."},
+		"Takes effect right away."},
 	{protocol.SettingStartMobileDeviceOff, protocol.OSWindows, "Phone panel in Start (Windows 11)", "Hidden", "Shown", true,
 		"Windows 11 shows a linked phone (Phone Link) in the Start menu by default. A policy turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user. Not applicable without the Phone Link app (e.g. LTSC editions).",
 		"Takes effect when the user signs in again."},

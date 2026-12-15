@@ -127,8 +127,8 @@ func contextMenuSetting(enforce bool) (protocol.SettingState, bool) {
 
 // batteryPercentSetting: Windows 11 24H2 and later can show the battery
 // percentage next to the taskbar icon (Settings → Power & battery); the
-// toggle is the per-user value IsBatteryPercentageEnabled. Takes effect when
-// Explorer restarts (sign-in).
+// toggle is the per-user value IsBatteryPercentageEnabled. The taskbar picks
+// it up right away (seen on 24H2).
 func batteryPercentSetting(enforce bool) (protocol.SettingState, bool) {
 	const key, value = `\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`, "IsBatteryPercentageEnabled"
 	st := protocol.SettingState{Name: protocol.SettingBatteryPercent}
