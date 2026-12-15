@@ -29,6 +29,7 @@ const shots = [
   { file: 'device-policies', page: 'device-policies' },
   { file: 'policies', page: 'policies' },
   { file: 'software', page: 'software' },
+  { file: 'channels', page: 'channels' },
   { file: 'alerts', page: 'alerts', height: 1000 },
   { file: 'alert-rules', page: 'alert-rules', height: 900 },
   { file: 'install', page: 'install', height: 1320 },

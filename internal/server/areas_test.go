@@ -208,6 +208,22 @@ func TestAreaIsolation(t *testing.T) {
 	if _, p := bob.get("/software"); strings.Contains(p, devA.DeviceID) || !strings.Contains(p, devB.DeviceID) {
 		t.Error("software page shows the wrong devices")
 	}
+	// Channels: global ones are invisible and untouchable for area admins.
+	global := store.Channel{Name: "global-hook", Kind: store.ChannelWebhook, Config: store.ChannelConfig{URL: "https://example.invalid/hook"}, MinSeverity: SevWarning, Enabled: true}
+	_ = s.store.CreateChannel(ctx, &global)
+	if _, p := bob.get("/settings/channels"); strings.Contains(p, "global-hook") {
+		t.Error("area admin sees a global channel")
+	}
+	for _, a := range []string{"delete", "disable", "test"} {
+		if code, _ := bob.post("/settings/channels/"+strconv.FormatInt(global.ID, 10)+"/"+a, nil); code != http.StatusNotFound {
+			t.Errorf("area admin %s on a global channel: %d", a, code)
+		}
+	}
+	bob.post("/settings/channels", url.Values{"kind": {"webhook"}, "name": {"bob-global"}, "url": {"https://example.invalid/x"}, "area": {"0"}})
+	bob.post("/settings/channels", url.Values{"kind": {"webhook"}, "name": {"bob-area"}, "url": {"https://example.invalid/y"}, "area": {strconv.FormatInt(areaB.ID, 10)}})
+	if chans, _ := s.store.ListChannels(ctx); len(chans) != 2 || chans[1].Name != "bob-area" || chans[1].AreaID != areaB.ID {
+		t.Errorf("channels after area admin's attempts: %+v", chans)
+	}
 	if _, p := bob.get("/alerts"); strings.Contains(p, devA.DeviceID) || !strings.Contains(p, devB.DeviceID) {
 		t.Error("alerts page shows the wrong devices")
 	}

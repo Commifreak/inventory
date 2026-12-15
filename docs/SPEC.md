@@ -263,6 +263,18 @@ its rating and whether it reports errors. Growth-based disk rules (CRC errors, u
 losses, error counters 187/188/10, reallocated sectors, NVMe media errors) work the same with a
 step of 1: no reminders, a mail on every further increase while the alert is open.
 
+Channels (Settings → Channels, table `channels`): webhooks and Telegram chats get the same
+notifications as the mails, one message per device and evaluation, each channel with a minimum
+severity (warning and critical, or critical only) and on/off. Global channels (superadmins) cover
+all areas, area channels (managed by the area's users) only their area's devices. Webhooks POST
+JSON (`event` alerts/test, `instance`, `device` with name, hostname, area, url, `alerts` with
+state opened/reminder/new_events/increased/resolved, rule, title, severity, message, opened_at);
+with a secret, `X-Inventory-Signature: sha256=<HMAC-SHA256 of the body>`. Telegram: Bot API
+`sendMessage` with HTML text and a link to the device (needs outbound access to
+api.telegram.org). Secrets and bot tokens are encrypted like the SMTP password. An alert counts as
+notified once mail or any channel delivered it; failed deliveries are not queued but shown on the
+channel (last error) and logged.
+
 ## Areas
 
 - Every device and enrollment token belongs to exactly one area; a user can be

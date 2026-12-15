@@ -19,7 +19,7 @@
   table), see [SIGNING.md](SIGNING.md).
 - Read the Windows event log via the native API instead of `wevtutil`.
 - `.deb`/`.rpm` packages for manual installation.
-- Additional notification channels (ntfy, Gotify, webhooks).
+- More notification channels (ntfy, Gotify; webhooks and Telegram exist).
 - macOS: notarised builds, field test.
 - Public key rotation helper.
 

@@ -1,0 +1,63 @@
+{{define "content"}}{{$d := .Data}}{{$p := .}}
+<h1>Settings</h1>
+{{template "settingsnav" (dict "A" "channels" "S" .Super)}}
+<section class="card">
+  <h2>Notification channels</h2>
+  <p class="hint">Besides e-mail{{if not $d.SMTP}} (not configured){{end}}, alerts can go to webhooks (JSON, e.g. a Home Assistant automation) and Telegram chats. A channel gets the same notifications as the alert mails: new alerts, reminders, new events and – if enabled under Alert rules – resolved alerts. {{if .Super}}Global channels cover all areas; area channels{{else}}Channels of an area{{end}} only cover the devices of their area.</p>
+  {{if $d.Channels}}
+  <div class="tablewrap"><table class="compact">
+    <thead><tr><th>Name</th><th>Type</th><th>Scope</th><th>Alerts</th><th>Last delivery</th><th></th></tr></thead>
+    <tbody>{{range $d.Channels}}<tr>
+      <td class="strong">{{.Name}}{{if not .Enabled}} <span class="badge st-unknown">off</span>{{end}}</td>
+      <td>{{if eq .Kind "webhook"}}Webhook{{else}}Telegram{{end}}<div class="sub mono">{{.Target}}</div></td>
+      <td>{{if eq .AreaID 0}}Global{{else}}Area {{.AreaName}}{{end}}</td>
+      <td>{{if eq .MinSeverity "critical"}}critical only{{else}}warning and critical{{end}}</td>
+      <td>{{if and (not .LastErrorAt.IsZero) (.LastErrorAt.After .LastOKAt)}}<span class="err-text">failed {{ago .LastErrorAt}}</span><div class="sub">{{.LastError}}</div>{{else if not .LastOKAt.IsZero}}<span class="st-text-ok">ok</span> {{ago .LastOKAt}}{{else}}<span class="muted">none yet</span>{{end}}</td>
+      <td class="nowrap">
+        <form method="post" action="/settings/channels/{{.ID}}/test" class="inline">{{template "csrf" $p.CSRF}}<button>Test</button></form>
+        <form method="post" action="/settings/channels/{{.ID}}/{{if .Enabled}}disable{{else}}enable{{end}}" class="inline">{{template "csrf" $p.CSRF}}<button>{{if .Enabled}}Turn off{{else}}Turn on{{end}}</button></form>
+        <form method="post" action="/settings/channels/{{.ID}}/delete" class="inline">{{template "csrf" $p.CSRF}}<button class="danger" data-confirm="Delete channel {{.Name}}?">Delete</button></form>
+      </td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else}}<p class="muted">No channels yet.</p>{{end}}
+</section>
+
+<div class="grid">
+<section class="card">
+  <h2>Add webhook</h2>
+  <form method="post" action="/settings/channels">
+    {{template "csrf" .CSRF}}<input type="hidden" name="kind" value="webhook">
+    <label>Name <input name="name" maxlength="60" placeholder="Home Assistant" required></label>
+    <label>URL <input name="url" type="url" placeholder="https://homeassistant.local:8123/api/webhook/…" required></label>
+    <label>Secret <small class="muted">(optional)</small> {{template "tip" "If set, every request carries X-Inventory-Signature: sha256=<HMAC-SHA256 of the body with this secret>, so the receiver can check that it comes from this server."}} <input name="secret" type="password" autocomplete="new-password"></label>
+    {{template "channelscope" $p}}
+    <button class="primary">Add</button>
+  </form>
+  <p class="hint">The server POSTs JSON: <code>event</code> ("alerts" or "test"), <code>instance</code>, <code>device</code> (name, hostname, area, url) and <code>alerts</code> (state: opened, reminder, new_events, increased, resolved; rule, title, severity, message, opened_at).</p>
+</section>
+<section class="card">
+  <h2>Add Telegram chat</h2>
+  <form method="post" action="/settings/channels">
+    {{template "csrf" .CSRF}}<input type="hidden" name="kind" value="telegram">
+    <label>Name <input name="name" maxlength="60" placeholder="Family chat" required></label>
+    <label>Bot token {{template "tip" "Create a bot with @BotFather in Telegram and copy its token. Add the bot to the group (or start a chat with it) so it may write there."}} <input name="token" type="password" autocomplete="off" placeholder="123456:ABC…" required></label>
+    <label>Chat ID {{template "tip" "The ID of the chat or group (a number, groups start with -), or @channelname for a public channel. Send a message to the bot and open https://api.telegram.org/bot<token>/getUpdates to see it."}} <input name="chat_id" placeholder="-1001234567890" required></label>
+    {{template "channelscope" $p}}
+    <button class="primary">Add</button>
+  </form>
+  <p class="hint">The server needs outbound access to api.telegram.org.</p>
+</section>
+</div>
+{{end}}
+
+{{define "channelscope"}}
+<label>Scope <select name="area">
+  {{if .Super}}<option value="0">Global – all areas</option>{{end}}
+  {{range .Areas}}<option value="{{.ID}}">Area {{.Name}}</option>{{end}}
+</select></label>
+<label>Alerts <select name="min_severity">
+  <option value="warning">warning and critical</option>
+  <option value="critical">critical only</option>
+</select></label>
+{{end}}
