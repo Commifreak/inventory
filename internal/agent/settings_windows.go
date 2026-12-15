@@ -156,10 +156,42 @@ func startMobileDeviceSetting(enforce bool) (protocol.SettingState, bool) {
 		st.NotApplicable = "Windows 10 has no mobile device panel in Start"
 		return st, false
 	}
+	// The panel comes with Phone Link, which e.g. LTSC editions lack.
+	if installed, known := phoneLinkInstalled(); known && !installed {
+		st.NotApplicable = "Phone Link is not installed, so Start has no mobile device panel"
+		return st, false
+	}
 	changed := perUser(&st, enforce, false, "panel hidden", "panel shown",
 		func(hive string) bool { v, ok := regDWord(registry.USERS, hive+key, value); return ok && v == 0 },
 		func(hive string) error { return regCreateDWord(registry.USERS, hive+key, value, 0) })
 	return st, changed
+}
+
+// phoneLinkInstalled looks for the Phone Link app package (Microsoft.YourPhone)
+// in the machine's package lists. known is false when none of them could be
+// read – then the setting is treated as applicable.
+func phoneLinkInstalled() (installed, known bool) {
+	for _, path := range []string{
+		`SOFTWARE\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\PackageRepository\Packages`,
+		`SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications`,
+	} {
+		k, err := registry.OpenKey(registry.LOCAL_MACHINE, path, registry.ENUMERATE_SUB_KEYS)
+		if err != nil {
+			continue
+		}
+		names, err := k.ReadSubKeyNames(-1)
+		k.Close()
+		if err != nil {
+			continue
+		}
+		known = true
+		for _, n := range names {
+			if strings.HasPrefix(strings.ToLower(n), "microsoft.yourphone_") {
+				return true, true
+			}
+		}
+	}
+	return false, known
 }
 
 // hasBattery asks GetSystemPowerStatus; BatteryFlag 128 = no system battery.
