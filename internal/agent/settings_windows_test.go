@@ -2,6 +2,7 @@ package agent
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -69,6 +70,10 @@ func TestEnforceSettings(t *testing.T) {
 	}
 	states, changed := platformSettings(all)
 	t.Logf("enforced: %+v, changed %v", states, changed)
+	// With hibernation disabled fast startup is already off: nothing to set.
+	if h, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Power`, "HibernateEnabled"); ok && h == 0 && slices.Contains(changed, protocol.SettingFastStartupOff) {
+		t.Error("fast startup set although hibernation is disabled")
+	}
 	after := ReadSettings()
 	t.Logf("after: %+v", after)
 	for _, st := range after {

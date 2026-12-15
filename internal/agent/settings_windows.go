@@ -38,7 +38,9 @@ func fastStartupSetting(enforce bool) (protocol.SettingState, bool) {
 	hiberboot, _ := regDWord(registry.LOCAL_MACHINE, power, "HiberbootEnabled")
 	hibernate, hok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Power`, "HibernateEnabled")
 	changed := false
-	if enforce && hiberboot != 0 {
+	// Only when it is on: with hibernation disabled fast startup is already
+	// off, and setting the value would count as a re-application.
+	if enforce && hiberboot == 1 && (!hok || hibernate != 0) {
 		if err := regSetDWord(registry.LOCAL_MACHINE, power, "HiberbootEnabled", 0); err != nil {
 			st.Error = "cannot turn off fast startup: " + err.Error()
 		} else {
