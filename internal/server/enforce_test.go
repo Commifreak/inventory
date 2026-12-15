@@ -155,6 +155,9 @@ func TestPolicies(t *testing.T) {
 			t.Errorf("device policies tab lacks %q", want)
 		}
 	}
+	if _, p := adm.get("/settings/policies"); !strings.Contains(p, "with its own policy</summary>") || !strings.Contains(p, `href="/devices/`+win.DeviceID+`?tab=policies">`) {
+		t.Error("policies page does not list the devices with their own policy")
+	}
 	// Just switched to enforce, the agent has not applied it yet.
 	adm.post("/devices/"+win.DeviceID+"/policies", url.Values{"p_" + protocol.SettingStartMobileDeviceOff: {store.PolicyEnforce}})
 	checkin(win.Credential, ok(protocol.SettingFastStartupOff, now), panel)

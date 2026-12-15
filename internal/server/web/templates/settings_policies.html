@@ -36,6 +36,6 @@
 </select>{{else}}<span class="{{if eq $c.Mode ""}}muted{{end}}">{{policyModeLabel $c.Mode}}</span>{{end}}
 {{if $c.Total}}<div class="sub">{{if eq $c.OK $c.Total}}<span class="st-text-ok">✓</span> {{end}}{{$c.OK}} of {{$c.Total}} as required</div>{{end}}
 {{if $c.Unknown}}<div class="sub">{{$c.Unknown}} pending {{template "tip" "State not reported yet, nobody signed in (per-user settings), or the policy was just switched to enforce and the agent applies it at its next check-in."}}</div>{{end}}
-{{if $c.Overrides}}<div class="sub">{{$c.Overrides}} device{{if gt $c.Overrides 1}}s{{end}} with {{if gt $c.Overrides 1}}their{{else}}its{{end}} own policy</div>{{end}}
+{{with $c.Overrides}}<details class="sub deviating"><summary>{{len .}} device{{if gt (len .) 1}}s{{end}} with {{if gt (len .) 1}}their{{else}}its{{end}} own policy</summary>{{range .}}<a href="/devices/{{.Device.ID}}?tab=policies">{{.Device.Name}}</a>: {{policyModeLabel .Mode}}{{if eq .Status "yes"}} <span class="st-text-ok">✓</span>{{else if eq .Status "no"}} <span class="st-text-warning">✗</span>{{else if eq .Status "unknown"}} <span class="muted">pending</span>{{end}}<br>{{end}}</details>{{end}}
 {{if $c.Deviating}}<details class="sub deviating"><summary><span class="st-text-warning">{{len $c.Deviating}} deviate{{if eq (len $c.Deviating) 1}}s{{end}}</span></summary>{{range $c.Deviating}}<a href="/devices/{{.ID}}?tab=policies">{{.Name}}</a><br>{{end}}</details>{{end}}
 {{end}}

@@ -22,7 +22,14 @@ type policyCell struct {
 	OK, Total int // devices with a known state that keep / should keep the target
 	Unknown   int // managed, but the state is not known (yet)
 	Deviating []store.Device
-	Overrides int // devices of the area with their own policy (not counted)
+	Overrides []policyOverride // devices of the area with their own policy (not counted)
+}
+
+// policyOverride is a device with its own policy for a setting.
+type policyOverride struct {
+	Device store.Device
+	Mode   string
+	Status string // compliance: yes, no, unknown, n/a ("" when not managed)
 }
 
 type policyRow struct {
@@ -83,7 +90,11 @@ func (w *webUI) handlePoliciesPage(rw http.ResponseWriter, r *http.Request) {
 				switch {
 				case eff.Source == "device":
 					if inArea {
-						row.Areas[i].Overrides++
+						o := policyOverride{Device: d, Mode: eff.Mode}
+						if eff.Managed() {
+							o.Status = compliance(settingState(diags[d.ID], ps.Name), eff)
+						}
+						row.Areas[i].Overrides = append(row.Areas[i].Overrides, o)
 					}
 					continue
 				case eff.Source == "global":
