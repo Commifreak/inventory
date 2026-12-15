@@ -146,7 +146,9 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   power settings, and before each release – check that the methods still work and are still
   the right ones. Fast startup: `HiberbootEnabled` under `Session Manager\Power`. Full context
   menu: the empty `InprocServer32` of CLSIDs `{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}` and
-  `{51668040-5e31-4023-bbe3-149163bd80f1}` (needed since KB5132061, November 2026) in the
+  `{51668040-5e31-4023-bbe3-149163bd80f1}` (needed by the menu that came with KB5132061, November
+  2026, rolled out gradually – a 26H2 client with the December update still worked with the first
+  key alone; the state follows the first key, enforcing sets both) in the
   user's classes – an unofficial trick Microsoft broke once already and may replace by an official setting
   (policy/registry value); switch to an official one as soon as it exists. Battery percentage
   (`IsBatteryPercentageEnabled`) and the Start mobile device panel (`Start\Companions\…YourPhone…`

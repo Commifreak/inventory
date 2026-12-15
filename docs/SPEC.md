@@ -299,8 +299,9 @@ step of 1: no reminders, a mail on every further increase while the alert is ope
   only with an agent update – never make the list configurable on the server.
 - Settings: `fast_startup_off` (HiberbootEnabled = 0; takes effect at the next
   shutdown) and `full_context_menu` (Windows 11: empty `InprocServer32` default
-  value of CLSID {86ca1aa0-34aa-4e8b-a509-50c905bae2a2} and – since the November 2026
-  update KB5132061 – {51668040-5e31-4023-bbe3-149163bd80f1} in the classes hive of every
+  value of CLSID {86ca1aa0-34aa-4e8b-a509-50c905bae2a2} and – for the menu that came
+  with the November 2026 update KB5132061, rolled out gradually, so the state follows
+  the first key – {51668040-5e31-4023-bbe3-149163bd80f1} in the classes hive of every
   signed-in user, `HKEY_USERS\<SID>_Classes`; users who are not signed in get it at
   the first check-in after they sign in; takes effect after the next sign-in or
   Explorer restart; not an official setting, a feature update may break it),

@@ -61,8 +61,10 @@ func fastStartupSetting(enforce bool) (protocol.SettingState, bool) {
 // contextMenuCLSIDs are the Windows 11 context menu handlers. An empty
 // InprocServer32 default value in the user's classes makes Explorer fall
 // back to the full menu; it takes effect when Explorer restarts (sign-in).
-// The second one is needed since the November 2026 update (KB5132061);
-// on older builds it is harmless.
+// The second one is needed by the menu that came with the November 2026
+// update (KB5132061) – rolled out gradually: on many devices the first one
+// alone still works. Which menu a device runs cannot be read, so the state
+// follows the first key and enforcing sets both (harmless where unused).
 var contextMenuCLSIDs = []string{`{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}`, `{51668040-5e31-4023-bbe3-149163bd80f1}`}
 
 // windowsBuild returns the build number of Windows (0 if unknown).
@@ -123,10 +125,13 @@ func contextMenuSetting(enforce bool) (protocol.SettingState, bool) {
 	path := func(hive, clsid string) string { return hive + `\CLSID\` + clsid + `\InprocServer32` }
 	changed := perUser(&st, enforce, true, "full menu", "Windows 11 menu",
 		func(hive string) bool {
-			for _, c := range contextMenuCLSIDs {
-				if !contextMenuFull(path(hive, c)) {
-					return false
-				}
+			if !contextMenuFull(path(hive, contextMenuCLSIDs[0])) {
+				return false
+			}
+			// Enforced and already full: add the newer key if it is missing
+			// (no change of the reported state).
+			if enforce && !contextMenuFull(path(hive, contextMenuCLSIDs[1])) {
+				_ = setContextMenuFull(path(hive, contextMenuCLSIDs[1]))
 			}
 			return true
 		},
