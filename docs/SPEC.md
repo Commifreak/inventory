@@ -95,10 +95,15 @@ software 12 h, autostart 12 h, events 4 h.
 - Policy: global pause; rings `test`, `early`, `stable`, each following "latest" or
   a fixed version (promote button); per device: pin a version (also rollback) or
   "update now" (works while paused); bulk actions in the device list.
-- Agent: download → hash + signature check → self test of the new binary → swap
-  (old binary kept) → restart via service manager → confirm at next check-in;
-  automatic rollback if the new version keeps failing. Failed attempts are
-  reported and retried after 6 h.
+- Agent: download → hash + signature check → self test of the new binary (version,
+  config, state, collectors) → swap (old binary kept) → restart via service manager →
+  confirm at next check-in; automatic rollback if the new version keeps failing. A
+  started agent writes `startup.ok` (version, time). Windows does not rely on the
+  service recovery actions alone: a detached helper (the new binary, `restart-service
+  <pid> <version>`) waits for the old process to exit, starts the service and restores
+  the old binary (failure reported at the next check-in) if no startup marker of the
+  new version appears within 3 minutes; the service re-applies its recovery actions at
+  every start. Failed attempts are reported and retried after 6 h.
 
 ## Collected data
 

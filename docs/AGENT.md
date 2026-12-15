@@ -148,8 +148,13 @@ The Linux/macOS install script uses the same sources for its downloads.
 At check-in the server may offer another version (see *Settings → Agent
 updates*). The agent downloads it, verifies SHA-256 and the publisher's Ed25519
 signature (the public key is compiled into the agent), runs a self test of the
-new binary, swaps the binaries and restarts through the service manager. If the
-new version does not come up and check in, the previous binary is restored.
+new binary (it must load the configuration and state), swaps the binaries and
+restarts through the service manager. If the new version does not come up and
+check in, the previous binary is restored. On Windows a short-lived helper
+(`inventory-agent restart-service`, log `update-helper.log` in the data
+directory) starts the service again itself and restores the previous binary if the
+new version has not started within 3 minutes; the service also re-applies its
+restart-on-failure settings at every start.
 
 ## Troubleshooting
 

@@ -54,6 +54,7 @@ func Run(ctx context.Context, log *slog.Logger) error {
 	if err := a.checkPendingUpdate(); err != nil {
 		return err
 	}
+	writeStartupMarker()
 	a.resetOnVersionChange()
 	return a.loop(ctx)
 }

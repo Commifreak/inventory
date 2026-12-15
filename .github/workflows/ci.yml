@@ -68,6 +68,9 @@ jobs:
           "boot: $($r.sections.system.data.boot | ConvertTo-Json -Compress -Depth 4)"
           "gpus: $($hw.gpus | ConvertTo-Json -Compress)"
           "settings: $(.\inventory-agent.exe settings | Out-String)"
+          $st = (.\inventory-agent.exe selftest | Out-String).Trim()
+          "selftest: $st"
+          if ($st -ne (.\inventory-agent.exe version | Out-String).Trim()) { throw "selftest failed" }
           if ($p.ExitCode -ne 0) { exit 1 }
       - name: proxy
         shell: pwsh

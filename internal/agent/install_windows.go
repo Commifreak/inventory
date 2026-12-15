@@ -72,13 +72,7 @@ func Install(serverURL, token string) error {
 		}
 	}
 	defer s.Close()
-	// Restart on failure; the agent exits with an error after self-updates.
-	_ = s.SetRecoveryActions([]mgr.RecoveryAction{
-		{Type: mgr.ServiceRestart, Delay: 10 * time.Second},
-		{Type: mgr.ServiceRestart, Delay: 30 * time.Second},
-		{Type: mgr.ServiceRestart, Delay: 2 * time.Minute},
-	}, uint32((24 * time.Hour).Seconds()))
-	_ = s.SetRecoveryActionsOnNonCrashFailures(true)
+	setRecoveryActions(s)
 
 	if err := writeUninstallEntry(exe); err != nil {
 		return fmt.Errorf("registering uninstall entry: %w", err)
@@ -221,6 +215,33 @@ func Uninstall() error {
 		_ = os.RemoveAll(installDir())
 	}
 	return nil
+}
+
+// setRecoveryActions makes the service manager restart the agent when it
+// exits with an error (as after self-updates) or crashes.
+func setRecoveryActions(s *mgr.Service) {
+	_ = s.SetRecoveryActions([]mgr.RecoveryAction{
+		{Type: mgr.ServiceRestart, Delay: 10 * time.Second},
+		{Type: mgr.ServiceRestart, Delay: 30 * time.Second},
+		{Type: mgr.ServiceRestart, Delay: 2 * time.Minute},
+	}, uint32((24 * time.Hour).Seconds()))
+	_ = s.SetRecoveryActionsOnNonCrashFailures(true)
+}
+
+// ensureRecoveryActions sets the recovery actions again at every service
+// start, in case something (a policy, a tool) removed them.
+func ensureRecoveryActions() {
+	m, err := mgr.Connect()
+	if err != nil {
+		return
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(serviceName)
+	if err != nil {
+		return
+	}
+	defer s.Close()
+	setRecoveryActions(s)
 }
 
 // IsInstalled reports whether the service exists.

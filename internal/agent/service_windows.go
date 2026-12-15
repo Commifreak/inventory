@@ -25,6 +25,9 @@ func PlatformMain(args []string) (bool, int) {
 	if isSvc, err := svc.IsWindowsService(); err == nil && isSvc {
 		return true, runService()
 	}
+	if len(args) > 0 && args[0] == "restart-service" {
+		return true, runUpdateHelper(args[1:])
+	}
 	if len(args) > 0 {
 		return false, 0
 	}
@@ -119,6 +122,7 @@ type agentService struct{ log *slog.Logger }
 func runService() int {
 	lw := newRotatingLog(filepath.Join(DataDir(), "agent.log"), 5<<20)
 	log := slog.New(slog.NewTextHandler(lw, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	ensureRecoveryActions()
 	if err := svc.Run(serviceName, &agentService{log: log}); err != nil {
 		log.Error("service failed", "err", err)
 		return 1
