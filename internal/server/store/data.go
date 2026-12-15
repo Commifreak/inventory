@@ -321,17 +321,22 @@ FROM events WHERE device_id=? AND kind=? AND ts>=? AND received_at>? AND (extern
 // ---------------------------------------------------------------------------
 
 // Prune deletes history older than the cutoff.
-func (s *Store) Prune(ctx context.Context, cutoff time.Time) error {
-	c := cutoff.Unix()
-	for _, q := range []string{
-		`DELETE FROM smart_history WHERE ts<?`,
-		`DELETE FROM software_changes WHERE ts<?`,
-		`DELETE FROM events WHERE ts<?`,
-		`DELETE FROM alerts WHERE state='resolved' AND resolved_at<?`,
-		`DELETE FROM agent_update_log WHERE ts<?`,
-		`DELETE FROM audit_log WHERE ts<?`,
+func (s *Store) Prune(ctx context.Context, history, smart, audit time.Time) error {
+	for _, q := range []struct {
+		sql    string
+		cutoff time.Time
+	}{
+		{`DELETE FROM smart_history WHERE ts<?`, smart},
+		{`DELETE FROM software_changes WHERE ts<?`, history},
+		{`DELETE FROM events WHERE ts<?`, history},
+		{`DELETE FROM alerts WHERE state='resolved' AND resolved_at<?`, history},
+		{`DELETE FROM agent_update_log WHERE ts<?`, history},
+		{`DELETE FROM audit_log WHERE ts<?`, audit},
 	} {
-		if _, err := s.DB.ExecContext(ctx, q, c); err != nil {
+		if q.cutoff.IsZero() {
+			continue // keep for ever
+		}
+		if _, err := s.DB.ExecContext(ctx, q.sql, q.cutoff.Unix()); err != nil {
 			return err
 		}
 	}

@@ -238,7 +238,7 @@ func TestAreaIsolation(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"/settings/general", "/settings/areas", "/settings/users", "/settings/areas/1/delete"} {
-		if code, _ := bob.post(p, url.Values{"name": {"x"}, "instance_name": {"x"}, "retention_days": {"30"}, "username": {"eve"}, "password": {"eve-password-123"}, "superadmin": {"1"}}); code != http.StatusForbidden {
+		if code, _ := bob.post(p, url.Values{"name": {"x"}, "instance_name": {"x"}, "retention_days": {"30"}, "smart_retention_days": {"0"}, "audit_retention_days": {"730"}, "username": {"eve"}, "password": {"eve-password-123"}, "superadmin": {"1"}}); code != http.StatusForbidden {
 			t.Errorf("POST %s: %d, want 403", p, code)
 		}
 	}

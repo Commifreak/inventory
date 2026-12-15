@@ -394,7 +394,7 @@ func TestEndToEnd(t *testing.T) {
 		get(t, c, ts.URL+p)
 	}
 	// CSRF is enforced.
-	resp, _ = c.PostForm(ts.URL+"/settings/general", url.Values{"instance_name": {"x"}, "retention_days": {"30"}})
+	resp, _ = c.PostForm(ts.URL+"/settings/general", url.Values{"instance_name": {"x"}, "retention_days": {"30"}, "smart_retention_days": {"0"}, "audit_retention_days": {"730"}})
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("missing CSRF accepted: %d", resp.StatusCode)
 	}

@@ -81,3 +81,52 @@ func TestTruncateUTF8(t *testing.T) {
 		t.Errorf("truncate: %q", got)
 	}
 }
+
+// TestPrune: history, SMART history and audit log have their own periods;
+// a zero cutoff keeps the data.
+func TestPrune(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := context.Background()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC", OS: "windows", Arch: "amd64", HardwareID: "HW"})
+	old := time.Now().AddDate(-3, 0, 0).Unix()
+	for _, q := range []string{
+		`INSERT INTO events(device_id, key, kind, ts, received_at) VALUES(?, 'old', 'bluescreen', ?, ?)`,
+		`INSERT INTO smart_history(device_id, serial, day, ts) VALUES(?, 'S1', '2023-01-01', ?)`,
+	} {
+		args := []any{er.DeviceID, old}
+		if strings.HasPrefix(q, "INSERT INTO events") {
+			args = append(args, old)
+		}
+		if _, err := s.store.DB.ExecContext(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.store.DB.ExecContext(ctx, `INSERT INTO audit_log(ts, action) VALUES(?, 'old')`, old); err != nil {
+		t.Fatal(err)
+	}
+	g := s.generalSettings(ctx)
+	if err := s.store.Prune(ctx, cutoff(g.RetentionDays), cutoff(g.SmartRetentionDays), cutoff(4*365)); err != nil {
+		t.Fatal(err)
+	}
+	count := func(q string) int {
+		var n int
+		_ = s.store.DB.QueryRowContext(ctx, q).Scan(&n)
+		return n
+	}
+	if n := count(`SELECT COUNT(*) FROM events WHERE key='old'`); n != 0 {
+		t.Errorf("old event kept: %d", n)
+	}
+	if n := count(`SELECT COUNT(*) FROM smart_history WHERE serial='S1'`); n != 1 {
+		t.Errorf("SMART history removed (default: keep for ever): %d", n)
+	}
+	if n := count(`SELECT COUNT(*) FROM audit_log WHERE action='old'`); n != 1 {
+		t.Errorf("audit entry within its period removed: %d", n)
+	}
+	if err := s.store.Prune(ctx, cutoff(g.RetentionDays), cutoff(g.SmartRetentionDays), cutoff(g.AuditRetentionDays)); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT COUNT(*) FROM audit_log WHERE action='old'`); n != 0 {
+		t.Errorf("audit entry older than 2 years kept: %d", n)
+	}
+}

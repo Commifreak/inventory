@@ -166,7 +166,7 @@ func (s *Server) maintenanceLoop(ctx context.Context) {
 	defer t.Stop()
 	for {
 		g := s.generalSettings(ctx)
-		if err := s.store.Prune(ctx, time.Now().AddDate(0, 0, -g.RetentionDays)); err != nil && ctx.Err() == nil {
+		if err := s.store.Prune(ctx, cutoff(g.RetentionDays), cutoff(g.SmartRetentionDays), cutoff(g.AuditRetentionDays)); err != nil && ctx.Err() == nil {
 			s.log.Warn("prune failed", "err", err)
 		}
 		_ = s.store.PurgeExpiredSessions(ctx)
@@ -177,6 +177,15 @@ func (s *Server) maintenanceLoop(ctx context.Context) {
 		case <-t.C:
 		}
 	}
+}
+
+// cutoff is the time before which data older than days is removed; zero
+// (keep for ever) for days <= 0.
+func cutoff(days int) time.Time {
+	if days <= 0 {
+		return time.Time{}
+	}
+	return time.Now().AddDate(0, 0, -days)
 }
 
 // pruneAgents keeps the newest agent versions plus every version in use.

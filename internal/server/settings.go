@@ -71,8 +71,13 @@ type RuleConfig struct {
 
 // GeneralSettings are miscellaneous options.
 type GeneralSettings struct {
-	InstanceName  string `json:"instance_name"`
-	RetentionDays int    `json:"retention_days"`
+	InstanceName string `json:"instance_name"`
+	// RetentionDays: events, software changes, resolved alerts, agent
+	// update log. SMART history and the audit log have their own periods
+	// (0 = keep for ever).
+	RetentionDays      int `json:"retention_days"`
+	SmartRetentionDays int `json:"smart_retention_days"`
+	AuditRetentionDays int `json:"audit_retention_days"`
 }
 
 func (s *Server) collectionConfig(ctx context.Context) protocol.AgentConfig {
@@ -133,7 +138,7 @@ func (s *Server) alertSettings(ctx context.Context) AlertSettings {
 }
 
 func (s *Server) generalSettings(ctx context.Context) GeneralSettings {
-	g := GeneralSettings{InstanceName: "Inventory", RetentionDays: 365}
+	g := GeneralSettings{InstanceName: "Inventory", RetentionDays: 365, SmartRetentionDays: 0, AuditRetentionDays: 730}
 	_, _ = s.store.GetSetting(ctx, setGeneral, &g)
 	if g.RetentionDays < 7 {
 		g.RetentionDays = 7

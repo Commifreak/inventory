@@ -1065,6 +1065,18 @@ func (w *webUI) handleGeneralSave(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g.RetentionDays = days
+	for _, f := range []struct {
+		field string
+		dst   *int
+		label string
+	}{{"smart_retention_days", &g.SmartRetentionDays, "SMART history"}, {"audit_retention_days", &g.AuditRetentionDays, "audit log"}} {
+		n, err := strconv.Atoi(strings.TrimSpace(r.PostFormValue(f.field)))
+		if err != nil || (n != 0 && (n < 7 || n > 3650)) {
+			redirectError(rw, r, "/settings/general", "Keeping the "+f.label+" must be 0 (for ever) or between 7 and 3650 days.")
+			return
+		}
+		*f.dst = n
+	}
 	_ = w.s.store.PutSetting(r.Context(), setGeneral, g)
 	w.s.store.Audit(r.Context(), actor(r), "general.saved", "")
 	redirectFlash(rw, r, "/settings/general", "Saved.")

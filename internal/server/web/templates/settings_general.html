@@ -7,7 +7,9 @@
   <form method="post" action="/settings/general">
     {{template "csrf" .CSRF}}
     <label>Instance name <small class="muted">(page title, mail subject prefix)</small> <input name="instance_name" value="{{$d.General.InstanceName}}" maxlength="60"></label>
-    <label>Keep history for (days) <input name="retention_days" inputmode="numeric" class="short" value="{{$d.General.RetentionDays}}"></label>
+    <label>Keep history for (days) {{template "tip" "Events, software changes, resolved alerts and the agent update log older than this are deleted (checked every hour)."}} <input name="retention_days" inputmode="numeric" class="short" value="{{$d.General.RetentionDays}}"></label>
+    <label>Keep SMART history for (days, 0 = for ever) {{template "tip" "One entry per disk and day – small, and the basis of long-term trends and of the rules for growing error counters."}} <input name="smart_retention_days" inputmode="numeric" class="short" value="{{$d.General.SmartRetentionDays}}"></label>
+    <label>Keep audit log for (days, 0 = for ever) <input name="audit_retention_days" inputmode="numeric" class="short" value="{{$d.General.AuditRetentionDays}}"></label>
     <button class="primary">Save</button>
   </form>
 </section>
