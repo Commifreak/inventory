@@ -48,15 +48,17 @@ func TestEnforceSettings(t *testing.T) {
 		if !strings.HasSuffix(n, "_Classes") {
 			continue
 		}
-		path := n + `\CLSID\` + contextMenuCLSID
-		if ek, err := registry.OpenKey(registry.USERS, path, registry.QUERY_VALUE); err == nil {
-			ek.Close()
-			continue // existed before: leave it
+		for _, c := range contextMenuCLSIDs {
+			path := n + `\CLSID\` + c
+			if ek, err := registry.OpenKey(registry.USERS, path, registry.QUERY_VALUE); err == nil {
+				ek.Close()
+				continue // existed before: leave it
+			}
+			t.Cleanup(func() {
+				_ = registry.DeleteKey(registry.USERS, path+`\InprocServer32`)
+				_ = registry.DeleteKey(registry.USERS, path)
+			})
 		}
-		t.Cleanup(func() {
-			_ = registry.DeleteKey(registry.USERS, path+`\InprocServer32`)
-			_ = registry.DeleteKey(registry.USERS, path)
-		})
 	}
 
 	before := ReadSettings()
