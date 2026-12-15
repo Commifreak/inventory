@@ -60,7 +60,8 @@ selected ones) as a ZIP with one such file per device (audit `devices.export`).
    history (SMART per disk/day, software changes, events). Retention (Settings →
    General, checked hourly): events, software changes, resolved alerts and the agent
    update log 365 days; SMART history for ever (one row per disk and day, basis of
-   trends and counter rules); audit log 730 days – each configurable, 0 = for ever
+   trends and counter rules) – except for disks not reported for the history period,
+   whose SMART history is removed; audit log 730 days – each configurable, 0 = for ever
    for SMART history and audit log.
 
 Default collector intervals (configurable): system 12 h, SMART 4 h, updates 4 h,

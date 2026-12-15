@@ -327,6 +327,9 @@ func (s *Store) Prune(ctx context.Context, history, smart, audit time.Time) erro
 		cutoff time.Time
 	}{
 		{`DELETE FROM smart_history WHERE ts<?`, smart},
+		// Disks not reported any more (replaced, removed) for the history
+		// period: their whole SMART history.
+		{`DELETE FROM smart_history WHERE (device_id, serial) IN (SELECT device_id, serial FROM smart_history GROUP BY device_id, serial HAVING MAX(ts)<?)`, history},
 		{`DELETE FROM software_changes WHERE ts<?`, history},
 		{`DELETE FROM events WHERE ts<?`, history},
 		{`DELETE FROM alerts WHERE state='resolved' AND resolved_at<?`, history},

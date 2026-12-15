@@ -93,6 +93,7 @@ func TestPrune(t *testing.T) {
 	for _, q := range []string{
 		`INSERT INTO events(device_id, key, kind, ts, received_at) VALUES(?, 'old', 'bluescreen', ?, ?)`,
 		`INSERT INTO smart_history(device_id, serial, day, ts) VALUES(?, 'S1', '2023-01-01', ?)`,
+		`INSERT INTO smart_history(device_id, serial, day, ts) VALUES(?, 'GONE', '2023-01-01', ?)`,
 	} {
 		args := []any{er.DeviceID, old}
 		if strings.HasPrefix(q, "INSERT INTO events") {
@@ -101,6 +102,10 @@ func TestPrune(t *testing.T) {
 		if _, err := s.store.DB.ExecContext(ctx, q, args...); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// S1 is still reported: a current entry besides the old one.
+	if _, err := s.store.DB.ExecContext(ctx, `INSERT INTO smart_history(device_id, serial, day, ts) VALUES(?, 'S1', '2026-12-15', ?)`, er.DeviceID, time.Now().Unix()); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := s.store.DB.ExecContext(ctx, `INSERT INTO audit_log(ts, action) VALUES(?, 'old')`, old); err != nil {
 		t.Fatal(err)
@@ -117,8 +122,11 @@ func TestPrune(t *testing.T) {
 	if n := count(`SELECT COUNT(*) FROM events WHERE key='old'`); n != 0 {
 		t.Errorf("old event kept: %d", n)
 	}
-	if n := count(`SELECT COUNT(*) FROM smart_history WHERE serial='S1'`); n != 1 {
-		t.Errorf("SMART history removed (default: keep for ever): %d", n)
+	if n := count(`SELECT COUNT(*) FROM smart_history WHERE serial='S1'`); n != 2 {
+		t.Errorf("SMART history of a reported disk removed (default: keep for ever): %d", n)
+	}
+	if n := count(`SELECT COUNT(*) FROM smart_history WHERE serial='GONE'`); n != 0 {
+		t.Errorf("SMART history of a disk not reported for a year kept: %d", n)
 	}
 	if n := count(`SELECT COUNT(*) FROM audit_log WHERE action='old'`); n != 1 {
 		t.Errorf("audit entry within its period removed: %d", n)
