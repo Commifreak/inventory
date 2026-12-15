@@ -24,8 +24,14 @@
     <option value="seen" {{if eq $d.Sort "seen"}}selected{{end}}>Sort: last seen</option>
     <option value="report" {{if eq $d.Sort "report"}}selected{{end}}>Sort: last report</option>
   </select>
+  {{if eq $d.View "security"}}<input type="hidden" name="view" value="security">{{end}}
   <button>Filter</button>
 </form>
+
+<nav class="subnav viewswitch" aria-label="View">
+  <a href="/?{{$d.Filter}}" {{if eq $d.View "list"}}class="active"{{end}}>List</a>
+  <a href="/?view=security{{with $d.Filter}}&amp;{{.}}{{end}}" {{if eq $d.View "security"}}class="active"{{end}}>Security</a>
+</nav>
 
 {{if not $d.Rows}}
   <div class="card empty">
@@ -36,6 +42,31 @@
       <p>No device matches the filter.</p>
     {{end}}
   </div>
+{{else if eq $d.View "security"}}
+<div class="tablewrap">
+<table class="list security">
+  <thead><tr>
+    <th>Device</th>{{if .MultiArea}}<th>Area</th>{{end}}
+    <th>Secure Boot {{template "tip" "On, with the 2023 certificates and (Windows) the boot manager signed with them. Off or an incomplete certificate update is yellow."}}</th>
+    <th>Encryption {{template "tip" "BitLocker / LUKS / FileVault on the system volume."}}</th>
+    <th>Firewall {{template "tip" "Windows: all profiles on (red if the profile of a connected network is off); macOS: application firewall. Not collected on Linux."}}</th>
+    <th>Antivirus {{template "tip" "Microsoft Defender with real-time protection (signatures at most 7 days old) or another registered antivirus product that is on."}}</th>
+    <th>TPM</th>
+    <th>Support {{template "tip" "End of support of the operating system (endoflife.date); yellow within 3 months."}}</th>
+    <th>Security updates {{template "tip" "Pending security updates reported by the update check."}}</th>
+  </tr></thead>
+  <tbody>
+  {{range $d.Rows}}{{$s := .Sec}}
+  <tr>
+    <td><a class="strong" href="/devices/{{.D.ID}}">{{.D.Name}}</a>
+      <div class="sub">{{if .OSName}}{{.OSName}}{{else}}{{.D.OS}}{{end}}</div></td>
+    {{if $p.MultiArea}}<td>{{index $p.AreaNames .D.AreaID}}</td>{{end}}
+    {{template "seccell" $s.SecureBoot}}{{template "seccell" $s.Encryption}}{{template "seccell" $s.Firewall}}{{template "seccell" $s.Antivirus}}{{template "seccell" $s.TPM}}{{template "seccell" $s.Support}}{{template "seccell" $s.Updates}}
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
 {{else}}
 <form method="post" action="/devices/bulk" id="bulk">
 {{template "csrf" .CSRF}}
@@ -88,3 +119,5 @@
 </form>
 {{end}}
 {{end}}
+
+{{define "seccell"}}<td>{{if .Status}}<span class="badge st-{{.Status}}">{{.Text}}</span>{{else}}<span class="muted">{{.Text}}</span>{{end}}</td>{{end}}
