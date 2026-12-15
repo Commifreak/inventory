@@ -165,6 +165,21 @@ func compliance(st *protocol.SettingState, eff effectivePolicy) string {
 	return compliantNo
 }
 
+// pendingReason says why the state of a managed setting is not known.
+func pendingReason(st *protocol.SettingState, eff effectivePolicy) string {
+	switch {
+	case st == nil:
+		return "not reported (agent too old or no check-in yet)"
+	case st.Compliant == nil && st.Value != "":
+		return st.Value // e.g. "no user signed in"
+	case st.Compliant == nil:
+		return "state not known"
+	case eff.Mode == store.PolicyEnforce && !st.Enforced:
+		return "the agent applies it at its next check-in"
+	}
+	return "state not known"
+}
+
 // stateChip is a state shown as a badge, with the users it applies to
 // (per-user settings).
 type stateChip struct {
