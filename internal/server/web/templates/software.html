@@ -1,0 +1,35 @@
+{{define "content"}}
+{{$d := .Data}}{{$p := .}}
+<div class="pagehead">
+  <h1>Software</h1>
+  <div class="stats"><span><b>{{len $d.Programs}}</b> program{{if ne (len $d.Programs) 1}}s{{end}}{{if $d.Q}} matching{{end}}</span><span>on {{$d.Devices}} device{{if ne $d.Devices 1}}s{{end}} {{template "tip" "Installed programs as reported by the agents' software inventory (Windows uninstall entries, Linux packages, macOS apps). Only devices you can see are included."}}</span></div>
+</div>
+
+<form class="toolbar" method="get" action="/software">
+  <input type="search" name="q" value="{{$d.Q}}" placeholder="Program or publisher …">
+  {{if .MultiArea}}<select name="area" data-autosubmit aria-label="Area">
+    <option value="">All areas</option>
+    {{range .Areas}}<option value="{{.ID}}" {{if eq $d.Area .ID}}selected{{end}}>{{.Name}}</option>{{end}}
+  </select>{{end}}
+  <button>Search</button>
+</form>
+
+{{if not $d.Programs}}
+  <div class="card empty"><p>{{if $d.Q}}No program matches "{{$d.Q}}".{{else}}No software reported yet.{{end}}</p></div>
+{{else}}
+<div class="tablewrap"><table class="list software">
+  <thead><tr><th>Program</th><th>Publisher</th><th>Devices</th><th>Versions</th></tr></thead>
+  <tbody>
+  {{range $d.Programs}}
+  <tr>
+    <td class="strong">{{.Name}}</td>
+    <td class="sub">{{join .Publishers ", "}}</td>
+    <td>{{.Devices}}</td>
+    <td>{{range .Versions}}<details class="swversion"><summary><span class="mono small">{{or .Version "no version"}}</span> <span class="sub">· {{len .Devices}}</span></summary>
+      {{range .Devices}}<a href="/devices/{{.ID}}?tab=software">{{.Name}}</a>{{with .Scope}} <span class="sub">(user {{.}})</span>{{end}}<br>{{end}}</details>{{end}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+</table></div>
+{{end}}
+{{end}}

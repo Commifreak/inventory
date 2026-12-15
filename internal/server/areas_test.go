@@ -205,6 +205,9 @@ func TestAreaIsolation(t *testing.T) {
 	}
 
 	// Alerts, tokens and audit entries of area A are invisible.
+	if _, p := bob.get("/software"); strings.Contains(p, devA.DeviceID) || !strings.Contains(p, devB.DeviceID) {
+		t.Error("software page shows the wrong devices")
+	}
 	if _, p := bob.get("/alerts"); strings.Contains(p, devA.DeviceID) || !strings.Contains(p, devB.DeviceID) {
 		t.Error("alerts page shows the wrong devices")
 	}

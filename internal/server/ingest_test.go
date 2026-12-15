@@ -81,3 +81,14 @@ func TestTruncateUTF8(t *testing.T) {
 		t.Errorf("truncate: %q", got)
 	}
 }
+
+func TestNaturalCompare(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{{"1.10", "1.9", 1}, {"0.80", "0.83", -1}, {"24.08", "24.08", 0}, {"2.5.32", "2.5.4", 1}, {"", "1", -1}, {"1.0a", "1.0b", -1}} {
+		if got := naturalCompare(c.a, c.b); got != c.want {
+			t.Errorf("naturalCompare(%q, %q) = %d, want %d", c.a, c.b, got, c.want)
+		}
+	}
+}

@@ -418,7 +418,7 @@
   <div class="cardhead"><h2>Installed software ({{len .Items}})</h2><input type="search" placeholder="Filter …" data-filter="#swtable"></div>
   <div class="tablewrap"><table class="compact" id="swtable">
     <thead><tr><th>Name</th><th>Version</th><th>Publisher</th><th>Installed</th><th>Source</th></tr></thead>
-    <tbody>{{range .Items}}<tr><td>{{.Name}}</td><td class="mono small">{{.Version}}</td><td>{{.Publisher}}</td><td class="nowrap">{{.InstallDate}}</td><td class="sub">{{.Source}}{{if .Scope}}{{if ne .Scope "machine"}} · {{.Scope}}{{end}}{{end}}{{if .Arch}} · {{.Arch}}{{end}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .Items}}<tr><td><a class="plain" href="/software?q={{.Name}}" title="On which devices?">{{.Name}}</a></td><td class="mono small">{{.Version}}</td><td>{{.Publisher}}</td><td class="nowrap">{{.InstallDate}}</td><td class="sub">{{.Source}}{{if .Scope}}{{if ne .Scope "machine"}} · {{.Scope}}{{end}}{{end}}{{if .Arch}} · {{.Arch}}{{end}}</td></tr>{{end}}</tbody>
   </table></div>
 </section>
 {{end}}
