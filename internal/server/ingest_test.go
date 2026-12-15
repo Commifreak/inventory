@@ -72,3 +72,12 @@ func TestIngestBadSection(t *testing.T) {
 		t.Error("unreadable section stored")
 	}
 }
+
+func TestTruncateUTF8(t *testing.T) {
+	if got := truncate("Größe", 3); got != "Gr" {
+		t.Errorf("truncate: %q", got)
+	}
+	if got := truncate("abc", 5); got != "abc" {
+		t.Errorf("truncate: %q", got)
+	}
+}
