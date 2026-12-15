@@ -409,3 +409,26 @@ func TestPolicyChangeQuickCheckin(t *testing.T) {
 		t.Fatalf("removed policy: wait %v", wait)
 	}
 }
+
+// TestStartupMarkerAndSelfTest: the marker tells the update helper that a
+// version came up; the self test fails on a broken state file.
+func TestStartupMarkerAndSelfTest(t *testing.T) {
+	testRoot = t.TempDir()
+	defer func() { testRoot = "" }()
+	_ = os.MkdirAll(DataDir(), 0o755)
+	before := time.Now()
+	if startedSince(Version, before) {
+		t.Fatal("started without marker")
+	}
+	writeStartupMarker()
+	if !startedSince(Version, before) || startedSince("other", before) || startedSince(Version, time.Now().Add(time.Minute)) {
+		t.Error("startup marker not recognised correctly")
+	}
+	if err := SelfTest(); err != nil {
+		t.Errorf("self test without config: %v", err)
+	}
+	_ = os.WriteFile(statePath(), []byte("{broken"), 0o600)
+	if err := SelfTest(); err == nil {
+		t.Error("self test passed with a broken state file")
+	}
+}

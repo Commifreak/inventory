@@ -2,10 +2,12 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -56,6 +58,12 @@ func (a *Agent) update(ctx context.Context, offer *protocol.UpdateOffer) error {
 		return fmt.Errorf("replacing binary: %w", err)
 	}
 	a.log.Info("update installed, restarting", "from", Version, "to", offer.Version)
+	// Windows: a helper process starts the service again and rolls back if
+	// the new version does not come up (no-op where the service manager
+	// restarts the agent by itself).
+	if err := startUpdateHelper(offer.Version); err != nil {
+		a.log.Warn("cannot start the update helper, relying on the service manager", "err", err)
+	}
 	return ErrRestart
 }
 
@@ -167,4 +175,46 @@ func restoreOldBinary(cur string) error {
 		return err
 	}
 	return os.Rename(old, cur)
+}
+
+// startupMarker is written once the agent has started (config and state
+// loaded, pending update checked). The Windows update helper waits for it
+// to know that the new version came up.
+func startupMarker() string { return filepath.Join(DataDir(), "startup.ok") }
+
+func writeStartupMarker() {
+	_ = writeFileAtomic(startupMarker(), []byte(Version+"\n"+time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644)
+}
+
+// startedSince reports whether version wrote its startup marker after t.
+func startedSince(version string, t time.Time) bool {
+	b, err := os.ReadFile(startupMarker())
+	if err != nil {
+		return false
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) < 2 || lines[0] != version {
+		return false
+	}
+	at, err := time.Parse(time.RFC3339, lines[1])
+	return err == nil && !at.Before(t.Truncate(time.Second))
+}
+
+// SelfTest checks that this binary can load what it needs to run – the
+// updater runs it on a new binary before switching to it. It prints only the
+// version on success.
+func SelfTest() error {
+	if _, err := LoadConfig(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("load config: %w", err)
+	}
+	if b, err := os.ReadFile(statePath()); err == nil {
+		var s State
+		if err := json.Unmarshal(b, &s); err != nil {
+			return fmt.Errorf("read state: %w", err)
+		}
+	}
+	if len(Collectors()) == 0 {
+		return errors.New("no collectors")
+	}
+	return nil
 }

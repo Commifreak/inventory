@@ -47,7 +47,12 @@ func main() {
 	case "version":
 		fmt.Println(agent.Version)
 	case "selftest":
-		// Used by the updater: the binary must start and report its version.
+		// Used by the updater: the binary must start, load its configuration
+		// and state, and report its version.
+		if err := agent.SelfTest(); err != nil {
+			fmt.Fprintln(os.Stderr, "selftest failed:", err)
+			os.Exit(1)
+		}
 		fmt.Println(agent.Version)
 	case "run":
 		os.Exit(runForeground())
