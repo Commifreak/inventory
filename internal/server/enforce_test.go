@@ -174,3 +174,20 @@ func TestPolicies(t *testing.T) {
 		t.Error("alert rule hint missing")
 	}
 }
+
+// TestPolicyPendingNote: the "takes effect …" note after a change only for
+// settings that do not take effect right away.
+func TestPolicyPendingNote(t *testing.T) {
+	boot := time.Now().Add(-time.Hour)
+	diag := &store.AgentDiagnostics{Data: protocol.AgentDiagnostics{Settings: []protocol.SettingState{
+		{Name: protocol.SettingFastStartupOff, Compliant: ptr(true), Enforced: true, ChangedAt: time.Now()},
+		{Name: protocol.SettingBatteryPercent, Compliant: ptr(true), Enforced: true, ChangedAt: time.Now()},
+	}}}
+	got := map[string]bool{}
+	for _, v := range policyViews(&store.Device{ID: "d", OS: protocol.OSWindows}, nil, diag, boot) {
+		got[v.Name] = v.Pending
+	}
+	if !got[protocol.SettingFastStartupOff] || got[protocol.SettingBatteryPercent] {
+		t.Errorf("pending: %v", got)
+	}
+}

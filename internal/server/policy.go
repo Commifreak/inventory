@@ -23,21 +23,22 @@ type policySetting struct {
 	PerUser   bool // set per signed-in user
 	Tip       string
 	Note      string // when a change takes effect
+	Immediate bool   // takes effect right away (no note after a change)
 }
 
 var policyCatalog = []policySetting{
 	{protocol.SettingFastStartupOff, protocol.OSWindows, "Fast startup", "Off", "On", false,
 		"With fast startup (the Windows default), Shut down hibernates the Windows kernel instead of ending it: drivers and pending updates are not started fresh and Windows does not measure the boot. A policy turns it off, so Shut down really shuts down and the next power on is a cold boot. Restart is not affected either way.",
-		"Takes effect at the next shutdown."},
+		"Takes effect at the next shutdown.", false},
 	{protocol.SettingFullContextMenu, protocol.OSWindows, "Right-click menu (Windows 11)", "Full", "Compact", true,
 		"Windows 11 shows a compact right-click menu in Explorer and hides the rest behind \"Show more options\". A policy has the agent set a registry value for every signed-in user so the full menu shows right away. Not an official Microsoft setting – a feature update may stop it from working. Windows 10 always shows the full menu.",
-		"Takes effect when the user signs in again (or Explorer restarts)."},
+		"Takes effect when the user signs in again (or Explorer restarts).", false},
 	{protocol.SettingBatteryPercent, protocol.OSWindows, "Battery percentage in the taskbar (Windows 11)", "Shown", "Hidden", true,
 		"The charge in percent next to the battery icon in the taskbar (Settings → Power & battery, Windows 11 24H2 and later; hidden by default). A policy shows it for every signed-in user. Devices without a battery are not affected.",
-		"Takes effect right away."},
+		"Takes effect right away.", true},
 	{protocol.SettingStartMobileDeviceOff, protocol.OSWindows, "Phone panel in Start (Windows 11)", "Hidden", "Shown", true,
 		"Windows 11 shows a linked phone (Phone Link) in the Start menu by default. A policy turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user. Not applicable without the Phone Link app (e.g. LTSC editions).",
-		"Takes effect when the user signs in again."},
+		"Takes effect when the user signs in again.", false},
 }
 
 func policySettingByName(name string) (policySetting, bool) {
@@ -243,7 +244,7 @@ type policyView struct {
 	Override  string          // the device's own mode, "" = inherit
 	Status    string          // compliant* (only for managed settings)
 	Waiting   bool            // enforced, the agent has not picked it up yet
-	Pending   bool            // changed by the agent since the last start
+	Pending   bool            // changed by the agent since the last start, not effective yet
 }
 
 // policyViews combines policies and the reported state for a device.
@@ -267,7 +268,7 @@ func policyViews(d *store.Device, all []store.Policy, diag *store.AgentDiagnosti
 		}
 		if v.State != nil {
 			v.Waiting = v.Effective.Mode == store.PolicyEnforce && !v.State.Enforced && v.State.NotApplicable == ""
-			v.Pending = !v.State.ChangedAt.IsZero() && v.State.ChangedAt.After(boot)
+			v.Pending = !p.Immediate && !v.State.ChangedAt.IsZero() && v.State.ChangedAt.After(boot)
 		}
 		out = append(out, v)
 	}
