@@ -53,12 +53,20 @@ func (s *Store) SetPolicy(ctx context.Context, areaID int64, deviceID, setting, 
 	if deviceID != "" {
 		dev = deviceID
 	}
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM policies WHERE IFNULL(area_id, 0)=? AND IFNULL(device_id, '')=? AND setting=?`, areaID, deviceID, setting)
-	if err != nil || mode == "" {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
 		return err
 	}
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO policies(area_id, device_id, setting, mode, updated_at) VALUES(?,?,?,?,?)`, area, dev, setting, mode, time.Now().Unix())
-	return err
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM policies WHERE IFNULL(area_id, 0)=? AND IFNULL(device_id, '')=? AND setting=?`, areaID, deviceID, setting); err != nil {
+		return err
+	}
+	if mode != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO policies(area_id, device_id, setting, mode, updated_at) VALUES(?,?,?,?,?)`, area, dev, setting, mode, time.Now().Unix()); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // AllAgentDiagnostics returns the diagnostics of all devices by device ID.
