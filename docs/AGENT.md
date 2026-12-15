@@ -96,7 +96,7 @@ the agents can keep (Windows; all not managed by default):
 | Setting: target (Windows default) | What the agent sets | Takes effect |
 |---|---|---|
 | Fast startup: Off (On) | `HiberbootEnabled` = 0 | at the next shutdown |
-| Right-click menu (Windows 11): Full (Compact) | empty `InprocServer32` of the two Windows 11 menu handlers (the second one for the menu that came with the November 2026 update), per signed-in user | after signing in again |
+| Right-click menu (Windows 11): Full (Compact) | empty `InprocServer32` of the two Windows 11 menu handlers (the second one is reported to be needed since the November 2026 update), per signed-in user | after signing in again |
 | Battery percentage in the taskbar (Windows 11 24H2+, devices with a battery): Shown (Hidden) | `IsBatteryPercentageEnabled` = 1, per signed-in user | right away |
 | Phone panel in Start (Windows 11): Hidden (Shown) | `IsEnabled` = 0 of the Phone Link Start companion, per signed-in user; not applicable without the Phone Link app (e.g. LTSC) | after signing in again |
 

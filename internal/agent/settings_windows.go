@@ -61,10 +61,10 @@ func fastStartupSetting(enforce bool) (protocol.SettingState, bool) {
 // contextMenuCLSIDs are the Windows 11 context menu handlers. An empty
 // InprocServer32 default value in the user's classes makes Explorer fall
 // back to the full menu; it takes effect when Explorer restarts (sign-in).
-// The second one is needed by the menu that came with the November 2026
-// update (KB5132061) – rolled out gradually: on many devices the first one
-// alone still works. Which menu a device runs cannot be read, so the state
-// follows the first key and enforcing sets both (harmless where unused).
+// The second one is reported to be needed since the November 2026 update
+// (KB5132061; community reports, not confirmed on our clients – a 26H2
+// client with the December update works with the first one alone). So the
+// state follows the first key, and enforcing sets both (harmless if unused).
 var contextMenuCLSIDs = []string{`{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}`, `{51668040-5e31-4023-bbe3-149163bd80f1}`}
 
 // windowsBuild returns the build number of Windows (0 if unknown).
