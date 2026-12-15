@@ -137,7 +137,7 @@ func (s *Server) sendChannel(ctx context.Context, c store.Channel, msg channelMe
 		if err != nil {
 			return fmt.Errorf("decrypting the secret: %w", err)
 		}
-		return sendWebhook(ctx, c.Config.URL, secret, msg, s.cfg.Version)
+		return postWebhook(ctx, c.Config.URL, secret, msg.Event, msg, s.cfg.Version)
 	case store.ChannelTelegram:
 		token, err := s.secrets.Decrypt(c.Config.TokenEnc)
 		if err != nil {
@@ -148,9 +148,9 @@ func (s *Server) sendChannel(ctx context.Context, c store.Channel, msg channelMe
 	return fmt.Errorf("unknown channel type %q", c.Kind)
 }
 
-// sendWebhook posts the message as JSON. With a secret, the body is signed:
+// postWebhook posts the message as JSON. With a secret, the body is signed:
 // X-Inventory-Signature: sha256=<hex HMAC-SHA256 of the body>.
-func sendWebhook(ctx context.Context, target, secret string, msg channelMessage, version string) error {
+func postWebhook(ctx context.Context, target, secret, event string, msg any, version string) error {
 	body, err := json.Marshal(msg)
 	if err != nil {
 		return err
@@ -161,7 +161,7 @@ func sendWebhook(ctx context.Context, target, secret string, msg channelMessage,
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Inventory/"+version)
-	req.Header.Set("X-Inventory-Event", msg.Event)
+	req.Header.Set("X-Inventory-Event", event)
 	if secret != "" {
 		m := hmac.New(sha256.New, []byte(secret))
 		m.Write(body)

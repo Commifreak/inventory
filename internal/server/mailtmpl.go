@@ -33,6 +33,10 @@ type mailData struct {
 	Rows     [][2]string // label, value
 	Sections []mailSection
 	URL      string
+	// ButtonText labels the link to URL (default "Open device in Inventory").
+	ButtonText string
+	// Footer replaces the default footer line.
+	Footer string
 }
 
 // Mail clients ignore most CSS: layout tables and inline styles only. The
@@ -91,13 +95,13 @@ var alertMailTmpl = template.Must(template.New("mail").Parse(`<!doctype html>
       {{end}}{{end}}
       {{if .URL}}
       <tr><td style="padding:22px 24px 4px;">
-        <a href="{{.URL}}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:6px;">Open device in Inventory</a>
+        <a href="{{.URL}}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:6px;">{{or .ButtonText "Open device in Inventory"}}</a>
       </td></tr>
       {{end}}
       <tr><td style="padding:18px 24px 22px;"></td></tr>
     </table>
   </td></tr>
-  <tr><td class="muted" style="padding:12px 4px;font-size:12px;color:#677284;text-align:center;">Sent by Inventory – read-only monitoring. Notification settings are managed in the Inventory web UI.</td></tr>
+  <tr><td class="muted" style="padding:12px 4px;font-size:12px;color:#677284;text-align:center;">{{or .Footer "Sent by Inventory – read-only monitoring. Notification settings are managed in the Inventory web UI."}}</td></tr>
 </table>
 </td></tr>
 </table>
