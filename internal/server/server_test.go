@@ -378,6 +378,9 @@ func TestEndToEnd(t *testing.T) {
 	if raw := get(t, c, ts.URL+"/devices/"+er.DeviceID+"/raw.json"); !strings.Contains(raw, `"sections"`) || !strings.Contains(raw, "Samsung SSD 870") {
 		t.Errorf("raw export incomplete")
 	}
+	if p := get(t, c, ts.URL+"/software?q=7-zip"); !strings.Contains(p, "7-Zip") || !strings.Contains(p, "24.08") || !strings.Contains(p, `href="/devices/`+er.DeviceID+`?tab=software"`) || strings.Contains(p, ">VLC<") {
+		t.Error("software search incomplete")
+	}
 	if files := unzipFiles(t, get(t, c, ts.URL+"/devices/raw.zip")); len(files) != 1 || !strings.Contains(files["PC-ANNA-"+er.DeviceID+".json"], "Samsung SSD 870") {
 		t.Errorf("raw ZIP export incomplete: %d files", len(files))
 	}

@@ -238,6 +238,7 @@ func TestScreenshots(t *testing.T) {
 	dump("/devices/"+ids["LAPTOP-02"]+"?tab=updates", "device-updates")
 	dump("/devices/"+ids["WORKSTATION-01"]+"?tab=policies", "device-policies")
 	dump("/settings/policies", "policies")
+	dump("/software", "software")
 	dump("/alerts", "alerts")
 	dump("/settings/alerts", "alert-rules")
 	dump("/settings/install", "install")

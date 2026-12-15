@@ -58,6 +58,7 @@ func (w *webUI) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /devices/{id}/area", s.requireSuper(w.handleDeviceArea))
 	mux.HandleFunc("POST /devices/bulk", s.requireUser(w.handleDevicesBulk))
 	mux.HandleFunc("GET /alerts", s.requireUser(w.handleAlerts))
+	mux.HandleFunc("GET /software", s.requireUser(w.handleSoftwarePage))
 
 	mux.HandleFunc("GET /settings", s.requireUser(func(rw http.ResponseWriter, r *http.Request) {
 		http.Redirect(rw, r, "/settings/install", http.StatusSeeOther)

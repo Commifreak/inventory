@@ -22,7 +22,7 @@ status, software inventory and e-mail alerts, in one Docker container.
 |---|---|
 | Disks | SMART for all disks (system disk highlighted): health, temperature, reallocated/pending/uncorrectable sectors, NVMe wear and spare, trends |
 | Updates | Windows Update (pending, history incl. failures with error codes, reboot pending, WSUS, services) · apt/dnf/zypper/pacman · macOS softwareupdate |
-| Software | Installed software with change log (installed / updated / removed) |
+| Software | Installed software with change log (installed / updated / removed); search across all devices – which devices have a program, in which version |
 | System | OS and build, end of support, hardware (memory modules, slots, storage controllers, graphics cards and drivers), volumes, network (IPs, gateway, DNS, Wi-Fi), time servers, boot duration and what slowed it down, last logons and administrators |
 | Firmware | Linux (fwupd): devices, available and failed firmware updates, platform security (HSI) |
 | Software RAID | Linux md arrays: state, rebuilds, last scrub, mismatches, read errors and bad blocks |
@@ -65,7 +65,11 @@ from their policy and more.
   </tr>
   <tr>
     <td><a href="docs/screenshots/areas.png"><img src="docs/screenshots/areas.png" alt="Areas"></a><br><b>Areas</b> – users manage their own devices; SSO groups and alert recipients per area</td>
+    <td><a href="docs/screenshots/software.png"><img src="docs/screenshots/software.png" alt="Software"></a><br><b>Software</b> – installed programs of all devices by name and version, with the devices</td>
+  </tr>
+  <tr>
     <td><a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" alt="Phone" width="60%"></a><br><b>On the phone</b> – responsive, installable as an app</td>
+    <td></td>
   </tr>
 </table>
 

@@ -25,6 +25,7 @@
   <a class="brand" href="/"><img src="/static/favicon.svg" alt="" width="22" height="22"> <span class="brand-name">{{.Instance}}</span></a>
   <nav>
     <a href="/" {{if eq .Nav "devices"}}class="active"{{end}}>Devices</a>
+    <a href="/software" {{if eq .Nav "software"}}class="active"{{end}}>Software</a>
     <a href="/alerts" {{if eq .Nav "alerts"}}class="active"{{end}}>Alerts</a>
     <a href="/settings/install" {{if eq .Nav "settings"}}class="active"{{end}}>Settings</a>
   </nav>

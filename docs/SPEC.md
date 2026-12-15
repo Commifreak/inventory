@@ -183,6 +183,9 @@ software 12 h, autostart 12 h, events 4 h.
   runs `fwupdmgr refresh` – fwupd-refresh.timer does – and never flashes), firmware update history.
 - **Software:** Windows Uninstall registry (machine, 32/64-bit, loaded user hives;
   never `Win32_Product`), dpkg/rpm/pacman, snap, flatpak, macOS applications.
+  The *Software* page (top navigation) lists the programs of all visible devices
+  grouped by name, with each version and its devices; search by name or publisher,
+  area filter. Program names on a device's Software tab link to it.
 - **Autostart:** Run/RunOnce (with Task Manager enabled state), startup folders,
   scheduled tasks with boot/logon triggers, automatic services; systemd units,
   cron `@reboot`, XDG autostart, rc.local; launchd.
