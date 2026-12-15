@@ -1,8 +1,12 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/commifreak/inventory/internal/protocol"
 )
@@ -38,5 +42,33 @@ func TestSoftwareChanges(t *testing.T) {
 		if fmt.Sprint(got) != fmt.Sprint(tc.want) {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// TestIngestBadSection: a section the server cannot decode is stored as an
+// error; the other sections of the report are kept.
+func TestIngestBadSection(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := context.Background()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC", OS: "windows", Arch: "amd64", HardwareID: "HW"})
+	now := time.Now().UTC().Format(time.RFC3339)
+	rep := map[string]any{"agent_version": "1.0.0", "sections": map[string]any{
+		protocol.CollectSystem:   json.RawMessage(`{"collected_at":"` + now + `","data":{"os":"not an object"}}`),
+		protocol.CollectSoftware: json.RawMessage(`{"collected_at":"` + now + `","data":{"items":[{"name":"bash","version":"5.2"}]}}`),
+		protocol.CollectSMART:    json.RawMessage(`"not a section"`),
+	}}
+	if code := postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, rep, nil); code != 200 {
+		t.Fatalf("report: %d", code)
+	}
+	snaps, _ := s.store.Snapshots(ctx, er.DeviceID)
+	if sw := snaps[protocol.CollectSoftware]; sw == nil || !strings.Contains(string(sw.Data), "bash") {
+		t.Errorf("software not stored: %+v", sw)
+	}
+	if sys := snaps[protocol.CollectSystem]; sys == nil || !strings.Contains(sys.Error, "could not read") || len(sys.Data) != 0 {
+		t.Errorf("system: %+v", sys)
+	}
+	if snaps[protocol.CollectSMART] != nil {
+		t.Error("unreadable section stored")
 	}
 }
