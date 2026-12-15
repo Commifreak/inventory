@@ -57,7 +57,11 @@ selected ones) as a ZIP with one such file per device (audit `devices.export`).
 2. **Check-in** every 15 min (configurable): heartbeat, returns configuration,
    update offer, "collect now" requests, revocation.
 3. **Report**: collector sections (gzip), stored as latest snapshot plus derived
-   history (SMART per disk/day, software changes, events).
+   history (SMART per disk/day, software changes, events). One retention period
+   (Settings → General, "Keep history for", default 365 days, 7–3650; checked hourly)
+   applies to all history: SMART history, software changes, events, resolved alerts,
+   the agent update log and the audit log. Latest snapshots, open alerts and
+   `seen_items` are kept.
 
 Default collector intervals (configurable): system 12 h, SMART 4 h, updates 4 h,
 software 12 h, autostart 12 h, events 4 h.
