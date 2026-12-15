@@ -7,6 +7,9 @@ Guidance for Claude Code when working in this repository.
 - Talk to the maintainer in **German**; everything in the repository (code, comments,
   UI texts, mails, docs, commit messages) is **English**.
 - Clarify open questions before starting larger changes; small, obvious fixes can be done directly.
+- Before writing code, give the maintainer a short summary of the planned change (what,
+  where, how users notice it) and wait for the go-ahead. Small, obvious fixes (typos,
+  wording, an evident one-line bug) are exempt.
 - Every change goes through a pull request – in both repositories – which Claude merges right
   away with **squash merge** (no review wait). The PR title becomes the commit subject on
   `main` and the changelog line: short, user-facing English ("Show pending add-on updates for
