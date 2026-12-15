@@ -128,6 +128,11 @@ exclude `/api/agent/` from the middleware – agents cannot log in.
 | `agents/<version>/` | agent binaries; old versions are kept for pinning/rollback (newest 5 + all in use) |
 | `eol/` | cached end-of-support data |
 
+History older than the retention period under Settings → General ("Keep history
+for", default 365 days) is deleted every hour: SMART history, software changes,
+events, resolved alerts, agent update log and audit log. The latest data of each
+device and open alerts are kept.
+
 The container runs as UID 65532. Named volumes work out of the box; for bind
 mounts run `chown -R 65532:65532 <dir>` first.
 
