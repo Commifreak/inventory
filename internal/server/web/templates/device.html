@@ -169,7 +169,7 @@
     <thead><tr><th>Volume</th><th>File system</th><th>Size</th><th>Free</th><th class="w30">Used</th></tr></thead>
     <tbody>
     {{range .Volumes}}{{$u := volUsed .}}
-      <tr><td>{{.Mount}}{{if .Label}} <span class="muted">{{.Label}}</span>{{end}}{{if .System}} <span class="badge st-info">system</span>{{end}}</td>
+      <tr><td>{{.Mount}}{{if .Label}} <span class="muted">{{.Label}}</span>{{end}}{{if .System}} <span class="badge st-info">system</span>{{end}}{{if .Removable}} <span class="badge">removable</span>{{end}}</td>
         <td>{{.FS}}</td><td>{{bytes .SizeBytes}}</td><td>{{bytes .FreeBytes}}</td>
         <td><meter min="0" max="100" low="80" high="90" optimum="10" value="{{printf "%.1f" $u}}"></meter> <span class="sub">{{printf "%.0f" $u}}%</span></td></tr>
     {{end}}

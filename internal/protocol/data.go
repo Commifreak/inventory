@@ -218,7 +218,8 @@ type Volume struct {
 	Device     string `json:"device,omitempty"`
 	SizeBytes  uint64 `json:"size_bytes"`
 	FreeBytes  uint64 `json:"free_bytes"`
-	System     bool   `json:"system,omitempty"` // holds the OS
+	System     bool   `json:"system,omitempty"`    // holds the OS
+	Removable  bool   `json:"removable,omitempty"` // USB stick, memory card
 	Encrypted  *bool  `json:"encrypted,omitempty"`
 	Encryption string `json:"encryption,omitempty"` // "BitLocker (on)", "LUKS", "FileVault"
 }

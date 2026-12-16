@@ -129,7 +129,8 @@ func sampleReport(now time.Time) protocol.Report {
 						Ports: []protocol.StoragePort{{Port: "bus 0 · target 0", Occupied: true, Device: "Samsung SSD 870", Path: `\\.\PHYSICALDRIVE0`}}},
 					{Name: "Intel SATA (AHCI) controller [8086:a352]", Type: "SATA (AHCI)", PortsComplete: true,
 						Ports: []protocol.StoragePort{{Port: "1", Occupied: true, Speed: "6.0 Gbps", Device: "Samsung SSD 870", Path: "/dev/sda"}, {Port: "2"}}}}},
-			Volumes: []protocol.Volume{{Mount: "C:", FS: "NTFS", SizeBytes: 500 << 30, FreeBytes: 10 << 30, System: true, Encrypted: ptr(false), Encryption: "BitLocker off"}},
+			Volumes: []protocol.Volume{{Mount: "C:", FS: "NTFS", SizeBytes: 500 << 30, FreeBytes: 10 << 30, System: true, Encrypted: ptr(false), Encryption: "BitLocker off"},
+				{Mount: "F:", Label: "USB stick", FS: "FAT32", SizeBytes: 32 << 30, FreeBytes: 0, Removable: true}},
 			Network: []protocol.NetAdapter{{Name: "Ethernet", IPs: []string{"192.168.1.10/24", "fe80::1/64"}, Up: true, DHCP: ptr(true)}},
 			Users:   protocol.UsersInfo{CurrentUsers: []string{"PC\\anna"}, Admins: []string{"PC\\Administrator", "PC\\anna"}, LastLogons: []protocol.UserLogon{{User: "anna", Time: now}}},
 			Security: protocol.SecurityInfo{
@@ -295,6 +296,11 @@ func TestEndToEnd(t *testing.T) {
 	}
 	if rules["disk_errors"] {
 		t.Errorf("disk error on an external disk raised an alert")
+	}
+	for _, a := range open {
+		if a.Rule == "disk_space" && a.Subject == "F:" {
+			t.Errorf("full removable volume raised an alert: %s", a.Message)
+		}
 	}
 	if len(fm.sent) != 1 {
 		t.Fatalf("expected one mail, got %v", fm.sent)

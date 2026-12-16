@@ -135,7 +135,7 @@ software 12 h, autostart 12 h, events 4 h.
   CPU, memory, virtual, graphics adapters with VRAM and driver – Windows: PCI adapters from
   Win32_VideoController plus the driver's class key for the real VRAM size and AMD's Adrenalin version,
   NVIDIA's version derived from the Windows driver version; Linux: PCI display controllers with kernel
-  driver, amdgpu VRAM from sysfs, NVIDIA via nvidia-smi; macOS: system_profiler); volumes with usage; network adapters (IPs, MAC, gateway,
+  driver, amdgpu VRAM from sysfs, NVIDIA via nvidia-smi; macOS: system_profiler); volumes with usage (incl. removable ones – USB sticks, memory cards – marked "removable"; Windows `DriveType` 2, Linux lsblk `RM`; the low disk space rule skips them); network adapters (IPs, MAC, gateway,
   DNS, DHCP, Wi-Fi SSID; IPv6 addresses labelled temporary/stable/DHCPv6/static/deprecated –
   Linux `ip -j addr` flags, macOS `ifconfig` flags, Windows `MSFT_NetIPAddress` origins with
   temporary = router advertisement + random suffix + prefix length 128 –, plus ULA/link-local;

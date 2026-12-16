@@ -307,6 +307,19 @@ type lsblkDev struct {
 	Children   []lsblkDev `json:"children"`
 }
 
+// lsblkFlag reads a boolean lsblk column (true or "1", depending on the version).
+func lsblkFlag(v any) bool {
+	switch b := v.(type) {
+	case bool:
+		return b
+	case string:
+		return b == "1"
+	case float64:
+		return b == 1
+	}
+	return false
+}
+
 func lsblk(ctx context.Context) []lsblkDev {
 	out, err := runCmd(ctx, "lsblk", "-J", "-o", "NAME,PATH,TYPE,FSTYPE,MOUNTPOINT,SERIAL,TRAN,MODEL,RM")
 	if err != nil {
@@ -341,10 +354,11 @@ var realFS = map[string]bool{"ext2": true, "ext3": true, "ext4": true, "xfs": tr
 	"ntfs": true, "ntfs3": true, "exfat": true, "vfat": true, "jfs": true, "reiserfs": true, "bcachefs": true, "fuseblk": true}
 
 func linuxVolumes(blk []lsblkDev) []protocol.Volume {
-	crypt := map[string]bool{}
-	walkBlk(blk, func(n, _ lsblkDev, c bool) {
+	crypt, removable := map[string]bool{}, map[string]bool{}
+	walkBlk(blk, func(n, disk lsblkDev, c bool) {
 		if n.Mountpoint != "" {
 			crypt[n.Mountpoint] = c
+			removable[n.Mountpoint] = lsblkFlag(disk.RM)
 		}
 	})
 	f, err := os.Open("/proc/self/mounts")
@@ -375,7 +389,7 @@ func linuxVolumes(blk []lsblkDev) []protocol.Volume {
 		if err := syscall.Statfs(mnt, &st); err != nil {
 			continue
 		}
-		v := protocol.Volume{Mount: mnt, FS: fstype, Device: dev, SizeBytes: st.Blocks * uint64(st.Bsize), FreeBytes: st.Bavail * uint64(st.Bsize), System: mnt == "/"}
+		v := protocol.Volume{Mount: mnt, FS: fstype, Device: dev, SizeBytes: st.Blocks * uint64(st.Bsize), FreeBytes: st.Bavail * uint64(st.Bsize), System: mnt == "/", Removable: removable[mnt] && mnt != "/"}
 		if c, ok := crypt[mnt]; ok {
 			v.Encrypted = boolPtr(c)
 			if c {
