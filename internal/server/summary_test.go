@@ -122,3 +122,40 @@ func TestWeeklySummary(t *testing.T) {
 		t.Errorf("channel summary: %s", bodies[0])
 	}
 }
+
+// TestAgentUpdateFailedRetry: the alert stays open while the update is
+// offered again and closes once it worked.
+func TestAgentUpdateFailedRetry(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := context.Background()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC", OS: "windows", Arch: "amd64", HardwareID: "HW"})
+	postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, sampleReport(time.Now()), nil)
+	state := func(st string) *store.Alert {
+		t.Helper()
+		_ = s.store.SetUpdateState(ctx, er.DeviceID, "9.9.9", st, map[string]string{updFailed: "connection reset"}[st])
+		s.runAlerts(ctx, nil)
+		open, _ := s.store.OpenAlertsForDevice(ctx, er.DeviceID)
+		for _, a := range open {
+			if a.Rule == "agent_update_failed" {
+				return &a
+			}
+		}
+		return nil
+	}
+	if a := state(updFailed); a == nil || !strings.Contains(a.Message, "connection reset") {
+		t.Fatalf("failed update: %+v", a)
+	}
+	for range 2 {
+		if a := state(updOffered); a == nil || !strings.HasSuffix(a.Message, "connection reset – retrying.") {
+			t.Fatalf("retry closed the alert or repeated the note: %+v", a)
+		}
+	}
+	if a := state(updDone); a != nil {
+		t.Errorf("alert still open after the update worked: %+v", a)
+	}
+	// A fresh offer without a previous failure opens nothing.
+	if a := state(updOffered); a != nil {
+		t.Errorf("alert for a normal offer: %+v", a)
+	}
+}
