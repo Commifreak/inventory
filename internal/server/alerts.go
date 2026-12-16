@@ -283,8 +283,23 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 	}
 	if rc, on := rule("agent_update_failed"); on {
 		ev.ok("agent_update_failed")
-		if d.UpdateState == updFailed {
+		switch d.UpdateState {
+		case updFailed:
 			ev.add(rc, "agent_update_failed", "", "Updating the agent to %s failed: %s", d.UpdateTarget, d.UpdateError)
+		case updOffered:
+			// Offered again after a failure: the alert stays open until the
+			// update has worked (state done), not just while it is retried.
+			if open, err := s.store.OpenAlertsForDevice(ctx, d.ID); err == nil {
+				for _, a := range open {
+					if a.Rule == "agent_update_failed" {
+						msg := a.Message
+						if !strings.HasSuffix(msg, retryNote) {
+							msg += retryNote
+						}
+						ev.add(rc, "agent_update_failed", "", "%s", msg)
+					}
+				}
+			}
 		}
 	}
 
@@ -683,6 +698,10 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 	}
 	return ev
 }
+
+// retryNote is appended to an open "agent update failed" alert while the
+// server offers the update again.
+const retryNote = " – retrying."
 
 // evalPolicies reports settings that are monitored or enforced and not at
 // their target value. Settings whose state is not known (old agent, nobody
