@@ -5,7 +5,8 @@ Guidance for Claude Code when working in this repository.
 ## Working rules
 
 - Talk to the maintainer in **German**; everything in the repository (code, comments,
-  UI texts, mails, docs, commit messages) is **English**.
+  UI texts, mails, docs, commit messages) is **English**. Only exception: the Windows
+  installer dialogs (`internal/agent/dialogs.go`) also have German texts.
 - Clarify open questions before starting larger changes; small, obvious fixes can be done directly.
 - Before writing code, give the maintainer a short summary of the planned change (what,
   where, how users notice it) and wait for the go-ahead. Small, obvious fixes (typos,
