@@ -432,7 +432,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		if rc, on := rule("disk_space"); on {
 			ev.ok("disk_space")
 			for _, v := range sys.Volumes {
-				if v.SizeBytes < 1<<30 { // ignore tiny volumes (EFI, recovery)
+				if v.SizeBytes < 1<<30 || v.Removable { // ignore tiny volumes (EFI, recovery) and USB sticks/cards
 					continue
 				}
 				free := float64(v.FreeBytes) / float64(v.SizeBytes) * 100

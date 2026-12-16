@@ -115,6 +115,7 @@ type win32LogicalDisk struct {
 	Size       uint64
 	FreeSpace  uint64
 	VolumeName string
+	DriveType  uint32
 }
 
 type msftNetIPAddress struct {
@@ -284,7 +285,7 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 
 	// Volumes and BitLocker
 	var disks []win32LogicalDisk
-	warn("volumes", wmi.Query("SELECT DeviceID, FileSystem, Size, FreeSpace, VolumeName FROM Win32_LogicalDisk WHERE DriveType=3", &disks))
+	warn("volumes", wmi.Query("SELECT DeviceID, FileSystem, Size, FreeSpace, VolumeName, DriveType FROM Win32_LogicalDisk WHERE DriveType=2 OR DriveType=3", &disks))
 	var bl []win32EncryptableVolume
 	blErr := wmi.QueryNamespace("SELECT DriveLetter, ProtectionStatus, ConversionStatus FROM Win32_EncryptableVolume", &bl, `root\CIMV2\Security\MicrosoftVolumeEncryption`)
 	blByDrive := map[string]win32EncryptableVolume{}
@@ -293,7 +294,11 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 	}
 	sysDrive := strings.ToUpper(envDir("SystemDrive", "C:"))
 	for _, d := range disks {
-		v := protocol.Volume{Mount: d.DeviceID, Label: d.VolumeName, FS: d.FileSystem, SizeBytes: d.Size, FreeBytes: d.FreeSpace, System: strings.EqualFold(d.DeviceID, sysDrive)}
+		if d.DriveType == 2 && d.Size == 0 {
+			continue // card reader without a card
+		}
+		v := protocol.Volume{Mount: d.DeviceID, Label: d.VolumeName, FS: d.FileSystem, SizeBytes: d.Size, FreeBytes: d.FreeSpace,
+			System: strings.EqualFold(d.DeviceID, sysDrive), Removable: d.DriveType == 2}
 		if e, ok := blByDrive[strings.ToUpper(d.DeviceID)]; ok {
 			enc := e.ConversionStatus == 1 || e.ConversionStatus == 2 || e.ConversionStatus == 4
 			v.Encrypted = boolPtr(enc)
