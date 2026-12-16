@@ -40,3 +40,11 @@ func TestATACounters(t *testing.T) {
 		t.Fatalf("counters: %+v %v", d, err)
 	}
 }
+
+func TestSeagateCommandTimeout(t *testing.T) {
+	// 30065229864 = 0x0007_0007_0028: counters 7, 7 and 40 (total).
+	d, err := ParseSmartctl([]byte(`{"device":{"name":"/dev/sdc","protocol":"ATA"},"rotation_rate":5400,"ata_smart_attributes":{"table":[{"id":188,"name":"Command_Timeout","value":100,"worst":97,"thresh":0,"raw":{"value":30065229864,"string":"30065229864"}}]}}`))
+	if err != nil || d.CommandTimeout == nil || *d.CommandTimeout != 40 {
+		t.Fatalf("command timeout: %v %v", d.CommandTimeout, err)
+	}
+}
