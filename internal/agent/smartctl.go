@@ -342,6 +342,12 @@ func ParseSmartctl(out []byte) (protocol.Disk, error) {
 			case 187:
 				d.ReportedUncorrect = &v
 			case 188:
+				// Seagate packs three 16-bit counters into the raw value
+				// (smartctl shows them as "A B C" with -v 188,raw16); the
+				// lowest word is the total number of command timeouts.
+				if v > 0xffff {
+					v &= 0xffff
+				}
 				d.CommandTimeout = &v
 			case 10:
 				d.SpinRetry = &v
