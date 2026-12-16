@@ -41,16 +41,16 @@ func PlatformMain(args []string) (bool, int) {
 			if cfg != nil {
 				server = cfg.ServerURL
 			}
-			messageBox(productName, fmt.Sprintf("%s %s is installed and reports to\n%s", productName, Version, server), mbIconInfo)
+			messageBox(productName, tr(dlgAlreadyInstalled, Version, server), mbIconInfo)
 			return true, 0
 		}
-		messageBox(productName, "This file contains no server configuration.\n\nPlease download the installer from your Inventory server (Settings → Install agents).", mbIconWarning)
+		messageBox(productName, tr(dlgNoConfig), mbIconWarning)
 		return true, 1
 	}
 	if !isElevated() {
 		if err := relaunchElevated("install"); err != nil {
 			if !strings.Contains(err.Error(), "canceled") && !strings.Contains(err.Error(), "1223") {
-				messageBox(productName, "Installation failed: "+err.Error(), mbIconError)
+				messageBox(productName, tr(dlgInstallFailed, err.Error()), mbIconError)
 			}
 			return true, 1
 		}
@@ -78,14 +78,14 @@ func InstallInteractive(server, token string, quiet bool) error {
 	err := Install(server, token)
 	if !quiet {
 		if err != nil {
-			messageBox(productName, "Installation failed:\n\n"+err.Error(), mbIconError)
+			messageBox(productName, tr(dlgInstallFailed, err.Error()), mbIconError)
 		} else {
 			cfg, _ := LoadConfig()
 			srv := server
 			if cfg != nil {
 				srv = cfg.ServerURL
 			}
-			messageBox(productName, fmt.Sprintf("%s %s was installed.\n\nThis computer now reports to\n%s", productName, Version, srv), mbIconInfo)
+			messageBox(productName, tr(dlgInstalled, Version, srv), mbIconInfo)
 		}
 	}
 	return err
@@ -99,15 +99,15 @@ func UninstallInteractive(quiet bool) error {
 		}
 		return relaunchElevated("uninstall")
 	}
-	if !quiet && messageBox(productName, "Remove the Inventory Agent from this computer?", mbOKCancel|mbIconWarning) != idOK {
+	if !quiet && messageBox(productName, tr(dlgConfirmRemove), mbOKCancel|mbIconWarning) != idOK {
 		return nil
 	}
 	err := Uninstall()
 	if !quiet {
 		if err != nil {
-			messageBox(productName, "Uninstall failed:\n\n"+err.Error(), mbIconError)
+			messageBox(productName, tr(dlgRemoveFailed, err.Error()), mbIconError)
 		} else {
-			messageBox(productName, "The Inventory Agent was removed.", mbIconInfo)
+			messageBox(productName, tr(dlgRemoved), mbIconInfo)
 		}
 	}
 	return err

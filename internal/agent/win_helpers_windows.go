@@ -53,6 +53,7 @@ var (
 	procGetFirmwareEnvironmentVariableExW = modkernel32.NewProc("GetFirmwareEnvironmentVariableExW")
 	procGetTickCount64                    = modkernel32.NewProc("GetTickCount64")
 	procAttachConsole                     = modkernel32.NewProc("AttachConsole")
+	procGetUserDefaultUILanguage          = modkernel32.NewProc("GetUserDefaultUILanguage")
 	procMessageBoxW                       = moduser32.NewProc("MessageBoxW")
 	procCryptProtectData                  = modcrypt32.NewProc("CryptProtectData")
 	procCryptUnprotectData                = modcrypt32.NewProc("CryptUnprotectData")
@@ -137,6 +138,12 @@ func messageBox(title, text string, flags uint32) int {
 	m, _ := windows.UTF16PtrFromString(text)
 	r, _, _ := procMessageBoxW.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), uintptr(flags|mbTopmost))
 	return int(r)
+}
+
+// tr returns a dialog text in the Windows display language of the user.
+func tr(t dialogText, args ...any) string {
+	id, _, _ := procGetUserDefaultUILanguage.Call()
+	return dialogMsg(dialogLanguage(uint16(id)), t, args...)
 }
 
 func isElevated() bool { return windows.GetCurrentProcessToken().IsElevated() }

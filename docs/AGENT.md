@@ -11,7 +11,9 @@ change is a fixed list of settings, if a policy enforces them
 
 **Windows 10/11 (x64, ARM64)** – download the installer under *Settings →
 Install agents* and run it. It asks for administrator rights (UAC), installs
-the service and confirms with a dialog. Silent installation (e.g. via a
+the service and confirms with a dialog that names the server the PC now
+reports to. The dialogs follow the Windows display language (German or
+English; English for all other languages). Silent installation (e.g. via a
 deployment tool):
 
 ```
