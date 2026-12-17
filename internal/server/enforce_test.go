@@ -176,6 +176,17 @@ func TestPolicies(t *testing.T) {
 	if _, p := adm.get("/settings/alerts"); !strings.Contains(p, "without such policies this rule does nothing") {
 		t.Error("alert rule hint missing")
 	}
+	// Leaving enforce: the save message says that nothing is undone.
+	const kept = "stay as they are on the devices"
+	if _, p := adm.post("/settings/policies", url.Values{"p_1_" + protocol.SettingFullContextMenu: {store.PolicyMonitor}}); strings.Contains(p, kept) {
+		t.Error("note shown although nothing left enforce")
+	}
+	if _, p := adm.post("/settings/policies", url.Values{"p_1_" + protocol.SettingFastStartupOff: {""}}); !strings.Contains(p, kept) {
+		t.Error("area enforce → inherit (global monitor): note missing")
+	}
+	if _, p := adm.post("/devices/"+win.DeviceID+"/policies", url.Values{"p_" + protocol.SettingStartMobileDeviceOff: {store.PolicyMonitor}}); !strings.Contains(p, kept) {
+		t.Error("device enforce → monitor: note missing")
+	}
 }
 
 // TestPolicyPendingNote: the "takes effect …" note after a change only for

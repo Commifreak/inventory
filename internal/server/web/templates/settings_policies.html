@@ -8,6 +8,7 @@
     <b>monitor</b> – sets the expected value, devices that differ are reported (alert rule "Setting differs from policy");
     <b>enforce</b> – the agent also sets the value back whenever it differs (alert rule "Policy re-applied" when it had to).
     Areas inherit the global choice unless they choose their own; a single device can override both on its Policies tab.
+    Leaving <b>enforce</b> does not undo anything: the devices keep their current value, and users can change it again themselves.
     The list of settings is part of the agent – the server cannot change anything else on the devices.</p>
   {{if not .Super}}<p class="hint">You can change the columns of your area{{if .MultiArea}}s{{end}}; the global column is set by the administrator.</p>{{end}}
 </section>

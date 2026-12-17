@@ -157,7 +157,7 @@ func (w *webUI) handlePoliciesSave(rw http.ResponseWriter, r *http.Request) {
 			current[fmt.Sprintf("%d_%s", p.AreaID, p.Setting)] = p.Mode
 		}
 	}
-	changed := 0
+	changed, released := 0, 0
 	set := func(areaID int64, areaName string, ps policySetting, v string) error {
 		key := fmt.Sprintf("%d_%s", areaID, ps.Name)
 		if areaID == 0 && v == store.PolicyOff {
@@ -170,6 +170,18 @@ func (w *webUI) handlePoliciesSave(rw http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		changed++
+		// Released: enforced before, not enforced now (an area that
+		// inherits gets the global mode).
+		before, now := current[key], v
+		if areaID != 0 && before == "" {
+			before = current["0_"+ps.Name]
+		}
+		if areaID != 0 && now == "" {
+			now = current["0_"+ps.Name]
+		}
+		if before == store.PolicyEnforce && now != store.PolicyEnforce {
+			released++
+		}
 		from, to := policyModeLabel(current[key]), policyModeLabel(v)
 		if areaID == 0 {
 			if from == "inherit" {
@@ -202,7 +214,7 @@ func (w *webUI) handlePoliciesSave(rw http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	redirectFlash(rw, r, "/settings/policies", fmt.Sprintf("Policies saved (%d changed). Agents pick them up at their next check-in.", changed))
+	redirectFlash(rw, r, "/settings/policies", fmt.Sprintf("Policies saved (%d changed). Agents pick them up at their next check-in.", changed)+releasedNote(released))
 }
 
 // handleDevicePolicies saves the device's own policy modes (overrides).
@@ -219,6 +231,7 @@ func (w *webUI) handleDevicePolicies(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
+	released := 0
 	for _, ps := range policyCatalog {
 		v, ok := r.PostForm["p_"+ps.Name]
 		if ps.OS != d.OS || !ok || !validPolicyMode(v[0], true) {
@@ -233,6 +246,18 @@ func (w *webUI) handleDevicePolicies(rw http.ResponseWriter, r *http.Request) {
 		if v[0] == cur {
 			continue
 		}
+		// Released: enforced before (own or inherited), not enforced now.
+		inherited := effectivePolicies(all, d.AreaID, "")[ps.Name].Mode
+		before, after := cur, v[0]
+		if before == "" {
+			before = inherited
+		}
+		if after == "" {
+			after = inherited
+		}
+		if before == store.PolicyEnforce && after != store.PolicyEnforce {
+			released++
+		}
 		if err := w.s.store.SetPolicy(ctx, 0, d.ID, ps.Name, v[0]); err != nil {
 			redirectError(rw, r, back, err.Error())
 			return
@@ -240,5 +265,14 @@ func (w *webUI) handleDevicePolicies(rw http.ResponseWriter, r *http.Request) {
 		w.s.auditArea(r, d.AreaID, "device.policy", fmt.Sprintf("%s: %s (%s): %s → %s", d.Name(), ps.Label, ps.SetWord, policyModeLabel(cur), policyModeLabel(v[0])))
 	}
 	w.s.kickAlerts(d.ID)
-	redirectFlash(rw, r, back, "Policies of this device saved. The agent picks them up at its next check-in.")
+	redirectFlash(rw, r, back, "Policies of this device saved. The agent picks them up at its next check-in."+releasedNote(released))
+}
+
+// releasedNote explains, after saving, that settings no longer enforced
+// keep their current value on the devices.
+func releasedNote(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return " No longer enforced settings stay as they are on the devices – nothing is undone."
 }
