@@ -362,6 +362,9 @@ channel (last error) and logged.
   (Explorer settings possibly earlier, after an Explorer restart); apart from
   `start_web_search_off` the registry values are what the Settings/Explorer toggles
   write, not documented policies.
+- Order: the lists show the settings by group (System, Explorer, Start and taskbar –
+  `policySetting.Group`), then by name; `protocol.EnforceableSettings` follows the same
+  order (`TestPolicyCatalogOrder`). New settings are sorted in, not appended.
 - Policies (`policies` table, Settings → Policies): per setting a mode for the
   scope Global, each area and each device – *not managed* (state only shown),
   *monitor* (target value, deviations reported, nothing changed) or *enforce*

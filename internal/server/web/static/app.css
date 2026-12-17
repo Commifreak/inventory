@@ -49,6 +49,7 @@ details.swversion { display: inline-block; vertical-align: top; margin: 0 .6rem 
 details.swversion summary { cursor: pointer; }
 details.swversion[open] { display: block; }
 .statechip { display: inline-block; margin: 0 .6rem .2rem 0; }
+tr.grouprow th { padding-top: 1rem; font-size: .8rem; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
 table.policystate select { width: auto; max-width: 100%; margin: 0; }
 
 header.top { display: flex; align-items: center; gap: 1.5rem; padding: .6rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }

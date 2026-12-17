@@ -17,6 +17,7 @@ type policySetting struct {
 	Name    string
 	OS      string // protocol.OSWindows, …
 	Label   string // what the setting is about ("Fast startup")
+	Group   string // section in the lists ("Explorer"); the catalog is ordered by group, then label
 	SetWord string // the state a policy expects ("Off")
 	// UnsetWord is the other state, which is also Windows' default ("On").
 	UnsetWord string
@@ -27,28 +28,28 @@ type policySetting struct {
 }
 
 var policyCatalog = []policySetting{
-	{protocol.SettingFastStartupOff, protocol.OSWindows, "Fast startup", "Off", "On", false,
+	{protocol.SettingFastStartupOff, protocol.OSWindows, "Fast startup", "System", "Off", "On", false,
 		"With fast startup (the Windows default), Shut down hibernates the Windows kernel instead of ending it: drivers and pending updates are not started fresh and Windows does not measure the boot. A policy turns it off, so Shut down really shuts down and the next power on is a cold boot. Restart is not affected either way.",
 		"Takes effect at the next shutdown.", false},
-	{protocol.SettingFullContextMenu, protocol.OSWindows, "Right-click menu (Windows 11)", "Full", "Compact", true,
-		"Windows 11 shows a compact right-click menu in Explorer and hides the rest behind \"Show more options\". A policy has the agent set a registry value for every signed-in user so the full menu shows right away. Not an official Microsoft setting – a feature update may stop it from working. Windows 10 always shows the full menu.",
-		"Takes effect when the user signs in again (or Explorer restarts).", false},
-	{protocol.SettingBatteryPercent, protocol.OSWindows, "Battery percentage in the taskbar (Windows 11)", "Shown", "Hidden", true,
-		"The charge in percent next to the battery icon in the taskbar (Settings → Power & battery, Windows 11 24H2 and later; hidden by default). A policy shows it for every signed-in user. Devices without a battery are not affected.",
-		"Takes effect right away.", true},
-	{protocol.SettingStartMobileDeviceOff, protocol.OSWindows, "Phone panel in Start (Windows 11)", "Hidden", "Shown", true,
-		"Windows 11 shows a linked phone (Phone Link) in the Start menu by default. A policy turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user. Not applicable without the Phone Link app (e.g. LTSC editions).",
-		"Takes effect when the user signs in again.", false},
-	{protocol.SettingShowFileExtensions, protocol.OSWindows, "File name extensions in Explorer", "Shown", "Hidden", true,
-		"Explorer hides known file name extensions by default, so \"invoice.pdf.exe\" looks like \"invoice.pdf\". A policy shows them (Explorer → View → Show → File name extensions) for every signed-in user.",
-		"Takes effect when the user signs in again (or Explorer restarts).", false},
-	{protocol.SettingShowHiddenFiles, protocol.OSWindows, "Hidden files in Explorer", "Shown", "Hidden", true,
-		"Shows files and folders marked as hidden (Explorer → View → Show → Hidden items) for every signed-in user. Protected operating system files stay hidden.",
-		"Takes effect when the user signs in again (or Explorer restarts).", false},
-	{protocol.SettingExplorerThisPC, protocol.OSWindows, "Explorer opens to", "This PC", "Home", true,
+	{protocol.SettingExplorerThisPC, protocol.OSWindows, "Explorer opens to", "Explorer", "This PC", "Home", true,
 		"A new Explorer window opens to Home (Quick access on Windows 10) by default. A policy makes it open to This PC with the drives (Folder options → Open File Explorer to) for every signed-in user.",
 		"Takes effect when the user signs in again (or Explorer restarts).", false},
-	{protocol.SettingStartWebSearchOff, protocol.OSWindows, "Web results in the Start search", "Off", "On", true,
+	{protocol.SettingShowFileExtensions, protocol.OSWindows, "File name extensions in Explorer", "Explorer", "Shown", "Hidden", true,
+		"Explorer hides known file name extensions by default, so \"invoice.pdf.exe\" looks like \"invoice.pdf\". A policy shows them (Explorer → View → Show → File name extensions) for every signed-in user.",
+		"Takes effect when the user signs in again (or Explorer restarts).", false},
+	{protocol.SettingShowHiddenFiles, protocol.OSWindows, "Hidden files in Explorer", "Explorer", "Shown", "Hidden", true,
+		"Shows files and folders marked as hidden (Explorer → View → Show → Hidden items) for every signed-in user. Protected operating system files stay hidden.",
+		"Takes effect when the user signs in again (or Explorer restarts).", false},
+	{protocol.SettingFullContextMenu, protocol.OSWindows, "Right-click menu (Windows 11)", "Explorer", "Full", "Compact", true,
+		"Windows 11 shows a compact right-click menu in Explorer and hides the rest behind \"Show more options\". A policy has the agent set a registry value for every signed-in user so the full menu shows right away. Not an official Microsoft setting – a feature update may stop it from working. Windows 10 always shows the full menu.",
+		"Takes effect when the user signs in again (or Explorer restarts).", false},
+	{protocol.SettingBatteryPercent, protocol.OSWindows, "Battery percentage in the taskbar (Windows 11)", "Start and taskbar", "Shown", "Hidden", true,
+		"The charge in percent next to the battery icon in the taskbar (Settings → Power & battery, Windows 11 24H2 and later; hidden by default). A policy shows it for every signed-in user. Devices without a battery are not affected.",
+		"Takes effect right away.", true},
+	{protocol.SettingStartMobileDeviceOff, protocol.OSWindows, "Phone panel in Start (Windows 11)", "Start and taskbar", "Hidden", "Shown", true,
+		"Windows 11 shows a linked phone (Phone Link) in the Start menu by default. A policy turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user. Not applicable without the Phone Link app (e.g. LTSC editions).",
+		"Takes effect when the user signs in again.", false},
+	{protocol.SettingStartWebSearchOff, protocol.OSWindows, "Web results in the Start search", "Start and taskbar", "Off", "On", true,
 		"The search in Start and the taskbar also shows Bing web results. A policy turns them off for every signed-in user, so the search only finds apps, settings and files. It uses the official group policy \"Turn off display of recent search entries in the File Explorer search box\", which also hides the recent searches in Explorer's search box.",
 		"Takes effect when the user signs in again.", false},
 }

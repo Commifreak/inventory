@@ -194,3 +194,36 @@ func TestPolicyPendingNote(t *testing.T) {
 		t.Errorf("pending: %v", got)
 	}
 }
+
+// The catalog follows protocol.EnforceableSettings and is ordered by group
+// (in the order groups first appear), then by label.
+func TestPolicyCatalogOrder(t *testing.T) {
+	if len(policyCatalog) != len(protocol.EnforceableSettings) {
+		t.Fatalf("catalog has %d settings, protocol %d", len(policyCatalog), len(protocol.EnforceableSettings))
+	}
+	seen := map[string]bool{}
+	for i, ps := range policyCatalog {
+		if ps.Name != protocol.EnforceableSettings[i] {
+			t.Errorf("position %d: catalog %s, protocol %s", i, ps.Name, protocol.EnforceableSettings[i])
+		}
+		if ps.Group == "" {
+			t.Errorf("%s has no group", ps.Name)
+		}
+		if i == 0 {
+			seen[ps.Group] = true
+			continue
+		}
+		prev := policyCatalog[i-1]
+		switch {
+		case ps.OS != prev.OS:
+			seen = map[string]bool{ps.Group: true}
+		case ps.Group != prev.Group:
+			if seen[ps.Group] {
+				t.Errorf("group %q is split (at %s)", ps.Group, ps.Name)
+			}
+			seen[ps.Group] = true
+		case strings.ToLower(ps.Label) < strings.ToLower(prev.Label):
+			t.Errorf("%q should come before %q", ps.Label, prev.Label)
+		}
+	}
+}
