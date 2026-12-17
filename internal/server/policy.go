@@ -39,6 +39,18 @@ var policyCatalog = []policySetting{
 	{protocol.SettingStartMobileDeviceOff, protocol.OSWindows, "Phone panel in Start (Windows 11)", "Hidden", "Shown", true,
 		"Windows 11 shows a linked phone (Phone Link) in the Start menu by default. A policy turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user. Not applicable without the Phone Link app (e.g. LTSC editions).",
 		"Takes effect when the user signs in again.", false},
+	{protocol.SettingShowFileExtensions, protocol.OSWindows, "File name extensions in Explorer", "Shown", "Hidden", true,
+		"Explorer hides known file name extensions by default, so \"invoice.pdf.exe\" looks like \"invoice.pdf\". A policy shows them (Explorer → View → Show → File name extensions) for every signed-in user.",
+		"Takes effect when the user signs in again (or Explorer restarts).", false},
+	{protocol.SettingShowHiddenFiles, protocol.OSWindows, "Hidden files in Explorer", "Shown", "Hidden", true,
+		"Shows files and folders marked as hidden (Explorer → View → Show → Hidden items) for every signed-in user. Protected operating system files stay hidden.",
+		"Takes effect when the user signs in again (or Explorer restarts).", false},
+	{protocol.SettingExplorerThisPC, protocol.OSWindows, "Explorer opens to", "This PC", "Home", true,
+		"A new Explorer window opens to Home (Quick access on Windows 10) by default. A policy makes it open to This PC with the drives (Folder options → Open File Explorer to) for every signed-in user.",
+		"Takes effect when the user signs in again (or Explorer restarts).", false},
+	{protocol.SettingStartWebSearchOff, protocol.OSWindows, "Web results in the Start search", "Off", "On", true,
+		"The search in Start and the taskbar also shows Bing web results. A policy turns them off for every signed-in user, so the search only finds apps, settings and files. It uses the official group policy \"Turn off display of recent search entries in the File Explorer search box\", which also hides the recent searches in Explorer's search box.",
+		"Takes effect when the user signs in again.", false},
 }
 
 func policySettingByName(name string) (policySetting, bool) {

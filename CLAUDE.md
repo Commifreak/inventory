@@ -156,7 +156,10 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   user's classes – an unofficial trick Microsoft broke once already and may replace by an official setting
   (policy/registry value); switch to an official one as soon as it exists. Battery percentage
   (`IsBatteryPercentageEnabled`) and the Start mobile device panel (`Start\Companions\…YourPhone…`
-  `IsEnabled`) are the undocumented per-user values behind the Settings toggles. Search for reports
+  `IsEnabled`) are the undocumented per-user values behind the Settings toggles; the Explorer
+  options (`HideFileExt`, `Hidden`, `LaunchTo` under `Explorer\Advanced`) are long-stable but
+  also undocumented; web results in Start use the documented user policy
+  `DisableSearchBoxSuggestions` (check it still removes them). Search for reports
   of it no longer working, read the Windows CI log (`settings:` line, `TestEnforceSettings`) and
   ask the maintainer for a raw export / the device's "Policies" tab of a current client.
   Mention the result to the maintainer; fix in a PR if needed.

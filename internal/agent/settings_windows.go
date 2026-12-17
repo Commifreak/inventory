@@ -16,7 +16,8 @@ import (
 func platformSettings(enforce map[string]bool) ([]protocol.SettingState, []string) {
 	var states []protocol.SettingState
 	var changed []string
-	for _, f := range []func(bool) (protocol.SettingState, bool){fastStartupSetting, contextMenuSetting, batteryPercentSetting, startMobileDeviceSetting} {
+	for _, f := range []func(bool) (protocol.SettingState, bool){fastStartupSetting, contextMenuSetting, batteryPercentSetting, startMobileDeviceSetting,
+		fileExtensionsSetting, hiddenFilesSetting, explorerThisPCSetting, startWebSearchSetting} {
 		st, ch := f(false)
 		if enforce[st.Name] {
 			st, ch = f(true)
@@ -153,7 +154,7 @@ func contextMenuSetting(enforce bool) (protocol.SettingState, bool) {
 // toggle is the per-user value IsBatteryPercentageEnabled. The taskbar picks
 // it up right away (seen on 24H2).
 func batteryPercentSetting(enforce bool) (protocol.SettingState, bool) {
-	const key, value = `\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`, "IsBatteryPercentageEnabled"
+	const key, value = explorerAdvanced, "IsBatteryPercentageEnabled"
 	st := protocol.SettingState{Name: protocol.SettingBatteryPercent}
 	if b := windowsBuild(); b > 0 && b < 26100 {
 		st.NotApplicable = "needs Windows 11 24H2 or later"
@@ -188,6 +189,53 @@ func startMobileDeviceSetting(enforce bool) (protocol.SettingState, bool) {
 		func(hive string) bool { v, ok := regDWord(registry.USERS, hive+key, value); return ok && v == 0 },
 		func(hive string) error { return regCreateDWord(registry.USERS, hive+key, value, 0) })
 	return st, changed
+}
+
+const explorerAdvanced = `\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`
+
+// userDWord is a per-user setting that is on when the DWORD value under key
+// (relative to the user's hive) equals target; enforce writes target.
+func userDWord(st *protocol.SettingState, enforce bool, key, value string, target uint32, on, off string) bool {
+	return perUser(st, enforce, false, on, off,
+		func(hive string) bool {
+			v, ok := regDWord(registry.USERS, hive+key, value)
+			return ok && v == uint64(target)
+		},
+		func(hive string) error { return regCreateDWord(registry.USERS, hive+key, value, target) })
+}
+
+// fileExtensionsSetting: Explorer → View → File name extensions
+// (HideFileExt, absent = hidden).
+func fileExtensionsSetting(enforce bool) (protocol.SettingState, bool) {
+	st := protocol.SettingState{Name: protocol.SettingShowFileExtensions}
+	ch := userDWord(&st, enforce, explorerAdvanced, "HideFileExt", 0, "extensions shown", "extensions hidden")
+	return st, ch
+}
+
+// hiddenFilesSetting: Explorer → View → Hidden items (Hidden: 1 shown,
+// 2 or absent hidden). Protected system files (ShowSuperHidden) stay hidden.
+func hiddenFilesSetting(enforce bool) (protocol.SettingState, bool) {
+	st := protocol.SettingState{Name: protocol.SettingShowHiddenFiles}
+	ch := userDWord(&st, enforce, explorerAdvanced, "Hidden", 1, "hidden files shown", "hidden files hidden")
+	return st, ch
+}
+
+// explorerThisPCSetting: Explorer options → "Open File Explorer to"
+// (LaunchTo: 1 This PC, 2 or absent Home/Quick access, 3 Downloads).
+func explorerThisPCSetting(enforce bool) (protocol.SettingState, bool) {
+	st := protocol.SettingState{Name: protocol.SettingExplorerThisPC}
+	ch := userDWord(&st, enforce, explorerAdvanced, "LaunchTo", 1, "opens This PC", "opens Home")
+	return st, ch
+}
+
+// startWebSearchSetting: the documented user policy "Turn off display of
+// recent search entries in the File Explorer search box"
+// (DisableSearchBoxSuggestions) also turns off the web results of the
+// Start/taskbar search.
+func startWebSearchSetting(enforce bool) (protocol.SettingState, bool) {
+	st := protocol.SettingState{Name: protocol.SettingStartWebSearchOff}
+	ch := userDWord(&st, enforce, `\Software\Policies\Microsoft\Windows\Explorer`, "DisableSearchBoxSuggestions", 1, "web search off", "web search on")
+	return st, ch
 }
 
 // phoneLinkInstalled looks for the Phone Link app package (Microsoft.YourPhone)

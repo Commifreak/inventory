@@ -275,5 +275,13 @@ func demoSettings(host string, now time.Time) []protocol.SettingState {
 		{Name: protocol.SettingBatteryPercent, NotApplicable: "the device has no battery"},
 		{Name: protocol.SettingStartMobileDeviceOff, Compliant: ptr(false), Value: "panel shown: " + user,
 			Users: []protocol.SettingUser{{User: user}}},
+		{Name: protocol.SettingShowFileExtensions, Compliant: ptr(true), Value: "extensions shown: " + user,
+			Users: []protocol.SettingUser{{User: user, Set: true}}},
+		{Name: protocol.SettingShowHiddenFiles, Compliant: ptr(false), Value: "hidden files hidden: " + user,
+			Users: []protocol.SettingUser{{User: user}}},
+		{Name: protocol.SettingExplorerThisPC, Compliant: ptr(true), Value: "opens This PC: " + user,
+			Users: []protocol.SettingUser{{User: user, Set: true}}},
+		{Name: protocol.SettingStartWebSearchOff, Compliant: ptr(false), Value: "web search on: " + user,
+			Users: []protocol.SettingUser{{User: user}}},
 	}
 }

@@ -90,10 +90,15 @@ const (
 	SettingFullContextMenu      = "full_context_menu"       // Windows 11: full right-click menu
 	SettingBatteryPercent       = "battery_percent"         // Windows 11: battery percentage in the taskbar
 	SettingStartMobileDeviceOff = "start_mobile_device_off" // Windows 11: no mobile device (Phone Link) panel in Start
+	SettingShowFileExtensions   = "show_file_extensions"    // Explorer shows file name extensions
+	SettingShowHiddenFiles      = "show_hidden_files"       // Explorer shows hidden files (not protected system files)
+	SettingExplorerThisPC       = "explorer_this_pc"        // Explorer opens to "This PC"
+	SettingStartWebSearchOff    = "start_web_search_off"    // no web results in the Start/taskbar search
 )
 
 // EnforceableSettings lists the settings in display order.
-var EnforceableSettings = []string{SettingFastStartupOff, SettingFullContextMenu, SettingBatteryPercent, SettingStartMobileDeviceOff}
+var EnforceableSettings = []string{SettingFastStartupOff, SettingFullContextMenu, SettingBatteryPercent, SettingStartMobileDeviceOff,
+	SettingShowFileExtensions, SettingShowHiddenFiles, SettingExplorerThisPC, SettingStartWebSearchOff}
 
 // SettingState is the state of an enforceable setting on a device.
 type SettingState struct {
