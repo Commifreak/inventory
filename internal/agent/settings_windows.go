@@ -16,8 +16,9 @@ import (
 func platformSettings(enforce map[string]bool) ([]protocol.SettingState, []string) {
 	var states []protocol.SettingState
 	var changed []string
-	for _, f := range []func(bool) (protocol.SettingState, bool){fastStartupSetting, contextMenuSetting, batteryPercentSetting, startMobileDeviceSetting,
-		fileExtensionsSetting, hiddenFilesSetting, explorerThisPCSetting, startWebSearchSetting} {
+	for _, f := range []func(bool) (protocol.SettingState, bool){fastStartupSetting,
+		explorerThisPCSetting, fileExtensionsSetting, hiddenFilesSetting, contextMenuSetting,
+		batteryPercentSetting, startMobileDeviceSetting, startWebSearchSetting} {
 		st, ch := f(false)
 		if enforce[st.Name] {
 			st, ch = f(true)

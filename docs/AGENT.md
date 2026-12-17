@@ -98,12 +98,12 @@ the agents can keep (Windows; all not managed by default):
 | Setting: target (Windows default) | What the agent sets | Takes effect |
 |---|---|---|
 | Fast startup: Off (On) | `HiberbootEnabled` = 0 | at the next shutdown |
+| Explorer opens to: This PC (Home) | `LaunchTo` = 1 under `Explorer\Advanced`, per signed-in user | after signing in again (or Explorer restart) |
+| File name extensions in Explorer: Shown (Hidden) | `HideFileExt` = 0 under `Explorer\Advanced`, per signed-in user | after signing in again (or Explorer restart) |
+| Hidden files in Explorer: Shown (Hidden) | `Hidden` = 1 under `Explorer\Advanced`, per signed-in user; protected system files stay hidden | after signing in again (or Explorer restart) |
 | Right-click menu (Windows 11): Full (Compact) | empty `InprocServer32` of the two Windows 11 menu handlers (the second one is reported to be needed since the November 2026 update), per signed-in user | after signing in again |
 | Battery percentage in the taskbar (Windows 11 24H2+, devices with a battery): Shown (Hidden) | `IsBatteryPercentageEnabled` = 1, per signed-in user | right away |
 | Phone panel in Start (Windows 11): Hidden (Shown) | `IsEnabled` = 0 of the Phone Link Start companion, per signed-in user; not applicable without the Phone Link app (e.g. LTSC) | after signing in again |
-| File name extensions in Explorer: Shown (Hidden) | `HideFileExt` = 0 under `Explorer\Advanced`, per signed-in user | after signing in again (or Explorer restart) |
-| Hidden files in Explorer: Shown (Hidden) | `Hidden` = 1 under `Explorer\Advanced`, per signed-in user; protected system files stay hidden | after signing in again (or Explorer restart) |
-| Explorer opens to: This PC (Home) | `LaunchTo` = 1 under `Explorer\Advanced`, per signed-in user | after signing in again (or Explorer restart) |
 | Web results in the Start search: Off (On) | user policy `DisableSearchBoxSuggestions` = 1 (also hides the recent searches in Explorer's search box), per signed-in user | after signing in again |
 
 With *enforce* the agent checks at every check-in and sets a value back when it

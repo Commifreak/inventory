@@ -96,9 +96,11 @@ const (
 	SettingStartWebSearchOff    = "start_web_search_off"    // no web results in the Start/taskbar search
 )
 
-// EnforceableSettings lists the settings in display order.
-var EnforceableSettings = []string{SettingFastStartupOff, SettingFullContextMenu, SettingBatteryPercent, SettingStartMobileDeviceOff,
-	SettingShowFileExtensions, SettingShowHiddenFiles, SettingExplorerThisPC, SettingStartWebSearchOff}
+// EnforceableSettings lists the settings in display order (by group – system,
+// Explorer, Start and taskbar – then by name).
+var EnforceableSettings = []string{SettingFastStartupOff,
+	SettingExplorerThisPC, SettingShowFileExtensions, SettingShowHiddenFiles, SettingFullContextMenu,
+	SettingBatteryPercent, SettingStartMobileDeviceOff, SettingStartWebSearchOff}
 
 // SettingState is the state of an enforceable setting on a device.
 type SettingState struct {

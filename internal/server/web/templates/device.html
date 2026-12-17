@@ -507,7 +507,7 @@
   <form method="post" action="/devices/{{$d.D.ID}}/policies">
   {{template "csrf" $csrf}}
   <div class="tablewrap"><table class="compact policystate"><thead><tr><th>Setting</th><th>Current state</th><th>Policy {{template "tip" "What applies to this device: \"inherit\" follows its area, else Global (Settings → Policies); the other choices apply to this device only. Monitor sets the expected state and reports deviations, enforce also has the agent set it, not managed only shows the state."}}</th></tr></thead><tbody>
-  {{range $d.Policies}}{{$v := .}}<tr>
+  {{$grp := ""}}{{range $d.Policies}}{{$v := .}}{{if ne .Group $grp}}{{$grp = .Group}}<tr class="grouprow"><th colspan="3">{{.Group}}</th></tr>{{end}}<tr>
     <td>{{.Label}} {{template "tip" .Tip}}</td>
     <td>{{if not .State}}<span class="muted">not reported – the agent is too old</span>
       {{else if .State.NotApplicable}}<span class="badge st-unknown">not applicable</span> <span class="sub">{{.State.NotApplicable}}</span>
