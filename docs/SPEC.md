@@ -382,7 +382,8 @@ channel (last error) and logged.
   it differs. It checks before the check-in, so a changed policy list (received
   with the check-in response) triggers an extra check-in after 30 s that applies
   and reports it. Moving away from *enforce* leaves the devices as they are (no
-  restore).
+  restore); both policy pages say so, and the save message repeats it when a setting
+  stops being enforced.
 - The agent reports the state of all settings at every check-in (also when not
   managed; in the agent diagnostics) with the time it last changed one; per-user
   settings list each signed-in user with whether they have the target state. The UI
