@@ -11,7 +11,8 @@ status, software inventory and e-mail alerts, in one Docker container.
 - **Monitoring, not remote control** – agents only report; the server cannot run commands
   on clients. The one exception is opt-in: policies for a short, fixed list of Windows
   settings (fast startup off, full right-click menu, battery percentage, no phone panel in
-  Start), monitored or enforced globally, per area or per device – the server only names
+  Start, file name extensions and hidden files shown, Explorer opens to This PC, no web
+  results in the Start search), monitored or enforced globally, per area or per device – the server only names
   them, the agent knows what to change.
 - **Home Assistant OS** – the agent also runs as a Home Assistant add-on.
 - **Installable web app** – the UI works on phones and can be installed as an app.

@@ -351,9 +351,17 @@ channel (last error) and logged.
   `battery_percent` (Windows 11 24H2+, devices with a battery: per-user DWORD
   `IsBatteryPercentageEnabled` = 1 under `Explorer\Advanced`) and
   `start_mobile_device_off` (per-user DWORD `IsEnabled` = 0 under
-  `Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe`). The per-user settings are
-  set for every signed-in user and take effect after the next sign-in; the
-  registry values are what the Settings toggles write, not documented policies.
+  `Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe`), `show_file_extensions`
+  (`HideFileExt` = 0), `show_hidden_files` (`Hidden` = 1; protected system files,
+  `ShowSuperHidden`, stay hidden on purpose) and `explorer_this_pc` (`LaunchTo` = 1), all
+  per-user DWORDs under `Explorer\Advanced`, and `start_web_search_off` (per-user policy
+  `Software\Policies\Microsoft\Windows\Explorer\DisableSearchBoxSuggestions` = 1 – the
+  documented group policy that also turns off the web results of the Start/taskbar
+  search; side effect: no recent searches in Explorer's search box). The per-user
+  settings are set for every signed-in user and take effect after the next sign-in
+  (Explorer settings possibly earlier, after an Explorer restart); apart from
+  `start_web_search_off` the registry values are what the Settings/Explorer toggles
+  write, not documented policies.
 - Policies (`policies` table, Settings → Policies): per setting a mode for the
   scope Global, each area and each device – *not managed* (state only shown),
   *monitor* (target value, deviations reported, nothing changed) or *enforce*
