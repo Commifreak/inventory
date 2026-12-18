@@ -1,6 +1,9 @@
 package agent
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSATASSDWear(t *testing.T) {
 	attrs := `"ata_smart_attributes":{"table":[{"id":173,"name":"Wear_Leveling_Count","value":92,"worst":92,"thresh":5,"raw":{"value":67,"string":"67"}},
@@ -46,5 +49,29 @@ func TestSeagateCommandTimeout(t *testing.T) {
 	d, err := ParseSmartctl([]byte(`{"device":{"name":"/dev/sdc","protocol":"ATA"},"rotation_rate":5400,"ata_smart_attributes":{"table":[{"id":188,"name":"Command_Timeout","value":100,"worst":97,"thresh":0,"raw":{"value":30065229864,"string":"30065229864"}}]}}`))
 	if err != nil || d.CommandTimeout == nil || *d.CommandTimeout != 40 {
 		t.Fatalf("command timeout: %v %v", d.CommandTimeout, err)
+	}
+}
+
+func TestNVMeCounterBeyond64Bits(t *testing.T) {
+	// SK hynix BC711 on Windows: media_errors = 0xDEAD << 64, the real count (lower 64 bits) is 0.
+	out := `{"device":{"name":"/dev/sda","protocol":"NVMe"},"model_name":"SK hynix BC711 HFM256GD3JX013N","serial_number":"X1","smart_status":{"passed":true},
+	"nvme_smart_health_information_log":{"critical_warning":0,"temperature":38,"available_spare":100,"available_spare_threshold":5,"percentage_used":4,
+	"data_units_written":30000000,"power_cycles":1500,"power_on_hours":4200,"unsafe_shutdowns":80,"media_errors":1051556645921812989870080}}`
+	d, err := ParseSmartctl([]byte(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Model != "SK hynix BC711 HFM256GD3JX013N" || d.MediaErrors == nil || *d.MediaErrors != 0 || d.Temperature == nil || *d.Temperature != 38 ||
+		d.PowerOnHours == nil || *d.PowerOnHours != 4200 || d.PercentUsed == nil || *d.PercentUsed != 4 || d.DataWrittenTB == nil || *d.DataWrittenTB != 15.36 {
+		t.Errorf("disk: %+v", d)
+	}
+	if len(d.Messages) != 1 || !strings.Contains(d.Messages[0], "invalid media error count") {
+		t.Errorf("messages: %v", d.Messages)
+	}
+
+	// A value of the wrong type loses only that field.
+	d, err = ParseSmartctl([]byte(`{"device":{"name":"/dev/sdb","protocol":"NVMe"},"model_name":"X","nvme_smart_health_information_log":{"temperature":"hot","percentage_used":7}}`))
+	if err != nil || d.Model != "X" || d.PercentUsed == nil || *d.PercentUsed != 7 || len(d.Messages) != 1 || !strings.Contains(d.Messages[0], "unreadable value") {
+		t.Errorf("type error: %+v %v", d, err)
 	}
 }

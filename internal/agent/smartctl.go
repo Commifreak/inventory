@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"math/big"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -80,16 +82,16 @@ type smartctlInfo struct {
 		} `json:"table"`
 	} `json:"ata_smart_attributes"`
 	NVMeLog *struct {
-		CriticalWarning  int   `json:"critical_warning"`
-		Temperature      int   `json:"temperature"`
-		AvailableSpare   int   `json:"available_spare"`
-		SpareThreshold   int   `json:"available_spare_threshold"`
-		PercentageUsed   int   `json:"percentage_used"`
-		DataUnitsWritten int64 `json:"data_units_written"`
-		PowerCycles      int64 `json:"power_cycles"`
-		PowerOnHours     int64 `json:"power_on_hours"`
-		UnsafeShutdowns  int64 `json:"unsafe_shutdowns"`
-		MediaErrors      int64 `json:"media_errors"`
+		CriticalWarning  int       `json:"critical_warning"`
+		Temperature      int       `json:"temperature"`
+		AvailableSpare   int       `json:"available_spare"`
+		SpareThreshold   int       `json:"available_spare_threshold"`
+		PercentageUsed   int       `json:"percentage_used"`
+		DataUnitsWritten nvmeCount `json:"data_units_written"`
+		PowerCycles      nvmeCount `json:"power_cycles"`
+		PowerOnHours     nvmeCount `json:"power_on_hours"`
+		UnsafeShutdowns  nvmeCount `json:"unsafe_shutdowns"`
+		MediaErrors      nvmeCount `json:"media_errors"`
 	} `json:"nvme_smart_health_information_log"`
 	SCSIGrownDefects *int64 `json:"scsi_grown_defect_list"`
 	// ATA device statistics (-l devstat), page 7: "Percentage Used Endurance Indicator".
@@ -249,10 +251,34 @@ func SmartctlDisks(ctx context.Context, bin string) (disks []protocol.Disk, vers
 	return disks, version, warnings, nil
 }
 
+// nvmeCount is a counter of the NVMe health log. The counters are 128 bits
+// wide and smartctl prints them as JSON numbers. A value beyond 64 bits is
+// no real count (an SK hynix SSD reported 0xDEAD in the upper bits of its
+// media errors): the lower 64 bits are kept and invalid is set.
+type nvmeCount struct {
+	v       int64
+	invalid bool
+}
+
+func (c *nvmeCount) UnmarshalJSON(b []byte) error {
+	n, ok := new(big.Int).SetString(string(b), 10)
+	if !ok || n.Sign() < 0 {
+		return nil // null or no integer: no value
+	}
+	low := new(big.Int).And(n, new(big.Int).SetUint64(math.MaxUint64)).Uint64()
+	c.invalid = n.BitLen() > 64 || low > math.MaxInt64
+	c.v = int64(min(low, math.MaxInt64))
+	return nil
+}
+
 // ParseSmartctl converts "smartctl -a -j" output.
 func ParseSmartctl(out []byte) (protocol.Disk, error) {
 	var in smartctlInfo
-	if err := json.Unmarshal(out, &in); err != nil {
+	// A value of the wrong type only loses that field (encoding/json fills
+	// the rest), so the disk is kept with a note instead of being dropped.
+	var typeErr *json.UnmarshalTypeError
+	err := json.Unmarshal(out, &in)
+	if err != nil && !errors.As(err, &typeErr) {
 		return protocol.Disk{}, err
 	}
 	d := protocol.Disk{
@@ -264,6 +290,9 @@ func ParseSmartctl(out []byte) (protocol.Disk, error) {
 		SizeBytes:      in.UserCapacity.Bytes,
 		SmartSupported: in.SmartSupport.Available,
 		SmartEnabled:   in.SmartSupport.Enabled,
+	}
+	if typeErr != nil {
+		d.Messages = append(d.Messages, fmt.Sprintf("smartctl reported an unreadable value for %s; it is left out.", typeErr.Field))
 	}
 	if d.Model == "" {
 		d.Model = strings.TrimSpace(in.ScsiVendor + " " + in.ScsiProduct)
@@ -302,22 +331,31 @@ func ParseSmartctl(out []byte) (protocol.Disk, error) {
 	if l := in.NVMeLog; l != nil {
 		cw, sp, th, pu := l.CriticalWarning, l.AvailableSpare, l.SpareThreshold, l.PercentageUsed
 		d.CriticalWarning, d.AvailableSpare, d.SpareThreshold, d.PercentUsed = &cw, &sp, &th, &pu
-		me, us := l.MediaErrors, l.UnsafeShutdowns
+		me, us := l.MediaErrors.v, l.UnsafeShutdowns.v
 		d.MediaErrors, d.UnsafeShutdowns = &me, &us
 		if d.PowerOnHours == nil {
-			h := l.PowerOnHours
+			h := l.PowerOnHours.v
 			d.PowerOnHours = &h
 		}
 		if d.PowerCycles == nil {
-			pc := l.PowerCycles
+			pc := l.PowerCycles.v
 			d.PowerCycles = &pc
+		}
+		for _, c := range []struct {
+			n     nvmeCount
+			label string
+		}{{l.MediaErrors, "media error count"}, {l.UnsafeShutdowns, "unsafe shutdown count"}, {l.PowerOnHours, "power-on hours"},
+			{l.PowerCycles, "power cycle count"}, {l.DataUnitsWritten, "amount of data written"}} {
+			if c.n.invalid {
+				d.Messages = append(d.Messages, "The drive reports an invalid "+c.label+" (bits beyond 64 set); only the lower 64 bits are used.")
+			}
 		}
 		if d.Temperature == nil && l.Temperature > 0 {
 			t := l.Temperature
 			d.Temperature = &t
 		}
 		// One data unit is 1000 * 512 bytes.
-		tb := float64(l.DataUnitsWritten) * 512000 / 1e12
+		tb := float64(l.DataUnitsWritten.v) * 512000 / 1e12
 		d.DataWrittenTB = &tb
 	}
 	if a := in.ATAAttributes; a != nil {
