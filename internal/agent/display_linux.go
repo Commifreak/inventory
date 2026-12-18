@@ -11,7 +11,7 @@ import (
 
 var drmConnector = regexp.MustCompile(`^card\d+-(.+)$`)
 
-// linuxDisplays lists the connected DRM connectors with their EDID
+// linuxDisplays lists the connected DRM connectors that have an EDID
 // (sys is /sys, relocatable for tests).
 func linuxDisplays(sys string) []protocol.Display {
 	dirs, _ := filepath.Glob(filepath.Join(sys, "class/drm/card*-*"))
@@ -28,9 +28,15 @@ func linuxDisplays(sys string) []protocol.Display {
 		if conn == "virtual" || strings.HasPrefix(m[1], "Writeback") {
 			continue
 		}
-		var d protocol.Display
-		if raw, err := os.ReadFile(filepath.Join(dir, "edid")); err == nil && len(raw) > 0 {
-			d, _ = parseEDID(raw)
+		// Without an EDID there is usually no display at all: server
+		// graphics (BMC/VGA) report their output as connected.
+		raw, err := os.ReadFile(filepath.Join(dir, "edid"))
+		if err != nil {
+			continue
+		}
+		d, err := parseEDID(raw)
+		if err != nil {
+			continue
 		}
 		d.Connection, d.BuiltIn = conn, builtIn
 		out = append(out, d)

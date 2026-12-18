@@ -19,6 +19,7 @@ func TestLinuxDisplays(t *testing.T) {
 	mk("card1-eDP-1", "connected", panel)
 	mk("card1-DP-1", "connected", monitor) // EDID says HDMI (adapter), the connector is DisplayPort
 	mk("card1-HDMI-A-1", "disconnected", nil)
+	mk("card1-VGA-1", "connected", nil) // server graphics without a display
 	mk("card1-Writeback-1", "connected", nil)
 	mk("card0-Virtual-1", "connected", nil)
 	_ = os.MkdirAll(filepath.Join(sys, "class/drm/card1"), 0o755) // the card itself

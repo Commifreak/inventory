@@ -141,7 +141,9 @@ software 12 h, autostart 12 h, events 4 h.
   Windows: active monitors and connection from `WmiMonitorConnectionParams`, EDID from the
   monitor's `Enum\DISPLAY\…\Device Parameters`; Linux: connected `/sys/class/drm` connectors;
   macOS: system_profiler, untested; the current resolution is not collected – it belongs to the
-  user session); volumes with usage (incl. removable ones – USB sticks, memory cards – marked "removable"; Windows `DriveType` 2, Linux lsblk `RM`; the low disk space rule skips them); network adapters (IPs, MAC, gateway,
+  user session; outputs without an EDID are skipped – server graphics and PCs used only via remote
+  desktop report phantom outputs; the diagonal snaps to the usual size within 0.15″, since panels
+  report whole millimetres; placeholder serials like "0000000000001" are dropped); volumes with usage (incl. removable ones – USB sticks, memory cards – marked "removable"; Windows `DriveType` 2, Linux lsblk `RM`; the low disk space rule skips them); network adapters (IPs, MAC, gateway,
   DNS, DHCP, Wi-Fi SSID; IPv6 addresses labelled temporary/stable/DHCPv6/static/deprecated –
   Linux `ip -j addr` flags, macOS `ifconfig` flags, Windows `MSFT_NetIPAddress` origins with
   temporary = router advertisement + random suffix + prefix length 128 –, plus ULA/link-local;
