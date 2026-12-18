@@ -269,6 +269,7 @@ func (w *webUI) handleDashboard(rw http.ResponseWriter, r *http.Request) {
 		collectors = append(collectors, protocol.CollectSystem)
 	}
 	snaps, _ := s.store.AllSnapshots(ctx, collectors...)
+	collProblems, _ := s.store.CollectionProblems(ctx)
 	alerts, _ := s.store.OpenAlerts(ctx)
 	alerts = slices.DeleteFunc(alerts, func(a store.Alert) bool { return !visible[a.DeviceID] })
 	areaFilter, _ := strconv.ParseInt(r.URL.Query().Get("area"), 10, 64)
@@ -282,6 +283,7 @@ func (w *webUI) handleDashboard(rw http.ResponseWriter, r *http.Request) {
 	for _, d := range devices {
 		row := s.deviceRow(d, snaps[d.ID], alerts, now, checkin)
 		row.LastReport = lastReports[d.ID]
+		row.Problems = problemCount(collProblems[d.ID])
 		if latest := s.agents.Latest(d.OS, d.Arch, true); d.Managed == "" && latest != "" && CompareVersions(latest, d.AgentVersion) > 0 {
 			row.AgentLatest = latest
 		}
@@ -354,7 +356,7 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	row := s.deviceRow(*d, snaps, alerts, now, s.collectionConfig(ctx).CheckinIntervalSec)
 	cfg := s.collectionConfig(ctx)
-	data := map[string]any{"D": d, "Row": row, "Tab": tab, "Snaps": snaps, "Alerts": alerts, "Config": cfg, "Meta": sectionMetas(d, snaps, cfg, now),
+	data := map[string]any{"D": d, "Row": row, "Tab": tab, "Snaps": snaps, "Problems": collectionProblems(snaps), "Alerts": alerts, "Config": cfg, "Meta": sectionMetas(d, snaps, cfg, now),
 		"HasPolicies": hasPolicies(d.OS),
 		"NextCheckin": d.LastSeenAt.Add(time.Duration(cfg.CheckinIntervalSec) * time.Second),
 		// The agent adds up to 10 % jitter; like the online state, a check-in

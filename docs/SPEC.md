@@ -165,6 +165,11 @@ software 12 h, autostart 12 h, events 4 h.
   protection and signatures ≤ 7 days, or another active product), TPM, end of support
   (yellow within 3 months) and pending security updates; "not collected" where the OS
   agent does not report it.
+- **Data collection problems:** errors and warnings of a device's latest run per collector
+  (`snapshots.error/warnings`, `Store.CollectionProblems`) put "⚠ N data collection problem(s)" under
+  the device name in the device list (both views) and a dot on the Agent tab, which lists the full
+  messages with a hint to share the raw data in a GitHub issue (it contains host names, serials, IPs
+  and user names); the agent's own diagnostics log does not count (mostly temporary network errors).
 - **SMART:** smartctl (embedded on Windows, system package on Linux, Homebrew on
   macOS), fallback to the Windows storage API – also per disk when smartctl cannot read
   it (NVMe behind Intel RST/VMD, driver `iaStorVD`, passes no NVMe commands through); NVMe health log
@@ -271,8 +276,9 @@ firewall that is off on purpose.
 Notifications: one mail per device and evaluation with new/still open/resolved
 alerts (HTML with a plain text alternative, inline styles, light and dark colours), reminders every N hours (default 24) for state alerts – for all open alerts, for critical ones only (default; warnings then only appear in the weekly summary) or none – optional resolve mails, per-device mute.
 Weekly summary (default on, Monday 08:00 server time, configurable under Alert rules): open
-alerts per device (critical first), agents that are not up to date and devices enrolled during the
-week; the global recipients and global channels get all devices, each area's recipients (minus
+alerts per device (critical first), agents that are not up to date, devices enrolled during the
+week and data collection problems (devices whose latest collector run reported an error or warnings,
+first message; muted devices left out; webhook field `collection_problems`); the global recipients and global channels get all devices, each area's recipients (minus
 global ones) and channels only that area's; channels only with their "weekly summary" switch on
 (default on; webhook event `weekly_summary`). Nothing to report – no message. The scheduled time
 is stored after sending (`settings.summary_sent`), so a restart sends no duplicate; a summary more

@@ -59,7 +59,7 @@
   {{range $d.Rows}}{{$s := .Sec}}
   <tr>
     <td><a class="strong" href="/devices/{{.D.ID}}">{{.D.Name}}</a>
-      <div class="sub">{{if .OSName}}{{.OSName}}{{else}}{{.D.OS}}{{end}}</div></td>
+      <div class="sub">{{if .OSName}}{{.OSName}}{{else}}{{.D.OS}}{{end}}</div>{{template "problemsline" .}}</td>
     {{if $p.MultiArea}}<td>{{index $p.AreaNames .D.AreaID}}</td>{{end}}
     {{template "seccell" $s.SecureBoot}}{{template "seccell" $s.Encryption}}{{template "seccell" $s.Firewall}}{{template "seccell" $s.Antivirus}}{{template "seccell" $s.TPM}}{{template "seccell" $s.Support}}{{template "seccell" $s.Updates}}
   </tr>
@@ -82,7 +82,7 @@
     <td class="cb"><input type="checkbox" name="ids" value="{{.D.ID}}" aria-label="Select {{.D.Name}}"></td>
     <td><a class="strong" href="/devices/{{.D.ID}}">{{.D.Name}}</a>
       <div class="sub">{{if ne .D.Name .D.Hostname}}{{.D.Hostname}} · {{end}}{{if .OSName}}{{.OSName}}{{else}}{{.D.OS}}{{end}} · {{.D.Arch}}</div>
-      {{range .Duplicates}}<div class="sub warn-text" title="The same hardware is enrolled in another area – probably reinstalled with a token of that area">⚠ also in {{index $p.AreaNames .AreaID}}: <a href="/devices/{{.ID}}">{{.Name}}</a></div>{{end}}</td>
+      {{range .Duplicates}}<div class="sub warn-text" title="The same hardware is enrolled in another area – probably reinstalled with a token of that area">⚠ also in {{index $p.AreaNames .AreaID}}: <a href="/devices/{{.ID}}">{{.Name}}</a></div>{{end}}{{template "problemsline" .}}</td>
     {{if $p.MultiArea}}<td>{{index $p.AreaNames .D.AreaID}}</td>{{end}}
     <td class="nowrap">{{template "status" .Overall}}{{if .Alerts}} <a href="/devices/{{.D.ID}}?tab=alerts" class="sub">{{.Alerts}} alert{{if gt .Alerts 1}}s{{end}}</a>{{end}}{{if .D.AlertsMuted}} <span class="sub" title="Notifications muted">🔕</span>{{end}}</td>
     <td>{{if .SysDisk}}{{template "status" .SysDiskStatus}}
@@ -121,3 +121,5 @@
 {{end}}
 
 {{define "seccell"}}<td>{{if .Status}}<span class="badge st-{{.Status}}">{{.Text}}</span>{{else}}<span class="muted">{{.Text}}</span>{{end}}</td>{{end}}
+
+{{define "problemsline"}}{{if .Problems}}<div class="sub"><a class="warn-text" href="/devices/{{.D.ID}}?tab=agent#problems">⚠ {{.Problems}} data collection problem{{if gt .Problems 1}}s{{end}}</a></div>{{end}}{{end}}

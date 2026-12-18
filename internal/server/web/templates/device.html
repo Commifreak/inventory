@@ -23,7 +23,7 @@
   <a href="?tab=events" {{if eq $d.Tab "events"}}class="active"{{end}}>Events</a>
   <a href="?tab=alerts" {{if eq $d.Tab "alerts"}}class="active"{{end}}>Alerts{{if $d.Row.Alerts}} <span class="count st-bg-{{$d.Row.AlertSev}}">{{$d.Row.Alerts}}</span>{{end}}</a>
   {{if $d.HasPolicies}}<a href="?tab=policies" {{if eq $d.Tab "policies"}}class="active"{{end}}>Policies</a>{{end}}
-  <a href="?tab=agent" {{if eq $d.Tab "agent"}}class="active"{{end}}>Agent</a>
+  <a href="?tab=agent" {{if eq $d.Tab "agent"}}class="active"{{end}}>Agent{{if $d.Problems}} <span class="dot st-bg-warning"></span>{{end}}</a>
   <a href="?tab=raw" {{if eq $d.Tab "raw"}}class="active"{{end}}>Raw data</a>
 </nav>
 
@@ -552,6 +552,18 @@
 {{end}}
 
 {{define "tab_agent"}}{{$d := .Data}}{{$dev := $d.D}}{{$csrf := .CSRF}}
+{{with $d.Problems}}
+<section class="card" id="problems">
+  <h2>Data collection problems</h2>
+  <p class="hint">The latest run of these collectors reported problems, so some data of this device may be missing or incomplete.
+    This is usually caused by unusual hardware or a bug in the agent. To get it fixed, <a href="/devices/{{$dev.ID}}/raw.json">download the raw data</a>
+    and attach it to an issue at <a href="https://github.com/Commifreak/inventory/issues" target="_blank" rel="noopener">github.com/Commifreak/inventory/issues</a>.
+    The file contains host names, serial numbers, IP addresses and user names – remove what you do not want to share.</p>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Collector</th><th>Message</th></tr></thead><tbody>
+  {{range .}}{{$c := .Collector}}{{with .Error}}<tr><td>{{$c}}</td><td><span class="badge st-critical">error</span> <span class="mono small">{{.}}</span></td></tr>{{end}}{{range .Warnings}}<tr><td>{{$c}}</td><td><span class="badge st-warning">warning</span> <span class="mono small">{{.}}</span></td></tr>{{end}}{{end}}
+  </tbody></table></div>
+</section>
+{{end}}
 <div class="grid">
 <section class="card">
   <h2>Agent</h2>
@@ -630,7 +642,7 @@
     {{if $s}}<td>{{fmtTime $s.CollectedAt}} <span class="muted">({{ago $s.CollectedAt}})</span></td>{{else}}<td class="muted">not collected yet</td>{{end}}
     <td class="nowrap">{{if gt $m.Every 0}}{{every $m.Every}}{{else}}<span class="muted">off</span>{{end}}</td>
     <td>{{if le $m.Every 0}}<span class="muted">–</span>{{else if $m.NextRun.IsZero}}next check-in{{else}}{{fmtTime $m.NextRun}}{{end}}</td>
-    {{if $s}}<td class="nowrap">{{fmtMs $s.DurationMs}}</td><td>{{if $s.Error}}<span class="err-text small">{{$s.Error}}</span>{{else if $s.Warnings}}<span class="warn-text small">{{len $s.Warnings}} warning(s)</span>{{else}}ok{{end}}</td>
+    {{if $s}}<td class="nowrap">{{fmtMs $s.DurationMs}}</td><td>{{if $s.Error}}<a class="err-text small" href="#problems">error</a>{{else if $s.Warnings}}<a class="warn-text small" href="#problems">{{len $s.Warnings}} warning(s)</a>{{else}}ok{{end}}</td>
     {{else}}<td></td><td></td>{{end}}</tr>{{end}}
   </tbody></table></div>
   <p class="hint">Intervals are set under Settings → Collection; the agent runs a due collector at its next check-in, so "next run" is approximate.</p>

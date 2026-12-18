@@ -356,3 +356,35 @@ func (s *Store) LastReports(ctx context.Context) (map[string]time.Time, error) {
 	}
 	return out, rows.Err()
 }
+
+// CollectionProblem is the error and the warnings of a device's latest
+// run of one collector.
+type CollectionProblem struct {
+	Collector string
+	Error     string
+	Warnings  []string
+}
+
+// CollectionProblems returns, per device, the collectors whose latest run
+// reported an error or warnings (without the collected data).
+func (s *Store) CollectionProblems(ctx context.Context) (map[string][]CollectionProblem, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT device_id, collector, COALESCE(error, ''), COALESCE(warnings, '') FROM snapshots
+WHERE COALESCE(error, '') != '' OR COALESCE(warnings, '') NOT IN ('', 'null', '[]') ORDER BY device_id, collector`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]CollectionProblem{}
+	for rows.Next() {
+		var id, w string
+		var p CollectionProblem
+		if err := rows.Scan(&id, &p.Collector, &p.Error, &w); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(w), &p.Warnings)
+		if p.Error != "" || len(p.Warnings) > 0 {
+			out[id] = append(out[id], p)
+		}
+	}
+	return out, rows.Err()
+}

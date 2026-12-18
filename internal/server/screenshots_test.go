@@ -206,6 +206,9 @@ func TestScreenshots(t *testing.T) {
 		day := now.AddDate(0, 0, -i)
 		_ = s.store.PutSmartPoint(ctx, tx, ids["nas"], store.SmartPoint{Serial: "WD-2", Day: day.Format("2006-01-02"), Time: day, Temperature: ptr(int64(34 + i%4)), Reallocated: ptr(int64(24 - i*24/30))})
 	}
+	// A collector warning: marker in the device list, details on the Agent tab.
+	_ = s.store.PutSnapshot(ctx, tx, store.Snapshot{DeviceID: ids["LAPTOP-02"], Collector: protocol.CollectSMART, CollectedAt: now.Add(-20 * time.Minute), ReceivedAt: now.Add(-20 * time.Minute),
+		DurationMs: 1014, Warnings: []string{"/dev/sda: json: cannot unmarshal number 1051556645921812989870080 into Go struct field .nvme_smart_health_information_log.media_errors of type int64"}})
 	_ = tx.Commit()
 	_ = s.store.PutSetting(ctx, setSMTP, SMTPSettings{Host: "mail.example.com", From: "inventory@example.com", Port: 587})
 	// The test server bundles another agent version: no update in progress.

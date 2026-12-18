@@ -32,7 +32,7 @@ status, software inventory and e-mail alerts, in one Docker container.
 | Events | Bluescreens / kernel panics, graphics driver crashes, disk and SD card errors, out-of-memory kills, Raspberry Pi undervoltage |
 | Policies | State of the settings policies can monitor or enforce (see above), with the policy that applies |
 
-Alerts (e-mail, webhooks, Telegram; plus a weekly summary of what is still open) are rule based and configurable in the UI, per rule and per device:
+Alerts (e-mail, webhooks, Telegram; plus a weekly summary of what is still open, incl. data collection problems) are rule based and configurable in the UI, per rule and per device:
 SMART failures, thresholds and growing error counters, low disk space, failed or long
 pending updates, pending reboots, end of support, Defender off, incomplete Secure Boot
 certificate update, degraded RAID arrays, firmware updates, bluescreens and graphics driver
