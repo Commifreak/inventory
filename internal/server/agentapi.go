@@ -141,7 +141,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.store.UseToken(ctx, tok.ID)
 	_ = s.store.Checkin(ctx, d.ID, time.Now(), ip, id.Hostname, req.AgentVersion, id.HardwareID, id.MachineID, time.Time{}, 0)
-	s.enrollEvent(ctx, d.ID, reenrolled, id, req.AgentVersion, tok.Name, ip)
+	s.enrollEvent(ctx, d.ID, reenrolled, id, req.AgentVersion, tok.Name, ip, req.SignedIn)
 	writeJSON(w, http.StatusOK, protocol.EnrollResponse{DeviceID: d.ID, Credential: d.ID + "." + secret, Config: s.collectionConfig(ctx)})
 }
 
@@ -437,11 +437,22 @@ func sanitizeDiagnostics(d protocol.AgentDiagnostics) protocol.AgentDiagnostics 
 // enrollEvent records an enrollment as an event for the "device_enrolled"
 // rule and evaluates the device's alerts right away. reenrolled: the device
 // was known (same hardware in the token's area).
-func (s *Server) enrollEvent(ctx context.Context, deviceID string, reenrolled bool, id protocol.Identity, agentVersion, tokenName, ip string) {
+func (s *Server) enrollEvent(ctx context.Context, deviceID string, reenrolled bool, id protocol.Identity, agentVersion, tokenName, ip string, signedIn []string) {
 	now := time.Now()
 	msg := fmt.Sprintf("New device enrolled: %s (%s/%s, agent %s) with token %q from %s", id.Hostname, id.OS, id.Arch, agentVersion, tokenName, ip)
 	if reenrolled {
 		msg = fmt.Sprintf("Device re-enrolled (agent installed again): %s (%s/%s, agent %s) with token %q from %s", id.Hostname, id.OS, id.Arch, agentVersion, tokenName, ip)
+	}
+	switch {
+	case signedIn == nil: // older agent or unknown
+	case len(signedIn) == 0:
+		msg += " – no user signed in"
+	default:
+		users := make([]string, 0, len(signedIn))
+		for _, u := range signedIn[:min(len(signedIn), 20)] {
+			users = append(users, truncate(u, 200))
+		}
+		msg += " – signed in: " + strings.Join(users, ", ")
 	}
 	tx, err := s.store.DB.BeginTx(ctx, nil)
 	if err != nil {

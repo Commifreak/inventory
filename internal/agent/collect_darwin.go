@@ -180,14 +180,7 @@ func collectSystemDarwin(ctx context.Context, _ *State) (any, []string, error) {
 	}
 
 	// Users
-	if out, err := runCmd(ctx, "who"); err == nil {
-		for _, l := range strings.Split(out, "\n") {
-			if f := strings.Fields(l); len(f) > 0 {
-				info.Users.CurrentUsers = append(info.Users.CurrentUsers, f[0])
-			}
-		}
-		info.Users.CurrentUsers = uniqueStrings(info.Users.CurrentUsers)
-	}
+	info.Users.CurrentUsers = darwinCurrentUsers(ctx)
 	if out, err := runCmd(ctx, "dscl", ".", "-read", "/Groups/admin", "GroupMembership"); err == nil {
 		f := strings.Fields(out)
 		if len(f) > 1 {
@@ -420,4 +413,23 @@ func darwinTimeSync(ctx context.Context) *protocol.TimeSync {
 		return nil
 	}
 	return ts
+}
+
+// darwinCurrentUsers lists the signed-in users (who).
+func darwinCurrentUsers(ctx context.Context) []string {
+	var users []string
+	if out, err := runCmd(ctx, "who"); err == nil {
+		for _, l := range strings.Split(out, "\n") {
+			if f := strings.Fields(l); len(f) > 0 {
+				users = append(users, f[0])
+			}
+		}
+		users = uniqueStrings(users)
+	}
+	return users
+}
+
+// signedInUsers is sent with the enrollment.
+func signedInUsers(ctx context.Context) []string {
+	return append([]string{}, darwinCurrentUsers(ctx)...)
 }

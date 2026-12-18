@@ -595,3 +595,13 @@ func windowsBootPerfCollect(ctx context.Context, warn func(string, error)) *prot
 	}
 	return bp
 }
+
+// signedInUsers is sent with the enrollment: all sessions (console, RDP,
+// disconnected); nil when the session list cannot be read.
+func signedInUsers(context.Context) []string {
+	sessions, err := windowsSessions()
+	if err != nil {
+		return nil
+	}
+	return append([]string{}, sessions...)
+}
