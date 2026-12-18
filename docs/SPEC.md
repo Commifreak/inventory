@@ -167,7 +167,10 @@ software 12 h, autostart 12 h, events 4 h.
   agent does not report it.
 - **SMART:** smartctl (embedded on Windows, system package on Linux, Homebrew on
   macOS), fallback to the Windows storage API – also per disk when smartctl cannot read
-  it (NVMe behind Intel RST/VMD, driver `iaStorVD`, passes no NVMe commands through); system disk flagged; external
+  it (NVMe behind Intel RST/VMD, driver `iaStorVD`, passes no NVMe commands through); NVMe health log
+  counters are 128 bits wide – a value beyond 64 bits (seen: 0xDEAD in the upper bits) keeps its lower
+  64 bits with a note on the disk, and a field of the wrong type is left out with a note instead of
+  dropping the disk; system disk flagged; external
   (USB) disks shown but excluded from alerts. Disks tab: values that make a disk
   "warning"/"critical" (its own SMART data or an open alert of the disk) are coloured with a
   short reason; charts of the SMART history (up to 90 days) with value axis, dates and a
