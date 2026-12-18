@@ -490,6 +490,7 @@ func addonSelfUpdate(up protocol.UpdatesData) string {
 // DeviceRow is the dashboard view of a device.
 type DeviceRow struct {
 	D             store.Device
+	Problems      int    // errors and warnings of the latest collector runs
 	Online        string // online, stale, offline, never
 	OSName        string
 	SysDisk       *protocol.Disk

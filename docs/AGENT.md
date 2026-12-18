@@ -164,6 +164,14 @@ restart-on-failure settings at every start.
 
 ## Troubleshooting
 
+- *Data collection problems*: when a collector's latest run reports an error or
+  warnings (e.g. a disk smartctl cannot read), the device list shows
+  "⚠ N data collection problem(s)" under the device name and the *Agent* tab lists
+  the messages. These are usually unusual hardware or a bug in the agent: download
+  the device's raw data and attach it to an issue at
+  <https://github.com/Commifreak/inventory/issues> – remove what you do not want to
+  share (host names, serial numbers, IP addresses, user names). The weekly summary
+  lists such devices too.
 - *Agent problems*: the *Agent* tab shows "Agent diagnostics" – the proxy in use
   and the latest warnings/errors of the agent (last 30 days, also those logged
   while the server was unreachable; sent with the next check-in). The raw data

@@ -63,10 +63,11 @@ type summary struct {
 	Devices  []summaryDevice // with open alerts, most severe first
 	Outdated []string        // "name: 1.1.0 → 1.2.0"
 	New      []string        // devices enrolled within the week
+	Problems []string        // data collection problems: "name – smart: …"
 }
 
 func (sm summary) empty() bool {
-	return len(sm.Devices) == 0 && len(sm.Outdated) == 0 && len(sm.New) == 0
+	return len(sm.Devices) == 0 && len(sm.Outdated) == 0 && len(sm.New) == 0 && len(sm.Problems) == 0
 }
 
 func (sm summary) alertCount() int {
@@ -82,6 +83,7 @@ func (s *Server) buildSummary(ctx context.Context, area int64, now time.Time) su
 	var sm summary
 	devices, _ := s.store.ListDevices(ctx)
 	alerts, _ := s.store.OpenAlerts(ctx)
+	problems, _ := s.store.CollectionProblems(ctx)
 	areas, _ := s.store.ListAreas(ctx)
 	areaNames := map[int64]string{}
 	for _, a := range areas {
@@ -112,6 +114,9 @@ func (s *Server) buildSummary(ctx context.Context, area int64, now time.Time) su
 		}
 		if latest := s.agents.Latest(d.OS, d.Arch, true); d.Managed == "" && latest != "" && CompareVersions(latest, d.AgentVersion) > 0 {
 			sm.Outdated = append(sm.Outdated, fmt.Sprintf("%s: %s → %s", d.Name(), d.AgentVersion, latest))
+		}
+		if ps := problems[d.ID]; len(ps) > 0 && !d.AlertsMuted {
+			sm.Problems = append(sm.Problems, d.Name()+" – "+problemSummary(ps))
 		}
 		if now.Sub(d.EnrolledAt) <= 7*24*time.Hour {
 			sm.New = append(sm.New, fmt.Sprintf("%s (%s)", d.Name(), fmtDate(d.EnrolledAt)))
@@ -215,6 +220,9 @@ func (s *Server) summaryMail(ctx context.Context, sm summary, areaName string, a
 	if len(sm.New) > 0 {
 		md.Rows = append(md.Rows, [2]string{"New", "enrolled this week: " + strings.Join(sm.New, ", ")})
 	}
+	for _, p := range sm.Problems {
+		md.Rows = append(md.Rows, [2]string{"Data collection", p})
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s – %s\n%s\n\n", heading, inst, headline)
 	for _, d := range sm.Devices {
@@ -260,6 +268,7 @@ type summaryChannelMessage struct {
 	Devices  []summaryChannelDevice `json:"devices"`
 	Outdated []string               `json:"outdated_agents,omitempty"`
 	New      []string               `json:"new_devices,omitempty"`
+	Problems []string               `json:"collection_problems,omitempty"`
 	URL      string                 `json:"url,omitempty"`
 }
 
@@ -270,7 +279,7 @@ type summaryChannelDevice struct {
 
 func (s *Server) sendSummaryChannel(ctx context.Context, c store.Channel, sm summary, areaName string, now time.Time) error {
 	inst := s.generalSettings(ctx).InstanceName
-	msg := summaryChannelMessage{Event: "weekly_summary", Instance: inst, Area: areaName, SentAt: now.UTC(), Outdated: sm.Outdated, New: sm.New, Devices: []summaryChannelDevice{}}
+	msg := summaryChannelMessage{Event: "weekly_summary", Instance: inst, Area: areaName, SentAt: now.UTC(), Outdated: sm.Outdated, New: sm.New, Problems: sm.Problems, Devices: []summaryChannelDevice{}}
 	if s.cfg.BaseURL != "" {
 		msg.URL = s.cfg.BaseURL + "/alerts"
 	}
@@ -331,6 +340,9 @@ func summaryTelegramText(msg summaryChannelMessage, alerts int) string {
 	}
 	if len(msg.New) > 0 && b.Len() < 3800 {
 		fmt.Fprintf(&b, "\nNew devices: %s", esc(truncate(strings.Join(msg.New, ", "), 200)))
+	}
+	if len(msg.Problems) > 0 && b.Len() < 3700 {
+		fmt.Fprintf(&b, "\nData collection problems: %s", esc(truncate(strings.Join(msg.Problems, "; "), 300)))
 	}
 	if msg.URL != "" {
 		fmt.Fprintf(&b, "\n\n<a href=\"%s\">Open Inventory</a>", esc(msg.URL))

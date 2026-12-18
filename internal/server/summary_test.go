@@ -89,6 +89,11 @@ func TestWeeklySummary(t *testing.T) {
 	} {
 		_ = s.store.CreateChannel(ctx, &c)
 	}
+	// A collector of PC-BRAVO reported a warning.
+	tx, _ := s.store.DB.BeginTx(ctx, nil)
+	_ = s.store.PutSnapshot(ctx, tx, store.Snapshot{DeviceID: b.DeviceID, Collector: protocol.CollectSMART, CollectedAt: time.Now(), ReceivedAt: time.Now(),
+		Warnings: []string{"/dev/sda: json: cannot unmarshal number into media_errors"}})
+	_ = tx.Commit()
 	s.runAlerts(ctx, nil)
 	fm.sent, fm.to, fm.mails = nil, nil, nil
 	bodies = nil
@@ -113,12 +118,15 @@ func TestWeeklySummary(t *testing.T) {
 		if !strings.Contains(m.Text, "Weekly summary") || !strings.Contains(m.Text, "Turn it off") {
 			t.Errorf("summary text: %s", m.Text)
 		}
+		if !strings.Contains(m.Text, "Data collection: PC-BRAVO – smart: /dev/sda: json: cannot unmarshal number into media_errors") || strings.Contains(m.Text, "PC-ANNA – ") {
+			t.Errorf("collection problems in the summary: %s", m.Text)
+		}
 	}
 	if len(bodies) != 1 || !strings.HasPrefix(bodies[0], "/weekly ") {
 		t.Fatalf("channel summaries: %v", bodies)
 	}
 	var msg summaryChannelMessage
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(bodies[0], "/weekly ")), &msg); err != nil || msg.Event != "weekly_summary" || len(msg.Devices) != 2 {
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(bodies[0], "/weekly ")), &msg); err != nil || msg.Event != "weekly_summary" || len(msg.Devices) != 2 || len(msg.Problems) != 1 {
 		t.Errorf("channel summary: %s", bodies[0])
 	}
 }
@@ -157,5 +165,38 @@ func TestAgentUpdateFailedRetry(t *testing.T) {
 	// A fresh offer without a previous failure opens nothing.
 	if a := state(updOffered); a != nil {
 		t.Errorf("alert for a normal offer: %+v", a)
+	}
+}
+
+func TestCollectionProblemsUI(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := context.Background()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC-ANNA", OS: "windows", Arch: "amd64", HardwareID: "HW-A"})
+	postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, sampleReport(time.Now()), nil)
+	admin, _ := s.store.UserByName(ctx, "admin")
+	_ = s.store.SetPassword(ctx, admin.ID, admin.PasswordHash, false)
+	adm, _ := login(t, ts, "admin", "initial-password-1")
+	if _, p := adm.get("/"); strings.Contains(p, "data collection problem") {
+		t.Error("problem shown without warnings")
+	}
+	tx, _ := s.store.DB.BeginTx(ctx, nil)
+	_ = s.store.PutSnapshot(ctx, tx, store.Snapshot{DeviceID: er.DeviceID, Collector: protocol.CollectSMART, CollectedAt: time.Now(), ReceivedAt: time.Now(),
+		Warnings: []string{"/dev/sda: something odd", "second"}})
+	_ = s.store.PutSnapshot(ctx, tx, store.Snapshot{DeviceID: er.DeviceID, Collector: protocol.CollectUpdates, CollectedAt: time.Now(), ReceivedAt: time.Now(), Error: "update search failed"})
+	_ = tx.Commit()
+	for _, path := range []string{"/", "/?view=security"} {
+		if _, p := adm.get(path); !strings.Contains(p, "?tab=agent#problems\">⚠ 3 data collection problems</a>") {
+			t.Errorf("%s: device list lacks the problem marker", path)
+		}
+	}
+	_, p := adm.get("/devices/" + er.DeviceID + "?tab=agent")
+	for _, want := range []string{`<h2>Data collection problems</h2>`, "/dev/sda: something odd", "update search failed", "github.com/Commifreak/inventory/issues", `href="#problems">2 warning(s)</a>`} {
+		if !strings.Contains(p, want) {
+			t.Errorf("agent tab lacks %q", want)
+		}
+	}
+	if !strings.Contains(p, `Agent <span class="dot st-bg-warning">`) {
+		t.Error("agent tab has no marker in the tab bar")
 	}
 }
