@@ -125,7 +125,16 @@ func collectAutostartWindows(ctx context.Context, _ *State) (any, []string, erro
 				if err != nil {
 					continue
 				}
-				items = append(items, protocol.AutostartItem{Name: n, Command: cmd, Location: rootName + `\` + rk.path, Scope: scope,
+				// The key's default value: empty it starts nothing (skipped);
+				// with a command Windows runs it, so it stays visible.
+				name := n
+				if n == "" {
+					if strings.TrimSpace(cmd) == "" {
+						continue
+					}
+					name = "(default value)"
+				}
+				items = append(items, protocol.AutostartItem{Name: name, Command: cmd, Location: rootName + `\` + rk.path, Scope: scope,
 					Enabled: startupApproved(root, ap, n)})
 			}
 			k.Close()
