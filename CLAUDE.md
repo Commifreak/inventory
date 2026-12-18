@@ -198,8 +198,10 @@ AMD desktop; data reviewed via raw exports, incl. memory modules, M.2 slots, NVM
 agent self-update), OIDC login with Authelia, Home Assistant add-on on a
 Raspberry Pi 4 (HAOS 18.5, SD card) and Pi 5 (USB SSD as system disk, SMART via USB with the
 add-on's protection mode off), Linux install via systemd (Ubuntu 26.04 desktop: no utmp/wtmp –
-users come from loginctl and the systemd-logind journal), SMTP delivery of alert mails.
+users come from loginctl and the systemd-logind journal), SMTP delivery of alert mails, displays
+(EDID) on a Windows notebook with its panel and two external monitors (size, resolution, highest
+refresh rate incl. a 144 Hz monitor matched Windows' display settings).
 Not yet verified on real systems: OIDC with
 Authentik, macOS, Raspberry Pi undervoltage/SD card error detection with real faults,
-proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays (EDID) on real clients, Defender detections
+proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays on Linux/macOS clients, Defender detections
 on a real client, areas with real OIDC groups (Authelia/Authentik).
