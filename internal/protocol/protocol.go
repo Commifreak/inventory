@@ -42,6 +42,10 @@ type EnrollRequest struct {
 	Token        string   `json:"token"`
 	Identity     Identity `json:"identity"`
 	AgentVersion string   `json:"agent_version"`
+	// SignedIn are the users signed in while the agent enrolls (shown in
+	// the enrollment alert): empty when nobody is, absent (nil) when unknown
+	// or from agents that do not send it.
+	SignedIn []string `json:"signed_in"`
 }
 
 // EnrollResponse carries the per-device credential. The agent stores it

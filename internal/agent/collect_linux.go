@@ -591,24 +591,40 @@ func userName(s string) string {
 
 var lastDateRe = regexp.MustCompile(`\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +(\d{1,2}) (\d\d:\d\d:\d\d) (\d{4})\b`)
 
-func linuxUsers(ctx context.Context) (protocol.UsersInfo, []string) {
-	var u protocol.UsersInfo
-	var warns []string
-	// Sessions from systemd-logind: distributions without utmp (Ubuntu
-	// 26.04) make who print UIDs or nothing.
+// linuxCurrentUsers lists the signed-in users. Sessions come from
+// systemd-logind: distributions without utmp (Ubuntu 26.04) make who print
+// UIDs or nothing.
+func linuxCurrentUsers(ctx context.Context) []string {
+	var users []string
 	if out, err := runCmd(ctx, "loginctl", "list-sessions", "-o", "json"); err == nil {
-		u.CurrentUsers = parseLoginctlSessions(out)
+		users = parseLoginctlSessions(out)
 	}
-	if len(u.CurrentUsers) == 0 {
+	if len(users) == 0 {
 		if out, err := runCmd(ctx, "who"); err == nil {
 			for _, l := range strings.Split(out, "\n") {
 				if f := strings.Fields(l); len(f) > 0 {
-					u.CurrentUsers = append(u.CurrentUsers, userName(f[0]))
+					users = append(users, userName(f[0]))
 				}
 			}
-			u.CurrentUsers = uniqueStrings(u.CurrentUsers)
+			users = uniqueStrings(users)
 		}
 	}
+	return users
+}
+
+// signedInUsers is sent with the enrollment; nil (unknown) in the Home
+// Assistant add-on, which has no user sessions.
+func signedInUsers(ctx context.Context) []string {
+	if managedBy() != "" {
+		return nil
+	}
+	return append([]string{}, linuxCurrentUsers(ctx)...)
+}
+
+func linuxUsers(ctx context.Context) (protocol.UsersInfo, []string) {
+	var u protocol.UsersInfo
+	var warns []string
+	u.CurrentUsers = linuxCurrentUsers(ctx)
 	out, err := runCmd(ctx, "last", "-F", "-w", "-n", "200")
 	if err != nil && hasCmd("wtmpdb") {
 		out, err = runCmd(ctx, "wtmpdb", "last", "-F", "-n", "200")

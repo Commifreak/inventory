@@ -112,7 +112,7 @@ func (a *Agent) enroll(ctx context.Context) error {
 	if a.cfg.EnrollmentToken == "" {
 		return errors.New("not enrolled and no enrollment token available - please reinstall the agent")
 	}
-	resp, err := a.client.Enroll(ctx, protocol.EnrollRequest{Token: a.cfg.EnrollmentToken, Identity: Identity(), AgentVersion: Version})
+	resp, err := a.client.Enroll(ctx, protocol.EnrollRequest{Token: a.cfg.EnrollmentToken, Identity: Identity(), AgentVersion: Version, SignedIn: signedInUsers(ctx)})
 	if err != nil {
 		return fmt.Errorf("enrollment failed: %w", err)
 	}
