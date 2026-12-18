@@ -201,5 +201,5 @@ add-on's protection mode off), Linux install via systemd (Ubuntu 26.04 desktop: 
 users come from loginctl and the systemd-logind journal), SMTP delivery of alert mails.
 Not yet verified on real systems: OIDC with
 Authentik, macOS, Raspberry Pi undervoltage/SD card error detection with real faults,
-proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, Defender detections
+proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays (EDID) on real clients, Defender detections
 on a real client, areas with real OIDC groups (Authelia/Authentik).

@@ -176,6 +176,25 @@
     </tbody>
   </table></div>
 </section>
+{{with .Hardware.Displays}}
+<section class="card">
+  <h2>Displays</h2>
+  <div class="tablewrap"><table class="compact">
+    <thead><tr><th>Display</th><th>Connection</th><th>Size</th><th>Resolution</th><th>Manufactured</th><th>Serial number</th></tr></thead>
+    <tbody>
+    {{range .}}<tr>
+      <td>{{if .Name}}{{.Name}}{{else if .BuiltIn}}Built-in display{{else}}<span class="muted">unknown display</span>{{end}}{{if .BuiltIn}} <span class="badge">built-in</span>{{end}}{{if or .Manufacturer .Panel}} <span class="sub">{{.Manufacturer}}{{if and .Manufacturer .Panel}} · {{end}}{{.Panel}}</span>{{end}}</td>
+      <td>{{or .Connection "–"}}</td>
+      <td>{{if .DiagonalInch}}{{inch .DiagonalInch}}″ <span class="sub nowrap">{{cm .WidthMM}} × {{cm .HeightMM}} cm</span>{{else}}<span class="muted">–</span>{{end}}</td>
+      <td>{{if .Width}}{{.Width}} × {{.Height}} <span class="sub">native{{if .MaxRefreshHz}} · up to {{.MaxRefreshHz}} Hz{{end}}</span>{{else}}<span class="muted">–</span>{{end}}</td>
+      <td>{{if .Year}}{{.Year}}{{if .Week}} <span class="sub">week {{.Week}}</span>{{end}}{{else}}<span class="muted">–</span>{{end}}</td>
+      <td class="mono small">{{or .Serial "–"}}</td>
+    </tr>{{end}}
+    </tbody>
+  </table></div>
+  <p class="hint">Connected displays with the details from their EDID. Docks, KVM switches and adapters may hide or change them.</p>
+</section>
+{{end}}
 {{with .Hardware.MemoryModules}}
 <section class="card">
   <h2>Memory modules</h2>

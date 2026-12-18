@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -125,4 +126,40 @@ func pnpMatches(pnp, match string) bool {
 		}
 	}
 	return mRest != ""
+}
+
+// parseSPDisplayMonitors reads the displays ("spdisplays_ndrvs") of the
+// graphics adapters in "system_profiler SPDisplaysDataType -json" (macOS).
+func parseSPDisplayMonitors(out string) []protocol.Display {
+	var r struct {
+		Items []struct {
+			Displays []map[string]any `json:"spdisplays_ndrvs"`
+		} `json:"SPDisplaysDataType"`
+	}
+	if json.Unmarshal([]byte(out), &r) != nil {
+		return nil
+	}
+	str := func(m map[string]any, k string) string { s, _ := m[k].(string); return strings.TrimSpace(s) }
+	var ds []protocol.Display
+	for _, it := range r.Items {
+		for _, m := range it.Displays {
+			d := protocol.Display{Name: str(m, "_name")}
+			if v, err := strconv.ParseUint(str(m, "_spdisplays_display-vendor-id"), 16, 16); err == nil {
+				d.Manufacturer = pnpVendor(uint16(v))
+			}
+			if y, _ := strconv.Atoi(str(m, "_spdisplays_display-year")); y > 1990 {
+				d.Year = y
+				d.Week, _ = strconv.Atoi(str(m, "_spdisplays_display-week"))
+			}
+			if s := str(m, "_spdisplays_display-serial-number"); s != "" && s != "0" {
+				d.Serial = s
+			}
+			fmt.Sscanf(str(m, "_spdisplays_pixels"), "%d x %d", &d.Width, &d.Height)
+			if str(m, "spdisplays_connection_type") == "spdisplays_internal" {
+				d.Connection, d.BuiltIn = "internal", true
+			}
+			ds = append(ds, d)
+		}
+	}
+	return ds
 }

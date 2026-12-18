@@ -92,6 +92,7 @@ func collectSystemDarwin(ctx context.Context, _ *State) (any, []string, error) {
 	}
 	if out, err := runCmd(ctx, "system_profiler", "SPDisplaysDataType", "-json"); err == nil {
 		info.Hardware.GPUs = parseSPDisplays(out)
+		info.Hardware.Displays = parseSPDisplayMonitors(out)
 	}
 	if out, err := runCmd(ctx, "system_profiler", "SPHardwareDataType", "-json"); err == nil {
 		var r struct {

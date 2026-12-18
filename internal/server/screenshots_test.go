@@ -84,6 +84,9 @@ func TestScreenshots(t *testing.T) {
 					{Locator: "DIMM_A1"}, {Locator: "DIMM_B1"}}
 				si.Hardware.MemoryBytes, si.Hardware.MemorySlots, si.Hardware.MemoryMaxBytes = 32<<30, 4, 192<<30
 				si.Hardware.GPUs = []protocol.GPU{{Name: "NVIDIA GeForce RTX 4060", Vendor: "NVIDIA", VRAMBytes: 8 << 30, DriverVersion: "32.0.15.6614", DriverPackage: "NVIDIA 566.14", DriverDate: now.AddDate(0, -1, 0)}}
+				si.Hardware.Displays = []protocol.Display{
+					{Name: "DELL U2723QE", Manufacturer: "Dell", Serial: "DEMO27Q01", Year: 2024, Week: 18, WidthMM: 597, HeightMM: 336, DiagonalInch: 27, Width: 3840, Height: 2160, MaxRefreshHz: 60, Connection: "DisplayPort"},
+					{Name: "LG ULTRAGEAR", Manufacturer: "LG Electronics", Serial: "DEMO24G02", Year: 2021, Week: 40, WidthMM: 527, HeightMM: 296, DiagonalInch: 23.8, Width: 1920, Height: 1080, MaxRefreshHz: 144, Connection: "HDMI"}}
 				si.OS.TimeSync = &protocol.TimeSync{Service: "w32time", Mode: "ntp", Enabled: ptr(true), Servers: []protocol.TimeServer{{Name: "time.windows.com", Source: "config"}}}
 				si.Boot = &protocol.BootPerf{FastStartup: ptr(false), SlowestBoot: now.Add(-26 * time.Hour), Boots: []protocol.BootRecord{
 					{Time: now.Add(-26 * time.Hour), TotalMs: 38400, Phases: []protocol.BootPhase{{Name: "main path", Ms: 14100}, {Name: "post boot", Ms: 24300}}},
