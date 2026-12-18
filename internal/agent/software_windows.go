@@ -126,7 +126,8 @@ func collectAutostartWindows(ctx context.Context, _ *State) (any, []string, erro
 					continue
 				}
 				// The key's default value: empty it starts nothing (skipped);
-				// with a command Windows runs it, so it stays visible.
+				// with a command it stays visible – it may be run like any
+				// other value and is a way to hide an entry.
 				name := n
 				if n == "" {
 					if strings.TrimSpace(cmd) == "" {
