@@ -122,6 +122,8 @@ func sampleReport(now time.Time) protocol.Report {
 					{Locator: "DIMM B"}},
 				GPUs: []protocol.GPU{{Name: "AMD Radeon RX 9070 GRE", Vendor: "AMD", VRAMBytes: 12 << 30, DriverVersion: "32.0.21013.1000",
 					DriverPackage: "Adrenalin 25.3.1", DriverDate: time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC)}},
+				Displays: []protocol.Display{{Name: "DELL U2723QE", Manufacturer: "Dell", Serial: "7XK2Q93", Year: 2024, Week: 18, WidthMM: 597, HeightMM: 336,
+					DiagonalInch: 27, Width: 3840, Height: 2160, MaxRefreshHz: 60, Connection: "DisplayPort"}, {Connection: "HDMI"}},
 				Slots: []protocol.SystemSlot{{Designation: "M.2_2", Type: "M.2 (M key)", Kind: "storage", Width: "x4", Usage: "available"},
 					{Designation: "PCIEX16_1", Type: "PCIe Gen4 x16", Kind: "expansion", Width: "x16", Usage: "in use"}},
 				StorageControllers: []protocol.StorageController{
@@ -356,6 +358,10 @@ func TestEndToEnd(t *testing.T) {
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "AMD Radeon RX 9070 GRE <span class=\"muted\">(12.0 GiB)</span>") || !strings.Contains(p, "Adrenalin 25.3.1 · driver 32.0.21013.1000 <span class=\"nowrap\">(2025-03-01)") {
 		t.Errorf("graphics missing on the overview")
+	}
+	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "<h2>Displays</h2>") || !strings.Contains(p, "27″ <span class=\"sub nowrap\">60 × 34 cm</span>") ||
+		!strings.Contains(p, "3840 × 2160 <span class=\"sub\">native · up to 60 Hz</span>") || !strings.Contains(p, "unknown display") {
+		t.Errorf("displays missing on the overview")
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "Time sync") || !strings.Contains(p, "ntp2.example.org</span> <span class=\"muted\">(group policy)") {
 		t.Errorf("time sync missing on the overview")

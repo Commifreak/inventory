@@ -281,6 +281,9 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 	gpus, err := windowsGPUs()
 	warn("graphics", err)
 	hw.GPUs = gpus
+	displays, err := windowsDisplays()
+	warn("displays", err)
+	hw.Displays = displays
 	info.Hardware = hw
 
 	// Volumes and BitLocker

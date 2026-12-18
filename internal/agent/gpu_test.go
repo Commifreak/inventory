@@ -45,3 +45,13 @@ func TestPnpMatches(t *testing.T) {
 		}
 	}
 }
+
+func TestParseSPDisplayMonitors(t *testing.T) {
+	ds := parseSPDisplayMonitors(`{"SPDisplaysDataType":[{"sppci_model":"Apple M2","spdisplays_ndrvs":[
+		{"_name":"Color LCD","_spdisplays_display-vendor-id":"610","_spdisplays_display-year":"0","_spdisplays_pixels":"2560 x 1664","spdisplays_connection_type":"spdisplays_internal"},
+		{"_name":"DELL U2723QE","_spdisplays_display-vendor-id":"10ac","_spdisplays_display-year":"2024","_spdisplays_display-week":"18","_spdisplays_display-serial-number":"4c4d3837","_spdisplays_pixels":"3840 x 2160"}]}]}`)
+	if len(ds) != 2 || !ds[0].BuiltIn || ds[0].Manufacturer != "Apple" || ds[0].Width != 2560 || ds[0].Year != 0 ||
+		ds[1].Manufacturer != "Dell" || ds[1].Year != 2024 || ds[1].Week != 18 || ds[1].Height != 2160 || ds[1].BuiltIn {
+		t.Errorf("displays: %+v", ds)
+	}
+}

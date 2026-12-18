@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,6 +36,8 @@ func newWebUI(s *Server) (*webUI, error) {
 		"fmtTime": fmtTime,
 		"fmtDate": fmtDate,
 		"bytes":   func(v uint64) string { return humanBytes(v) },
+		"inch":    func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) },
+		"cm":      func(mm int) int { return (mm + 5) / 10 },
 		"bytesI":  func(v int64) string { return humanBytes(uint64(v)) },
 		"pct": func(a, b uint64) float64 {
 			if b == 0 {

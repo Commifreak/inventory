@@ -145,9 +145,30 @@ type HardwareInfo struct {
 	StorageControllers []StorageController `json:"storage_controllers,omitempty"`
 	// GPUs are the graphics adapters (PCI devices; macOS: system_profiler).
 	GPUs []GPU `json:"gpus,omitempty"`
+	// Displays are the connected monitors and built-in panels (from their EDID).
+	Displays []Display `json:"displays,omitempty"`
 }
 
 // GPU is a graphics adapter with its driver.
+// Display is a connected monitor or built-in panel. The details come from
+// its EDID; any of them can be missing (docks, KVM switches, projectors).
+type Display struct {
+	Name         string  `json:"name,omitempty"`         // model name ("DELL U2723QE")
+	Manufacturer string  `json:"manufacturer,omitempty"` // "Dell", or the 3-letter PNP ID when unknown
+	Panel        string  `json:"panel,omitempty"`        // panel type text of built-in displays ("NV140FHM-N4V")
+	Serial       string  `json:"serial,omitempty"`
+	Year         int     `json:"year,omitempty"` // year of manufacture (or model year)
+	Week         int     `json:"week,omitempty"`
+	WidthMM      int     `json:"width_mm,omitempty"`
+	HeightMM     int     `json:"height_mm,omitempty"`
+	DiagonalInch float64 `json:"diagonal_inch,omitempty"`
+	Width        int     `json:"width,omitempty"` // native (preferred) resolution
+	Height       int     `json:"height,omitempty"`
+	MaxRefreshHz int     `json:"max_refresh_hz,omitempty"`
+	Connection   string  `json:"connection,omitempty"` // HDMI, DisplayPort, DVI, VGA, internal, …
+	BuiltIn      bool    `json:"built_in,omitempty"`
+}
+
 type GPU struct {
 	Name      string `json:"name"`
 	Vendor    string `json:"vendor,omitempty"`

@@ -67,6 +67,7 @@ jobs:
           "time sync: $($r.sections.system.data.os.time_sync | ConvertTo-Json -Compress)"
           "boot: $($r.sections.system.data.boot | ConvertTo-Json -Compress -Depth 4)"
           "gpus: $($hw.gpus | ConvertTo-Json -Compress)"
+          "displays: $($hw.displays | ConvertTo-Json -Compress)"
           "settings: $(.\inventory-agent.exe settings | Out-String)"
           $st = (.\inventory-agent.exe selftest | Out-String).Trim()
           "selftest: $st"

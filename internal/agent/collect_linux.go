@@ -162,6 +162,7 @@ func collectSystemLinux(ctx context.Context, _ *State) (any, []string, error) {
 	}
 	hw.StorageControllers = linuxStorageControllers("/sys")
 	hw.GPUs = linuxGPUs(ctx, "/sys")
+	hw.Displays = linuxDisplays("/sys")
 	info.Hardware = hw
 
 	blk := lsblk(ctx)
