@@ -79,6 +79,24 @@ func TestParseEDID(t *testing.T) {
 		t.Errorf("panel: %+v %v", d, err)
 	}
 
+	// Whole millimetres: 344 × 193 mm computes to 15.53″, a 15.6″ panel;
+	// 309 × 173 mm to 13.9″, a 14″ panel. Placeholder serials are dropped.
+	for _, c := range []struct {
+		wmm, hmm int
+		serial   string
+		inch     float64
+	}{{344, 193, "0000000000001", 15.6}, {309, 173, "000000", 14}, {420, 236, "AB12", 19.0}} {
+		d, _ = parseEDID(edidBlock("XYZ", 0, 1, 30, 0x80, byte(c.wmm/10), byte(c.hmm/10),
+			[4][]byte{timing(13850, 1920, 160, 1080, 31, c.wmm, c.hmm), text(0xff, c.serial), nil, nil}, 0))
+		want := c.serial
+		if placeholderSerial(want) {
+			want = ""
+		}
+		if d.DiagonalInch != c.inch || d.Serial != want {
+			t.Errorf("%d × %d mm, serial %q: %v″, %q", c.wmm, c.hmm, c.serial, d.DiagonalInch, d.Serial)
+		}
+	}
+
 	// Projector: image size only as aspect ratio → no size.
 	d, _ = parseEDID(edidBlock("XYZ", 0, 0xff, 30, 0x80, 0, 0, [4][]byte{timing(14850, 1920, 280, 1080, 45, 16, 9), nil, nil, nil}, 0))
 	if d.DiagonalInch != 0 || d.WidthMM != 0 || d.Manufacturer != "XYZ" || d.Year != 2020 || d.Week != 0 {

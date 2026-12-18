@@ -117,6 +117,9 @@ func parseEDID(e []byte) (protocol.Display, error) {
 			d.Serial = strconv.FormatUint(uint64(n), 10)
 		}
 	}
+	if placeholderSerial(d.Serial) {
+		d.Serial = ""
+	}
 	if len(texts) > 0 {
 		d.Panel = texts[len(texts)-1] // built-in panels: maker text first, panel type last
 	}
@@ -127,11 +130,33 @@ func parseEDID(e []byte) (protocol.Display, error) {
 		d.WidthMM, d.HeightMM = wcm*10, hcm*10
 	}
 	if d.WidthMM > 0 && d.HeightMM > 0 {
-		d.DiagonalInch = math.Round(math.Hypot(float64(d.WidthMM), float64(d.HeightMM))/25.4*10) / 10
+		d.DiagonalInch = nominalInch(math.Hypot(float64(d.WidthMM), float64(d.HeightMM)) / 25.4)
 	} else {
 		d.WidthMM, d.HeightMM = 0, 0
 	}
 	return d, nil
+}
+
+// nominalSizes are the usual display sizes in inches. Panels report whole
+// millimetres, so a 15.6″ panel (344 × 193 mm) computes to 15.53″.
+var nominalSizes = []float64{10.1, 11.6, 12.5, 13.3, 13.5, 14, 15, 15.6, 16, 17, 17.3, 18.5, 19, 19.5, 20, 21.5, 22,
+	23, 23.6, 23.8, 24, 24.5, 25, 27, 28, 29, 31.5, 32, 34, 37.5, 38, 40, 42, 43, 48, 49, 50, 55, 65, 75}
+
+// nominalInch rounds a computed diagonal to a usual size within 0.15″,
+// else to one decimal.
+func nominalInch(v float64) float64 {
+	for _, n := range nominalSizes {
+		if math.Abs(v-n) <= 0.15 {
+			return n
+		}
+	}
+	return math.Round(v*10) / 10
+}
+
+// placeholderSerial reports serial numbers that are no real ones: all
+// zeros but at most one character ("0000000000001", "1").
+func placeholderSerial(s string) bool {
+	return s != "" && len(strings.Trim(s, "0")) <= 1
 }
 
 // dtd decodes an 18-byte detailed timing descriptor.

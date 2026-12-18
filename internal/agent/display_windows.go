@@ -60,14 +60,22 @@ func windowsDisplays() ([]protocol.Display, error) {
 		if !c.Active {
 			continue
 		}
-		var d protocol.Display
-		// InstanceName "DISPLAY\DELA0F1\5&1e1d5a2c&0&UID4353_0" → Enum\DISPLAY\…\Device Parameters
+		// InstanceName "DISPLAY\DELA0F1\5&1e1d5a2c&0&UID4353_0" → Enum\DISPLAY\…\Device Parameters.
+		// Monitors without an EDID are skipped: Windows also reports active
+		// outputs of PCs that have no display at all (remote access only).
 		path := `SYSTEM\CurrentControlSet\Enum\` + monitorInstanceSuffix.ReplaceAllString(c.InstanceName, "") + `\Device Parameters`
-		if k, err := registry.OpenKey(registry.LOCAL_MACHINE, path, registry.QUERY_VALUE); err == nil {
-			if raw, _, err := k.GetBinaryValue("EDID"); err == nil {
-				d, _ = parseEDID(raw)
-			}
-			k.Close()
+		k, err := registry.OpenKey(registry.LOCAL_MACHINE, path, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		raw, _, err := k.GetBinaryValue("EDID")
+		k.Close()
+		if err != nil {
+			continue
+		}
+		d, err := parseEDID(raw)
+		if err != nil {
+			continue
 		}
 		if name, builtIn := videoOutput(c.VideoOutputTechnology); name != "" {
 			d.Connection, d.BuiltIn = name, builtIn
