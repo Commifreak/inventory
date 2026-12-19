@@ -16,6 +16,7 @@ status, software inventory and e-mail alerts, in one Docker container.
   them, the agent knows what to change.
 - **Home Assistant OS** – the agent also runs as a Home Assistant add-on.
 - **Installable web app** – the UI works on phones and can be installed as an app.
+- **Exports** – device list and software as CSV for Excel/LibreOffice, raw data as JSON/ZIP.
 - **Areas** – several users manage their own devices and enrollment tokens on one
   server (assigned via SSO groups or manually); superadmins see everything.
 

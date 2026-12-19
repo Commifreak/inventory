@@ -178,7 +178,9 @@ restart-on-failure settings at every start.
   export contains them too.
 - *Raw data*: a device's *Raw data* tab downloads everything the server knows
   about it as JSON (collected data, events of the last 90 days, agent
-  diagnostics). Below the device list, *Raw data of all devices (ZIP)* – or the
+  diagnostics). For a spreadsheet, *Device list (CSV)* below the device list (or the
+  bulk action) and *Download as CSV* on the Software page export tables that open in
+  Excel or LibreOffice. Below the device list, *Raw data of all devices (ZIP)* – or the
   bulk action *Download raw data (ZIP)* for selected devices – bundles one such
   file per device, e.g. to check all clients at once; area admins get only the
   devices of their areas. Exports are recorded in the audit log.

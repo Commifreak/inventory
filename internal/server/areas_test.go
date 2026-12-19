@@ -199,6 +199,27 @@ func TestAreaIsolation(t *testing.T) {
 			t.Errorf("raw ZIP (%s) for bob: %v", name, files)
 		}
 	}
+	// CSV exports: only bob's devices (area Workshop).
+	_, csvAll := bob.get("/devices/devices.csv")
+	_, csvSel := bob.post("/devices/bulk", url.Values{"ids": {devA.DeviceID, devB.DeviceID}, "action": {"csv"}})
+	for name, c := range map[string]string{"all": csvAll, "selected": csvSel} {
+		rows := parseCSV(t, c)
+		want := 3 // header, PC-BRAVO, PC-ALPHA re-enrolled in area B
+		if name == "selected" {
+			want = 2
+		}
+		if len(rows) != want {
+			t.Errorf("device CSV (%s) for bob: %d rows", name, len(rows))
+		}
+		for _, r := range rows[1:] {
+			if r[2] != "Workshop" {
+				t.Errorf("device CSV (%s) for bob lists a device of area %q", name, r[2])
+			}
+		}
+	}
+	if _, c := bob.get("/software.csv?q=7-Zip"); len(parseCSV(t, c)) != 2 || !strings.Contains(c, "PC-BRAVO") { // header + PC-BRAVO (the re-enrolled PC-ALPHA sent no software)
+		t.Errorf("software CSV for bob: %q", c)
+	}
 	// Own device works.
 	if code, p := bob.get("/devices/" + devB.DeviceID + "?tab=agent"); code != 200 || strings.Contains(p, `action="/devices/`+devB.DeviceID+`/area"`) {
 		t.Errorf("own device page: %d (area admins must not get the move form)", code)

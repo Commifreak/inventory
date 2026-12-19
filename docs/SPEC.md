@@ -49,7 +49,13 @@ Linux /etc/environment; macOS network settings), Basic proxy auth only. Every
 check-in carries agent diagnostics (proxy in use, latest 20 warnings/errors kept
 in diag.json, also from offline periods), shown on the Agent tab and in the raw
 export; no alert rule. Raw export: per device as JSON, for all visible devices (or the
-selected ones) as a ZIP with one such file per device (audit `devices.export`).
+selected ones) as a ZIP with one such file per device (audit `devices.export`). CSV exports (UTF-8 with
+byte order mark, ";" separated, cells starting with = + - @ get a leading apostrophe so spreadsheets
+do not run them): the device list (`/devices/devices.csv`, optionally per area, or bulk action for
+selected devices; one row per device with hardware, serials, OS and end of support, system disk,
+displays, network, users, security cells as in the security view, open alerts; audit
+`devices.export`) and the software page (`/software.csv`, same area/search filter; one row per
+program, version and device; audit `software.export`).
 
 1. **Enroll** with the enrollment token from the installer → per-device credential
    (stored DPAPI-protected on Windows, root-only on Unix). The token is removed from
