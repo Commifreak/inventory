@@ -48,6 +48,7 @@ func (w *webUI) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /devices/{id}", s.requireUser(w.handleDevice))
 	mux.HandleFunc("GET /devices/{id}/raw.json", s.requireUser(w.handleDeviceRaw))
 	mux.HandleFunc("GET /devices/raw.zip", s.requireUser(w.handleDevicesRaw))
+	mux.HandleFunc("GET /devices/devices.csv", s.requireUser(w.handleDevicesCSV))
 	mux.HandleFunc("POST /devices/{id}/settings", s.requireUser(w.handleDeviceSettings))
 	mux.HandleFunc("POST /devices/{id}/rules", s.requireUser(w.handleDeviceRules))
 	mux.HandleFunc("POST /devices/{id}/policies", s.requireUser(w.handleDevicePolicies))
@@ -59,6 +60,7 @@ func (w *webUI) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /devices/bulk", s.requireUser(w.handleDevicesBulk))
 	mux.HandleFunc("GET /alerts", s.requireUser(w.handleAlerts))
 	mux.HandleFunc("GET /software", s.requireUser(w.handleSoftwarePage))
+	mux.HandleFunc("GET /software.csv", s.requireUser(w.handleSoftwareCSV))
 
 	mux.HandleFunc("GET /settings", s.requireUser(func(rw http.ResponseWriter, r *http.Request) {
 		http.Redirect(rw, r, "/settings/install", http.StatusSeeOther)
@@ -688,14 +690,18 @@ func (w *webUI) handleDevicesBulk(rw http.ResponseWriter, r *http.Request) {
 		redirectError(rw, r, "/", "No devices selected.")
 		return
 	}
-	if action == "raw" {
+	if action == "raw" || action == "csv" {
 		var devices []store.Device
 		for _, id := range ids {
 			if d, err := w.s.store.DeviceByID(ctx, id); err == nil && accessFrom(ctx).sees(d.AreaID) {
 				devices = append(devices, *d)
 			}
 		}
-		w.writeRawZip(rw, r, devices)
+		if action == "csv" {
+			w.writeDevicesCSV(rw, r, devices)
+		} else {
+			w.writeRawZip(rw, r, devices)
+		}
 		return
 	}
 	n := 0

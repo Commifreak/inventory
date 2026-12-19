@@ -111,10 +111,11 @@
     <option value="collect">Collect all data now</option>
     <option value="update">Update agent to latest now</option>
     {{range rings}}<option value="ring:{{.}}">Move to ring "{{.}}"</option>{{end}}
+    <option value="csv">Download device list (CSV)</option>
     <option value="raw">Download raw data (ZIP)</option>
   </select>
   <button>Apply</button>
-  <span class="rawall"><a href="/devices/raw.zip{{if $d.Area}}?area={{$d.Area}}{{end}}">Raw data of all {{if $d.Area}}devices in this area{{else}}devices{{end}} (ZIP)</a> {{template "tip" "One JSON file per device, the same as Download JSON on a device page: all collected data, events of the last 90 days and agent diagnostics. For troubleshooting or checking all clients at once."}}</span>
+  <span class="rawall"><a href="/devices/devices.csv{{if $d.Area}}?area={{$d.Area}}{{end}}">Device list (CSV)</a> {{template "tip" "One row per device: hardware, serial numbers, operating system and end of support, disks, displays, network, users, security and open alerts. Opens in Excel or LibreOffice."}} · <a href="/devices/raw.zip{{if $d.Area}}?area={{$d.Area}}{{end}}">Raw data of all {{if $d.Area}}devices in this area{{else}}devices{{end}} (ZIP)</a> {{template "tip" "One JSON file per device, the same as Download JSON on a device page: all collected data, events of the last 90 days and agent diagnostics. For troubleshooting or checking all clients at once."}}</span>
 </div>
 </form>
 {{end}}
