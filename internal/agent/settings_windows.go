@@ -229,13 +229,43 @@ func explorerThisPCSetting(enforce bool) (protocol.SettingState, bool) {
 	return st, ch
 }
 
-// startWebSearchSetting: the documented user policy "Turn off display of
-// recent search entries in the File Explorer search box"
-// (DisableSearchBoxSuggestions) also turns off the web results of the
-// Start/taskbar search.
+// Web results of the Start/taskbar search are off when either switch says so:
+// the documented user policy "Turn off display of recent search entries in
+// the File Explorer search box" (DisableSearchBoxSuggestions = 1) or the
+// Settings toggle "Allow web search apps to show results" of the search
+// rebuilt with the December 2026 update (IsGlobalWebSearchProviderToggleEnabled
+// = 0 under SearchSettings; absent = on). Enforcing sets both.
+const (
+	webSearchPolicyKey   = `\Software\Policies\Microsoft\Windows\Explorer`
+	webSearchSettingsKey = `\Software\Microsoft\Windows\CurrentVersion\SearchSettings`
+)
+
 func startWebSearchSetting(enforce bool) (protocol.SettingState, bool) {
 	st := protocol.SettingState{Name: protocol.SettingStartWebSearchOff}
-	ch := userDWord(&st, enforce, `\Software\Policies\Microsoft\Windows\Explorer`, "DisableSearchBoxSuggestions", 1, "web search off", "web search on")
+	policyOff := func(hive string) bool {
+		v, ok := regDWord(registry.USERS, hive+webSearchPolicyKey, "DisableSearchBoxSuggestions")
+		return ok && v == 1
+	}
+	toggleOff := func(hive string) bool {
+		v, ok := regDWord(registry.USERS, hive+webSearchSettingsKey, "IsGlobalWebSearchProviderToggleEnabled")
+		return ok && v == 0
+	}
+	setBoth := func(hive string) error {
+		if err := regCreateDWord(registry.USERS, hive+webSearchPolicyKey, "DisableSearchBoxSuggestions", 1); err != nil {
+			return err
+		}
+		return regCreateDWord(registry.USERS, hive+webSearchSettingsKey, "IsGlobalWebSearchProviderToggleEnabled", 0)
+	}
+	ch := perUser(&st, enforce, false, "web search off", "web search on",
+		func(hive string) bool {
+			p, t := policyOff(hive), toggleOff(hive)
+			// Enforced and already off one way: add the other switch
+			// (no change of the reported state).
+			if enforce && p != t {
+				_ = setBoth(hive)
+			}
+			return p || t
+		}, setBoth)
 	return st, ch
 }
 
