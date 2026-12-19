@@ -50,7 +50,7 @@ var policyCatalog = []policySetting{
 		"Windows 11 shows a linked phone (Phone Link) in the Start menu by default. A policy turns off \"Show mobile device in Start\" (Settings → Personalization → Start) for every signed-in user. Not applicable without the Phone Link app (e.g. LTSC editions).",
 		"Takes effect when the user signs in again.", false},
 	{protocol.SettingStartWebSearchOff, protocol.OSWindows, "Web results in the Start search", "Start and taskbar", "Off", "On", true,
-		"The search in Start and the taskbar also shows Bing web results. A policy turns them off for every signed-in user, so the search only finds apps, settings and files. It uses the official group policy \"Turn off display of recent search entries in the File Explorer search box\", which also hides the recent searches in Explorer's search box.",
+		"The search in Start and the taskbar also shows web results. A policy turns them off for every signed-in user, so the search only finds apps, settings and files: it sets the official group policy \"Turn off display of recent search entries in the File Explorer search box\" (which also hides the recent searches in Explorer's search box) and turns off \"Allow web search apps to show results\" (Settings → Privacy & security → Search) of the search Windows 11 got with the December 2026 update. \"On\" means web results are allowed; in the EU they may still not appear when no web search app provides them.",
 		"Takes effect when the user signs in again.", false},
 }
 

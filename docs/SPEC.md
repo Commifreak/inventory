@@ -382,7 +382,12 @@ channel (last error) and logged.
   per-user DWORDs under `Explorer\Advanced`, and `start_web_search_off` (per-user policy
   `Software\Policies\Microsoft\Windows\Explorer\DisableSearchBoxSuggestions` = 1 – the
   documented group policy that also turns off the web results of the Start/taskbar
-  search; side effect: no recent searches in Explorer's search box). The per-user
+  search; side effect: no recent searches in Explorer's search box – plus, for the search
+  rebuilt with the December 2026 update (KB5135566), the Settings toggle "Allow web search
+  apps to show results", `Software\Microsoft\Windows\CurrentVersion\SearchSettings\
+  IsGlobalWebSearchProviderToggleEnabled` = 0, absent = on, found by a before/after registry
+  export; off when either switch is off, enforcing sets both. "On" means allowed: in the EU,
+  web results come only from installed web search apps and may not appear at all). The per-user
   settings are set for every signed-in user and take effect after the next sign-in
   (Explorer settings possibly earlier, after an Explorer restart); apart from
   `start_web_search_off` the registry values are what the Settings/Explorer toggles

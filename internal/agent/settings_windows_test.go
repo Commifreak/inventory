@@ -32,7 +32,8 @@ func TestEnforceSettings(t *testing.T) {
 		{explorerAdvanced, "HideFileExt"},
 		{explorerAdvanced, "Hidden"},
 		{explorerAdvanced, "LaunchTo"},
-		{`\Software\Policies\Microsoft\Windows\Explorer`, "DisableSearchBoxSuggestions"},
+		{webSearchPolicyKey, "DisableSearchBoxSuggestions"},
+		{webSearchSettingsKey, "IsGlobalWebSearchProviderToggleEnabled"},
 	}
 	for _, n := range names {
 		if strings.HasPrefix(n, "S-1-5-21-") && !strings.HasSuffix(n, "_Classes") {
