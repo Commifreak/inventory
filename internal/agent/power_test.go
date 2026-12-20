@@ -102,24 +102,31 @@ func TestShutdownProgram(t *testing.T) {
 			t.Errorf("%q: %q", in, got)
 		}
 	}
-	if got := shutdownProgram(`C:\WINDOWS\system32\winlogon.exe (PC)`, true); got != "sign-in screen or setup" {
+	if got := shutdownProgram(`C:\WINDOWS\system32\winlogon.exe (PC)`, true); got != byPowerButton {
 		t.Errorf("winlogon as SYSTEM: %q", got)
 	}
 }
 
-// A restart winlogon requests as LocalSystem (Windows setup, sign-in screen)
-// is not the Start menu – recognised by the SID, the user name is localized.
+// winlogon as LocalSystem is not the Start menu – recognised by the SID, the
+// user name is localized: a restart (Windows setup) is "sign-in screen or
+// setup", a shutdown (power button) "power button or sign-in screen".
 func TestWindowsPowerSystemRestart(t *testing.T) {
 	const kg, u32 = "Microsoft-Windows-Kernel-General", "User32"
 	sysRestart := strings.Replace(evtXMLRecord(u32, 1074, "2026-12-20T10:18:07Z", map[string]string{"param1": `C:\WINDOWS\system32\winlogon.exe (PC)`, "param7": `NT-AUTORITÄT\SYSTEM`}),
 		"</System>", "<Security UserID='S-1-5-18'/></System>", 1)
+	sysShutdown := strings.Replace(evtXMLRecord(u32, 1074, "2026-12-20T19:00:00Z", map[string]string{"param1": `C:\WINDOWS\system32\winlogon.exe (PC)`, "param7": `NT-AUTORITÄT\SYSTEM`}),
+		"</System>", "<Security UserID='S-1-5-18'/></System>", 1)
 	xml := evtXMLRecord(kg, 12, "2026-12-20T10:16:35Z", nil) + sysRestart +
-		evtXMLRecord(kg, 13, "2026-12-20T10:18:08Z", nil) + evtXMLRecord(kg, 12, "2026-12-20T10:18:22Z", nil)
-	ss, err := parseWindowsPower(xml, time.Date(2026, 12, 20, 11, 0, 0, 0, time.UTC))
-	if err != nil || len(ss) != 2 {
+		evtXMLRecord(kg, 13, "2026-12-20T10:18:08Z", nil) + evtXMLRecord(kg, 12, "2026-12-20T10:18:22Z", nil) +
+		sysShutdown + evtXMLRecord(kg, 13, "2026-12-20T19:00:05Z", nil) + evtXMLRecord(kg, 12, "2026-12-21T07:00:00Z", nil)
+	ss, err := parseWindowsPower(xml, time.Date(2026, 12, 21, 8, 0, 0, 0, time.UTC))
+	if err != nil || len(ss) != 3 {
 		t.Fatalf("%v %+v", err, ss)
 	}
-	if s := ss[1]; s.EndKind != "restart" || s.ByProcess != "sign-in screen or setup" || s.By != `NT-AUTORITÄT\SYSTEM` {
-		t.Errorf("%+v", s)
+	if s := ss[2]; s.EndKind != "restart" || s.ByProcess != "sign-in screen or setup" || s.By != `NT-AUTORITÄT\SYSTEM` {
+		t.Errorf("setup restart: %+v", s)
+	}
+	if s := ss[1]; s.EndKind != "shutdown" || s.ByProcess != byPowerButton {
+		t.Errorf("power button: %+v", s)
 	}
 }

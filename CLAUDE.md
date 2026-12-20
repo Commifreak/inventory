@@ -204,12 +204,13 @@ users come from loginctl and the systemd-logind journal), SMTP delivery of alert
 (EDID) on a Windows notebook with its panel and two external monitors (size, resolution, highest
 refresh rate incl. a 144 Hz monitor matched Windows' display settings), the settings policies
 (Explorer options, phone panel, full context menu, battery percentage) on real Windows 11 clients,
-power history on a real Windows desktop (restarts by user/Windows Update/setup, a sleep phase),
-Smart App Control state ("off"), a Defender detection (EICAR test file, quarantined) reported at
-the next check-in, about 14 minutes after the detection.
+power history on a real Windows desktop (restarts by user/Windows Update/setup, a sleep phase) and
+a notebook with modern standby (sleep phases, shutdowns by power button), Smart App Control state
+("off"), a Defender detection (EICAR test file, quarantined) reported at the next check-in about
+14 minutes after the detection, incl. the "Malware detected" mail.
 Not yet verified on real systems: OIDC with
 Authentik, macOS, Raspberry Pi undervoltage/SD card error detection with real faults,
 proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays on Linux/macOS clients,
-power history with modern standby and fast startup, Smart App Control "on"/"evaluation",
+power history with fast startup, Smart App Control "on"/"evaluation",
 enforcing the web search toggle of the new Windows search, the "Malware not removed" alert
 with a detection Defender could not remove, areas with real OIDC groups (Authelia/Authentik).
