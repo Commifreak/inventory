@@ -236,3 +236,46 @@ func TestInsecureCookies(t *testing.T) {
 		t.Error("session cookie Secure although INSECURE_COOKIES is set")
 	}
 }
+
+// Defender detections reported with a check-in raise the alerts right away
+// (without waiting for the next system report) and once per detection.
+func TestDetectionsAtCheckin(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := context.Background()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC", OS: "windows", Arch: "amd64", HardwareID: "HW"})
+	rep := sampleReport(time.Now().Add(-time.Hour))
+	postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, rep, nil)
+	checkin := func(dets []protocol.ThreatDetection) {
+		t.Helper()
+		if code := postJSON(t, ts.URL+protocol.APIPrefix+"/checkin", er.Credential, protocol.CheckinRequest{AgentVersion: "0.0.9",
+			Diagnostics: &protocol.AgentDiagnostics{Detections: &dets}}, nil); code != 200 {
+			t.Fatalf("checkin: %d", code)
+		}
+	}
+	open := func() map[string]string {
+		s.runAlerts(ctx, nil)
+		m := map[string]string{}
+		as, _ := s.store.OpenAlertsForDevice(ctx, er.DeviceID)
+		for _, a := range as {
+			m[a.Rule] = a.Message
+		}
+		return m
+	}
+	eicar := protocol.ThreatDetection{ID: "{EICAR-1}", Time: time.Now(), Threat: "Virus:DOS/EICAR_Test_File", Severity: "severe", Status: "detected", Resources: []string{`C:\Users\anna\Downloads\eicar.com`}}
+	checkin([]protocol.ThreatDetection{eicar})
+	checkin([]protocol.ThreatDetection{eicar}) // the same detection again: no second event
+	if n, _ := s.store.CountEvents(ctx, er.DeviceID, protocol.EventMalware, time.Time{}, true); n != 1 {
+		t.Fatalf("malware events: %d", n)
+	}
+	m := open()
+	if !strings.Contains(m["malware_detected"], "EICAR") || !strings.Contains(m["malware_active"], "EICAR") {
+		t.Fatalf("alerts after the check-in: %v", m)
+	}
+	// Defender quarantined it: the check-in resolves "not removed".
+	eicar.Status, eicar.Resolved = "quarantined", true
+	checkin([]protocol.ThreatDetection{eicar})
+	if m := open(); m["malware_active"] != "" {
+		t.Errorf("malware_active still open: %v", m)
+	}
+}

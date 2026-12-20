@@ -282,7 +282,9 @@ default), battery worn (off by default), bluescreen, disk errors, OOM,
 undervoltage (Raspberry Pi; kernel events or undervoltage present right now),
 no active antivirus / third-party antivirus outdated (Windows Security Center),
 firewall disabled (per profile), malware not removed / malware detected (Defender
-detections), new local administrator, new autostart entry (non-OS, RunOnce
+detections – read at every check-in, `AgentDiagnostics.Detections`, so they alert within about
+15 minutes instead of waiting for the 12-hourly system report; "not removed" uses the newer of
+check-in and system data), new local administrator, new autostart entry (non-OS, RunOnce
 ignored), new Defender exclusion, new software installed (off by default; Windows
 uninstall entries and macOS apps only – Linux packages and Homebrew pull in dependencies; a
 program counts by its name without version numbers, across users and architectures, so updates,

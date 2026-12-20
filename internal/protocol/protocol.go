@@ -84,6 +84,10 @@ type AgentDiagnostics struct {
 	// Settings is the current state of the settings the agent can enforce
 	// (Windows only; absent from older agents).
 	Settings []SettingState `json:"settings,omitempty"`
+	// Detections are Microsoft Defender's threat detections, read at every
+	// check-in so they are reported within minutes (Windows; nil when not
+	// read, an empty list when there are none).
+	Detections *[]ThreatDetection `json:"detections,omitempty"`
 }
 
 // Settings the Windows agent can enforce. The list is fixed in the agent:

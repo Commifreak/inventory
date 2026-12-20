@@ -229,3 +229,16 @@ func variantInt(v *ole.VARIANT) int64 {
 	}
 	return 0
 }
+
+// checkinDetections reads Defender's detections for the check-in; nil when
+// Defender cannot be asked (third-party antivirus, Defender removed).
+func checkinDetections() *[]protocol.ThreatDetection {
+	dets, err := defenderDetections()
+	if err != nil {
+		return nil
+	}
+	if dets == nil {
+		dets = []protocol.ThreatDetection{}
+	}
+	return &dets
+}
