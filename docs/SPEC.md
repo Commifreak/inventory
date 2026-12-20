@@ -201,6 +201,9 @@ software 12 h, autostart 12 h, events 4 h.
   "warning"/"critical" (its own SMART data or an open alert of the disk) are coloured with a
   short reason; charts of the SMART history (up to 90 days) with value axis, dates and a
   tooltip per day – only for values that changed, the others are listed as unchanged.
+  "Previously seen disks": disks of the SMART history (per serial, kept for the retention period;
+  history rows also store model, connection and capacity since migration 0016) missing from the
+  latest report – unplugged USB drives, replaced or failed disks – with first/last seen; no alert.
 - **Software RAID (Linux md):** per array level, size, state, members with their state
   (faulty, spare, …), running check/resync/rebuild with progress, `mismatch_cnt` (sysfs) and
   the last completed check (scrub) from the kernel messages of the journal (120 days, all boots

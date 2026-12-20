@@ -1,9 +1,11 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"html/template"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -358,4 +360,19 @@ func (t trend) Last() string {
 		u = " " + u
 	}
 	return fmtNum(t.Points[len(t.Points)-1].V) + u
+}
+
+// formerDisks lists disks of the SMART history that the latest report does
+// not contain (unplugged USB drives, replaced or failed disks).
+func (s *Server) formerDisks(ctx context.Context, deviceID string, current []protocol.Disk) []store.DiskSighting {
+	seen, err := s.store.DiskSightings(ctx, deviceID)
+	if err != nil {
+		s.log.Warn("disk history", "device", deviceID, "err", err)
+		return nil
+	}
+	now := map[string]bool{}
+	for _, dk := range current {
+		now[dk.Serial] = true
+	}
+	return slices.DeleteFunc(seen, func(d store.DiskSighting) bool { return now[d.Serial] })
 }

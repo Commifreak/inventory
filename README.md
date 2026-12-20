@@ -22,7 +22,7 @@ status, software inventory and e-mail alerts, in one Docker container.
 
 | Area | What is collected |
 |---|---|
-| Disks | SMART for all disks (system disk highlighted): health, temperature, reallocated/pending/uncorrectable sectors, NVMe wear and spare, trends |
+| Disks | SMART for all disks (system disk highlighted): health, temperature, reallocated/pending/uncorrectable sectors, NVMe wear and spare, trends; previously seen disks (unplugged or replaced) |
 | Updates | Windows Update (pending, history incl. failures with error codes, reboot pending, WSUS, services) · apt/dnf/zypper/pacman · macOS softwareupdate |
 | Software | Installed software with change log (installed / updated / removed); search across all devices – which devices have a program, in which version |
 | System | OS and build, end of support, hardware (memory modules, slots, storage controllers, graphics cards and drivers, displays with model, size, resolution, year and serial number), volumes (incl. USB sticks and memory cards), network (IPs, gateway, DNS, Wi-Fi), time servers, boot duration and what slowed it down, power history (starts, sleeps, shutdowns and who triggered them), last logons and administrators |

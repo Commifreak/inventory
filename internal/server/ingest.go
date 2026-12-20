@@ -98,7 +98,7 @@ func (s *Server) derive(ctx context.Context, tx *sql.Tx, d *store.Device, name s
 			if dk.Serial == "" {
 				continue
 			}
-			p := store.SmartPoint{Serial: dk.Serial, Day: day, Time: sec.CollectedAt, HealthPassed: dk.HealthPassed,
+			p := store.SmartPoint{Serial: dk.Serial, Model: dk.Model, External: dk.External, SizeBytes: dk.SizeBytes, Day: day, Time: sec.CollectedAt, HealthPassed: dk.HealthPassed,
 				PowerOnHours: dk.PowerOnHours, Reallocated: dk.Reallocated, Pending: dk.Pending, Uncorrectable: dk.Uncorrectable,
 				CRCErrors: dk.CRCErrors, MediaErrors: dk.MediaErrors, UnsafeShutdowns: dk.UnsafeShutdowns,
 				ReportedUncorrect: dk.ReportedUncorrect, CommandTimeout: dk.CommandTimeout, SpinRetry: dk.SpinRetry, PowerCycles: dk.PowerCycles,

@@ -213,6 +213,11 @@ func TestScreenshots(t *testing.T) {
 		day := now.AddDate(0, 0, -i)
 		_ = s.store.PutSmartPoint(ctx, tx, ids["nas"], store.SmartPoint{Serial: "WD-2", Day: day.Format("2006-01-02"), Time: day, Temperature: ptr(int64(34 + i%4)), Reallocated: ptr(int64(24 - i*24/30))})
 	}
+	// A USB backup disk unplugged twelve days ago: "Previously seen disks".
+	for i := 40; i >= 12; i -= 7 {
+		day := now.AddDate(0, 0, -i)
+		_ = s.store.PutSmartPoint(ctx, tx, ids["nas"], store.SmartPoint{Serial: "WX12A3456789", Model: "WDC WD20SDRW-11VUUS0", External: true, SizeBytes: 2000398934016, Day: day.Format("2006-01-02"), Time: day, Temperature: ptr(int64(31))})
+	}
 	// A collector warning: marker in the device list, details on the Agent tab.
 	_ = s.store.PutSnapshot(ctx, tx, store.Snapshot{DeviceID: ids["LAPTOP-02"], Collector: protocol.CollectSMART, CollectedAt: now.Add(-20 * time.Minute), ReceivedAt: now.Add(-20 * time.Minute),
 		DurationMs: 1014, Warnings: []string{"/dev/sda: json: cannot unmarshal number 1051556645921812989870080 into Go struct field .nvme_smart_health_information_log.media_errors of type int64"}})

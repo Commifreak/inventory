@@ -124,6 +124,9 @@ func repeat(s string, n int) string {
 
 type SmartPoint struct {
 	Serial         string
+	Model          string // stored, not read back by SmartHistory
+	External       bool
+	SizeBytes      uint64
 	Day            string
 	Time           time.Time
 	HealthPassed   *bool
@@ -146,14 +149,64 @@ type SmartPoint struct {
 
 func (s *Store) PutSmartPoint(ctx context.Context, tx *sql.Tx, deviceID string, p SmartPoint) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO smart_history(device_id, serial, day, ts, health_passed, temperature, power_on_hours, reallocated, pending, uncorrectable, crc_errors, percent_used, available_spare, media_errors,
- unsafe_shutdowns, reported_uncorrect, command_timeout, spin_retry, power_cycles)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(device_id, serial, day) DO UPDATE SET ts=excluded.ts, health_passed=excluded.health_passed, temperature=excluded.temperature,
+ unsafe_shutdowns, reported_uncorrect, command_timeout, spin_retry, power_cycles, model, external, size_bytes)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(device_id, serial, day) DO UPDATE SET ts=excluded.ts, model=excluded.model, external=excluded.external, size_bytes=excluded.size_bytes, health_passed=excluded.health_passed, temperature=excluded.temperature,
  power_on_hours=excluded.power_on_hours, reallocated=excluded.reallocated, pending=excluded.pending, uncorrectable=excluded.uncorrectable, crc_errors=excluded.crc_errors,
  percent_used=excluded.percent_used, available_spare=excluded.available_spare, media_errors=excluded.media_errors, unsafe_shutdowns=excluded.unsafe_shutdowns,
  reported_uncorrect=excluded.reported_uncorrect, command_timeout=excluded.command_timeout, spin_retry=excluded.spin_retry, power_cycles=excluded.power_cycles`,
 		deviceID, p.Serial, p.Day, p.Time.Unix(), p.HealthPassed, p.Temperature, p.PowerOnHours, p.Reallocated, p.Pending, p.Uncorrectable, p.CRCErrors, p.PercentUsed, p.AvailableSpare, p.MediaErrors,
-		p.UnsafeShutdowns, p.ReportedUncorrect, p.CommandTimeout, p.SpinRetry, p.PowerCycles)
+		p.UnsafeShutdowns, p.ReportedUncorrect, p.CommandTimeout, p.SpinRetry, p.PowerCycles, nullStr(p.Model), p.External, nullSize(p.SizeBytes))
 	return err
+}
+
+// nullSize stores 0 (unknown) as NULL.
+func nullSize(v uint64) any {
+	if v == 0 || v > 1<<62 {
+		return nil
+	}
+	return int64(v)
+}
+
+// DiskSighting is a disk of a device's SMART history: when it was reported
+// first and last (within the history's retention).
+type DiskSighting struct {
+	Serial              string
+	Model               string // empty: only seen before model was stored
+	External            *bool
+	SizeBytes           uint64
+	FirstSeen, LastSeen time.Time
+}
+
+// DiskSightings lists every disk in the device's SMART history, most
+// recently seen first; model and connection come from its latest row that
+// has them.
+func (s *Store) DiskSightings(ctx context.Context, deviceID string) ([]DiskSighting, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT h.serial, MIN(h.ts), MAX(h.ts),
+ (SELECT model FROM smart_history m WHERE m.device_id=h.device_id AND m.serial=h.serial AND m.model IS NOT NULL ORDER BY m.ts DESC LIMIT 1),
+ (SELECT external FROM smart_history m WHERE m.device_id=h.device_id AND m.serial=h.serial AND m.external IS NOT NULL ORDER BY m.ts DESC LIMIT 1),
+ (SELECT size_bytes FROM smart_history m WHERE m.device_id=h.device_id AND m.serial=h.serial AND m.size_bytes IS NOT NULL ORDER BY m.ts DESC LIMIT 1)
+FROM smart_history h WHERE h.device_id=? GROUP BY h.serial ORDER BY MAX(h.ts) DESC`, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DiskSighting
+	for rows.Next() {
+		var d DiskSighting
+		var first, last int64
+		var model sql.NullString
+		var ext sql.NullBool
+		var size sql.NullInt64
+		if err := rows.Scan(&d.Serial, &first, &last, &model, &ext, &size); err != nil {
+			return nil, err
+		}
+		d.FirstSeen, d.LastSeen, d.Model, d.SizeBytes = time.Unix(first, 0), time.Unix(last, 0), model.String, uint64(max(size.Int64, 0))
+		if ext.Valid {
+			d.External = &ext.Bool
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) SmartHistory(ctx context.Context, deviceID, serial string, since time.Time) ([]SmartPoint, error) {
