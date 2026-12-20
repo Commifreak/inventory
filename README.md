@@ -1,5 +1,12 @@
 # Inventory
 
+[![CI](https://github.com/Commifreak/inventory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Commifreak/inventory/actions/workflows/ci.yml)
+[![Vulnerability check](https://github.com/Commifreak/inventory/actions/workflows/vulncheck.yml/badge.svg?branch=main)](https://github.com/Commifreak/inventory/actions/workflows/vulncheck.yml)
+[![Image](https://github.com/Commifreak/inventory/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/Commifreak/inventory/actions/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/Commifreak/inventory)](https://github.com/Commifreak/inventory/releases/latest)
+[![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fcommifreak%2Finventory-2496ED?logo=docker&logoColor=white)](https://github.com/Commifreak/inventory/pkgs/container/inventory)
+[![License: MIT](https://img.shields.io/github/license/Commifreak/inventory)](LICENSE)
+
 Self-hosted inventory and health monitoring for a handful (or a few hundred) of
 Windows, Linux and macOS clients and Home Assistant OS – disk health (SMART), update
 status, software inventory and e-mail alerts, in one Docker container.
