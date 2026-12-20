@@ -191,6 +191,10 @@ software 12 h, autostart 12 h, events 4 h.
   the device name in the device list (both views) and a dot on the Agent tab, which lists the full
   messages with a hint to share the raw data in a GitHub issue (it contains host names, serials, IPs
   and user names); the agent's own diagnostics log does not count (mostly temporary network errors).
+  SMART: a value the agent had to leave out (unreadable type) and smartctl messages of severity
+  "error" are collector warnings as well as disk messages; smartctl "warning" messages (e.g. health
+  from an attribute check behind a USB adapter) and the agent's informational notes (storage API
+  fallback, NVMe counter beyond 64 bits) stay on the disk card only – they are permanent and harmless.
 - **SMART:** smartctl (embedded on Windows, system package on Linux, Homebrew on
   macOS), fallback to the Windows storage API – also per disk when smartctl cannot read
   it (NVMe behind Intel RST/VMD, driver `iaStorVD`, passes no NVMe commands through); NVMe health log
