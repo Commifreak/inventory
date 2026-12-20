@@ -118,6 +118,10 @@ func collectSystemLinux(ctx context.Context, _ *State) (any, []string, error) {
 	}
 	info.OS.TimeSync = linuxTimeSync(ctx, "/")
 	info.Boot = linuxBootPerf(ctx)
+	// Older journalctl versions have no JSON boot list: no power history.
+	if out, err := runCmd(ctx, "journalctl", "--list-boots", "-o", "json", "--no-pager"); err == nil {
+		info.Power = parseJournalBoots(out, time.Now())
+	}
 	info.Security.HSI = linuxHSI(ctx)
 
 	// Hardware

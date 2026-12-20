@@ -130,6 +130,7 @@ func newWebUI(s *Server) (*webUI, error) {
 		},
 		"trendChart": trendChart,
 		"bootView":   bootView,
+		"powerRows":  func(ps []protocol.PowerSession) []PowerRow { return powerRows(ps, time.Now()) },
 		"fmtMs":      fmtMs,
 		"splitIPs":   splitIPs,
 		"prURL": func(n int) string {

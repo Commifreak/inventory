@@ -197,6 +197,25 @@
   <p class="hint">Connected displays with the details from their EDID. Docks, KVM switches and adapters may hide or change them.</p>
 </section>
 {{end}}
+{{with powerRows .Power}}
+<section class="card">
+  <h2>Power history</h2>
+  <div class="tablewrap"><table class="compact">
+    <thead><tr><th>Started</th><th>Ended</th><th>Uptime</th><th>Asleep {{template "tip" "Sleep, hibernation and modern standby phases of the run: how often and how long in total. Click for the latest phases."}}</th><th>How it ended</th><th>Initiated by</th></tr></thead>
+    <tbody>
+    {{range .}}<tr>
+      <td class="nowrap">{{if .Start.IsZero}}<span class="muted">earlier</span>{{else}}{{fmtTime .Start}}{{end}}</td>
+      <td class="nowrap">{{if .End.IsZero}}<span class="muted">–</span>{{else}}{{fmtTime .End}}{{end}}</td>
+      <td class="nowrap">{{if .Running}}running <span class="sub">{{.Uptime}}</span>{{else}}{{or .Uptime "–"}}{{end}}</td>
+      <td>{{if .Asleep}}<details class="sleeps"><summary>{{.Asleep}}</summary><ul class="sub">{{range .Sleeps}}<li>{{fmtTime .Start}} → {{fmtTime .End}}</li>{{end}}</ul>{{if gt .SleepCount (len .Sleeps)}}<span class="sub">latest {{len .Sleeps}} of {{.SleepCount}}</span>{{end}}</details>{{else}}<span class="muted">–</span>{{end}}</td>
+      <td>{{if eq .EndKind "unexpected"}}<span class="badge st-warning">unexpected</span> <span class="sub">crash or power loss</span>{{else}}{{.EndText}}{{end}}</td>
+      <td>{{.By}}{{with .ByProcess}} <span class="sub">{{.}}</span>{{end}}</td>
+    </tr>{{end}}
+    </tbody>
+  </table></div>
+  <p class="hint">Starts, sleeps and shutdowns of the last 30 days (Windows system log; Linux journal – there without sleeps, and runs that did not end in a restart show "ended"). With fast startup on, Shut down is a hibernation and appears as a sleep phase.</p>
+</section>
+{{end}}
 {{with .Hardware.MemoryModules}}
 <section class="card">
   <h2>Memory modules</h2>
