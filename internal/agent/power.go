@@ -143,6 +143,7 @@ func parseWindowsPower(out string, now time.Time) ([]protocol.PowerSession, erro
 		at   time.Time
 		id   int
 		prov string
+		sid  string
 		data map[string]string
 	}
 	var recs []rec
@@ -155,7 +156,7 @@ func parseWindowsPower(out string, now time.Time) ([]protocol.PowerSession, erro
 		for _, d := range e.Data {
 			data[d.Name] = strings.TrimSpace(d.Value)
 		}
-		recs = append(recs, rec{at, e.System.EventID, e.System.Provider.Name, data})
+		recs = append(recs, rec{at, e.System.EventID, e.System.Provider.Name, e.System.Security.UserID, data})
 	}
 	slices.SortFunc(recs, func(a, b rec) int { return a.at.Compare(b.at) })
 	for _, r := range recs {
@@ -165,7 +166,8 @@ func parseWindowsPower(out string, now time.Time) ([]protocol.PowerSession, erro
 		case strings.HasSuffix(r.prov, "Kernel-General") && r.id == 13:
 			evs = append(evs, powerEvent{kind: pwStop, at: r.at})
 		case r.prov == "User32" && r.id == 1074:
-			evs = append(evs, powerEvent{kind: pwInitiated, at: r.at, by: r.data["param7"], byProc: shutdownProgram(r.data["param1"])})
+			system := r.sid == "S-1-5-18" || strings.HasSuffix(strings.ToUpper(r.data["param7"]), `\SYSTEM`)
+			evs = append(evs, powerEvent{kind: pwInitiated, at: r.at, by: r.data["param7"], byProc: shutdownProgram(r.data["param1"], system)})
 		case strings.HasSuffix(r.prov, "Kernel-Power") && r.id == 41, r.prov == "EventLog" && r.id == 6008:
 			evs = append(evs, powerEvent{kind: pwUnexpected, at: r.at})
 		case strings.HasSuffix(r.prov, "Power-Troubleshooter") && r.id == 1:
@@ -187,8 +189,11 @@ func parseWindowsPower(out string, now time.Time) ([]protocol.PowerSession, erro
 }
 
 // shutdownProgram names the program behind a shutdown request (User32 1074
-// param1, e.g. `C:\WINDOWS\system32\winlogon.exe (PC)`).
-func shutdownProgram(p string) string {
+// param1, e.g. `C:\WINDOWS\system32\winlogon.exe (PC)`). system: requested
+// as LocalSystem (SID S-1-5-18) – winlogon then acted without a signed-in
+// user: Windows setup (OOBE) or, by community reports, the power button of
+// the sign-in screen.
+func shutdownProgram(p string, system bool) string {
 	if i := strings.Index(p, " ("); i > 0 {
 		p = p[:i]
 	}
@@ -196,9 +201,15 @@ func shutdownProgram(p string) string {
 	switch name {
 	case "", ".":
 		return ""
-	case "winlogon.exe", "explorer.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe":
+	case "winlogon.exe":
+		if system {
+			return "sign-in screen or setup"
+		}
 		return "Start menu"
-	case "trustedinstaller.exe", "mousocoreworker.exe", "usoclient.exe", "wuauclt.exe", "musnotification.exe", "musnotificationux.exe":
+	case "explorer.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe":
+		return "Start menu"
+	case "trustedinstaller.exe", "mousocoreworker.exe", "usoclient.exe", "wuauclt.exe", "musnotification.exe", "musnotificationux.exe",
+		"monotificationux.exe": // restart notification of Windows Update (Windows 11)
 		return "Windows Update"
 	case "shutdown.exe":
 		return "shutdown command"

@@ -178,7 +178,7 @@ software 12 h, autostart 12 h, events 4 h.
   start, end, how it ended, who initiated it and the sleep phases (count, total, the latest 20
   phases). Windows: System log by provider and event ID – Kernel-General 12/13 (start, clean
   shutdown), User32 1074 (requested by param7 user via param1 program, mapped to "Start menu",
-  "Windows Update", …), Kernel-Power 41 / EventLog 6008 (unclean), Power-Troubleshooter 1
+  "Windows Update", …; winlogon as LocalSystem – SID S-1-5-18 – is "sign-in screen or setup"), Kernel-Power 41 / EventLog 6008 (unclean), Power-Troubleshooter 1
   (sleep/wake times), Kernel-Power 506/507 (modern standby); a run without clean shutdown before
   the next start is "unexpected"; a start within 5 minutes after a shutdown makes it a restart
   (the shutdown type in event 1074 is localized). With fast startup a shutdown is a hibernation

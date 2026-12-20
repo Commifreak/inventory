@@ -203,10 +203,11 @@ add-on's protection mode off), Linux install via systemd (Ubuntu 26.04 desktop: 
 users come from loginctl and the systemd-logind journal), SMTP delivery of alert mails, displays
 (EDID) on a Windows notebook with its panel and two external monitors (size, resolution, highest
 refresh rate incl. a 144 Hz monitor matched Windows' display settings), the settings policies
-(Explorer options, phone panel, full context menu, battery percentage) on real Windows 11 clients.
+(Explorer options, phone panel, full context menu, battery percentage) on real Windows 11 clients,
+power history on a real Windows desktop (restarts by user/Windows Update/setup, a sleep phase).
 Not yet verified on real systems: OIDC with
 Authentik, macOS, Raspberry Pi undervoltage/SD card error detection with real faults,
 proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays on Linux/macOS clients,
-power history on real clients (sleep phases with modern standby, fast startup), Smart App Control state,
+power history with modern standby and fast startup, Smart App Control state,
 enforcing the web search toggle of the new Windows search, Defender detections
 on a real client, areas with real OIDC groups (Authelia/Authentik).

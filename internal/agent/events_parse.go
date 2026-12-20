@@ -24,6 +24,9 @@ type evtXML struct {
 				SystemTime string `xml:"SystemTime,attr"`
 			} `xml:"TimeCreated"`
 			EventRecordID int64 `xml:"EventRecordID"`
+			Security      struct {
+				UserID string `xml:"UserID,attr"`
+			} `xml:"Security"`
 		} `xml:"System"`
 		Data []struct {
 			Name  string `xml:"Name,attr"`
