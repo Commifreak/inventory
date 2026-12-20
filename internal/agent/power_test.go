@@ -96,9 +96,30 @@ func TestParseJournalBoots(t *testing.T) {
 
 func TestShutdownProgram(t *testing.T) {
 	for in, want := range map[string]string{`C:\WINDOWS\system32\winlogon.exe (PC)`: "Start menu", `C:\Windows\System32\MoUsoCoreWorker.exe (PC)`: "Windows Update",
-		`C:\Windows\System32\shutdown.exe (PC)`: "shutdown command", `C:\Tools\Updater.exe (PC)`: "Updater.exe", "": ""} {
-		if got := shutdownProgram(in); got != want {
+		`C:\WINDOWS\system32\MoNotificationUx.exe (PC)`: "Windows Update",
+		`C:\Windows\System32\shutdown.exe (PC)`:         "shutdown command", `C:\Tools\Updater.exe (PC)`: "Updater.exe", "": ""} {
+		if got := shutdownProgram(in, false); got != want {
 			t.Errorf("%q: %q", in, got)
 		}
+	}
+	if got := shutdownProgram(`C:\WINDOWS\system32\winlogon.exe (PC)`, true); got != "sign-in screen or setup" {
+		t.Errorf("winlogon as SYSTEM: %q", got)
+	}
+}
+
+// A restart winlogon requests as LocalSystem (Windows setup, sign-in screen)
+// is not the Start menu – recognised by the SID, the user name is localized.
+func TestWindowsPowerSystemRestart(t *testing.T) {
+	const kg, u32 = "Microsoft-Windows-Kernel-General", "User32"
+	sysRestart := strings.Replace(evtXMLRecord(u32, 1074, "2026-12-20T10:18:07Z", map[string]string{"param1": `C:\WINDOWS\system32\winlogon.exe (PC)`, "param7": `NT-AUTORITÄT\SYSTEM`}),
+		"</System>", "<Security UserID='S-1-5-18'/></System>", 1)
+	xml := evtXMLRecord(kg, 12, "2026-12-20T10:16:35Z", nil) + sysRestart +
+		evtXMLRecord(kg, 13, "2026-12-20T10:18:08Z", nil) + evtXMLRecord(kg, 12, "2026-12-20T10:18:22Z", nil)
+	ss, err := parseWindowsPower(xml, time.Date(2026, 12, 20, 11, 0, 0, 0, time.UTC))
+	if err != nil || len(ss) != 2 {
+		t.Fatalf("%v %+v", err, ss)
+	}
+	if s := ss[1]; s.EndKind != "restart" || s.ByProcess != "sign-in screen or setup" || s.By != `NT-AUTORITÄT\SYSTEM` {
+		t.Errorf("%+v", s)
 	}
 }
