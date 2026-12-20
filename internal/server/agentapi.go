@@ -187,6 +187,17 @@ func (s *Server) handleCheckin(w http.ResponseWriter, r *http.Request) {
 			policyEvent = s.policyEvents(ctx, d, prev, clean.Settings, now)
 		}
 		_ = s.store.PutAgentDiagnostics(ctx, d.ID, now, clean)
+		// Defender detections come with every check-in: alert right away.
+		if clean.Detections != nil {
+			if tx, err := s.store.DB.BeginTx(ctx, nil); err == nil {
+				added, err := s.malwareEvents(ctx, tx, d.ID, *clean.Detections, now, now)
+				if err == nil && tx.Commit() == nil && added {
+					s.kickAlerts(d.ID)
+				} else if err != nil {
+					_ = tx.Rollback()
+				}
+			}
+		}
 	}
 
 	// Update bookkeeping.
@@ -423,6 +434,23 @@ func sanitizeDiagnostics(d protocol.AgentDiagnostics) protocol.AgentDiagnostics 
 	for i := range d.Log {
 		d.Log[i].Message = clip(d.Log[i].Message)
 		d.Log[i].Level = clip(d.Log[i].Level)
+	}
+	if d.Detections != nil {
+		dets := *d.Detections
+		if len(dets) > 50 {
+			dets = dets[len(dets)-50:]
+		}
+		for i := range dets {
+			dets[i].ID, dets[i].Threat, dets[i].Status = clip(dets[i].ID), clip(dets[i].Threat), clip(dets[i].Status)
+			dets[i].Severity, dets[i].User, dets[i].Process = clip(dets[i].Severity), clip(dets[i].User), clip(dets[i].Process)
+			if len(dets[i].Resources) > 20 {
+				dets[i].Resources = dets[i].Resources[:20]
+			}
+			for j := range dets[i].Resources {
+				dets[i].Resources[j] = clip(dets[i].Resources[j])
+			}
+		}
+		d.Detections = &dets
 	}
 	if len(d.Settings) > 10 {
 		d.Settings = d.Settings[:10]

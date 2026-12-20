@@ -55,7 +55,14 @@ func (s *Server) systemChanges(ctx context.Context, tx *sql.Tx, deviceID string,
 			return err
 		}
 	}
-	for _, det := range df.Detections {
+	_, err := s.malwareEvents(ctx, tx, deviceID, df.Detections, at, now)
+	return err
+}
+
+// malwareEvents stores Defender detections as events (once per detection
+// ID); added reports whether one was new.
+func (s *Server) malwareEvents(ctx context.Context, tx *sql.Tx, deviceID string, dets []protocol.ThreatDetection, at, now time.Time) (added bool, err error) {
+	for _, det := range dets {
 		t := det.Time
 		if t.IsZero() {
 			t = at
@@ -68,12 +75,14 @@ func (s *Server) systemChanges(ctx context.Context, tx *sql.Tx, deviceID string,
 		if len(det.Resources) > 0 {
 			msg += ": " + strings.Join(det.Resources, ", ")
 		}
-		if _, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: deviceID, Key: truncate("malware|"+det.ID, 200), Kind: protocol.EventMalware,
-			Time: t, Source: "Microsoft Defender", Message: truncate(msg, 4000), ReceivedAt: now}); err != nil {
-			return err
+		ok, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: deviceID, Key: truncate("malware|"+det.ID, 200), Kind: protocol.EventMalware,
+			Time: t, Source: "Microsoft Defender", Message: truncate(msg, 4000), ReceivedAt: now})
+		if err != nil {
+			return added, err
 		}
+		added = added || ok
 	}
-	return nil
+	return added, nil
 }
 
 // autostartChanges reports new autostart entries that are not part of

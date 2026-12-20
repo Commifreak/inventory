@@ -165,5 +165,5 @@ func ProxyDescription(target string) string {
 
 // diagnostics returns what the agent sends with a check-in.
 func (a *Agent) diagnostics() *protocol.AgentDiagnostics {
-	return &protocol.AgentDiagnostics{Proxy: ProxyDescription(a.cfg.ServerURL), Log: diag.recent()}
+	return &protocol.AgentDiagnostics{Proxy: ProxyDescription(a.cfg.ServerURL), Log: diag.recent(), Detections: checkinDetections()}
 }

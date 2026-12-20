@@ -491,7 +491,15 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		if rc, on := rule("malware_active"); on && sec.Defender != nil && sec.Defender.Present {
 			ev.ok("malware_active")
 			cut := now.Add(-time.Duration(p(rc, "days") * 24 * float64(time.Hour)))
-			for _, det := range sec.Defender.Detections {
+			dets := sec.Defender.Detections
+			// The check-in reports detections every few minutes; use them when
+			// newer than the system data.
+			if diag, err := s.store.GetAgentDiagnostics(ctx, d.ID); err == nil && diag != nil && diag.Data.Detections != nil {
+				if sn := snaps[protocol.CollectSystem]; sn == nil || diag.ReceivedAt.After(sn.CollectedAt) {
+					dets = *diag.Data.Detections
+				}
+			}
+			for _, det := range dets {
 				if det.Resolved || (!det.Time.IsZero() && det.Time.Before(cut)) {
 					continue
 				}
