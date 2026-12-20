@@ -85,6 +85,12 @@ func TestScreenshots(t *testing.T) {
 					{Locator: "DIMM_A1"}, {Locator: "DIMM_B1"}}
 				si.Hardware.MemoryBytes, si.Hardware.MemorySlots, si.Hardware.MemoryMaxBytes = 32<<30, 4, 192<<30
 				si.Hardware.GPUs = []protocol.GPU{{Name: "NVIDIA GeForce RTX 4060", Vendor: "NVIDIA", VRAMBytes: 8 << 30, DriverVersion: "32.0.15.6614", DriverPackage: "NVIDIA 566.14", DriverDate: now.AddDate(0, -1, 0)}}
+				si.Power = []protocol.PowerSession{{Start: now.Add(-26 * time.Hour), SleepCount: 1, SleepSeconds: 8 * 3600,
+					Sleeps: []protocol.SleepPhase{{Start: now.Add(-16 * time.Hour), End: now.Add(-8 * time.Hour)}}},
+					{Start: now.AddDate(0, 0, -4), End: now.Add(-26*time.Hour - 2*time.Minute), EndKind: "restart", By: `WORKSTATION-01\anna`, ByProcess: "Start menu", SleepCount: 3, SleepSeconds: 30 * 3600,
+						Sleeps: []protocol.SleepPhase{{Start: now.AddDate(0, 0, -4).Add(9 * time.Hour), End: now.AddDate(0, 0, -3)}, {Start: now.AddDate(0, 0, -3).Add(10 * time.Hour), End: now.AddDate(0, 0, -3).Add(11 * time.Hour)}, {Start: now.AddDate(0, 0, -2), End: now.AddDate(0, 0, -2).Add(8 * time.Hour)}}},
+					{Start: now.AddDate(0, 0, -6), EndKind: "unexpected"},
+					{Start: now.AddDate(0, 0, -9), End: now.AddDate(0, 0, -6).Add(-20 * time.Minute), EndKind: "shutdown", By: `NT AUTHORITY\SYSTEM`, ByProcess: "Windows Update"}}
 				si.Hardware.Displays = []protocol.Display{
 					{Name: "DELL U2723QE", Manufacturer: "Dell", Serial: "DEMO27Q01", Year: 2024, Week: 18, WidthMM: 597, HeightMM: 336, DiagonalInch: 27, Width: 3840, Height: 2160, MaxRefreshHz: 60, Connection: "DisplayPort"},
 					{Name: "LG ULTRAGEAR", Manufacturer: "LG Electronics", Serial: "DEMO24G02", Year: 2021, Week: 40, WidthMM: 527, HeightMM: 296, DiagonalInch: 23.8, Width: 1920, Height: 1080, MaxRefreshHz: 144, Connection: "HDMI"}}

@@ -225,6 +225,13 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 		Timezone:       regString(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\TimeZoneInformation`, "TimeZoneKeyName"),
 	}
 	info.Boot = windowsBootPerfCollect(ctx, warn)
+	if out, err := runCmd(ctx, "wevtutil", "qe", "System", "/q:"+windowsPowerQuery, "/c:3000", "/rd:true", "/f:xml", "/uni:true"); err == nil {
+		ps, err := parseWindowsPower(decodeUTF16([]byte(out)), time.Now())
+		warn("power history", err)
+		info.Power = ps
+	} else {
+		warn("power history", err)
+	}
 	info.OS.TimeSync = windowsTimeSync(
 		func(path, name string) string { return regString(registry.LOCAL_MACHINE, path, name) },
 		func(path, name string) (uint64, bool) { return regDWord(registry.LOCAL_MACHINE, path, name) })

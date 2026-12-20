@@ -22,9 +22,33 @@ type SystemInfo struct {
 	PiPower *PiPowerInfo `json:"pi_power,omitempty"`
 	// Boot performance as measured by the OS (Windows, Linux with systemd).
 	Boot *BootPerf `json:"boot,omitempty"`
+	// Power lists the runs of the OS (start to shutdown) of the last 30 days,
+	// newest first (Windows system log, Linux journal).
+	Power []PowerSession `json:"power,omitempty"`
 }
 
 // BootPerf lists the measured startups and what slowed the latest one.
+// PowerSession is one run of the operating system from start to shutdown.
+type PowerSession struct {
+	Start time.Time `json:"start,omitzero"` // zero: started before the observed period
+	End   time.Time `json:"end,omitzero"`   // zero: still running, or ended unexpectedly at an unknown time
+	// EndKind: "shutdown", "restart", "unexpected" (no clean shutdown – crash
+	// or power loss); empty while running or when unknown.
+	EndKind   string `json:"end_kind,omitempty"`
+	By        string `json:"by,omitempty"`         // user who shut down or restarted
+	ByProcess string `json:"by_process,omitempty"` // "Windows Update", "Start menu", a program name
+	// Sleep and hibernation phases of the run: totals and the latest phases.
+	SleepCount   int          `json:"sleep_count,omitempty"`
+	SleepSeconds int64        `json:"sleep_seconds,omitempty"`
+	Sleeps       []SleepPhase `json:"sleeps,omitempty"`
+}
+
+// SleepPhase is a time the device slept or hibernated.
+type SleepPhase struct {
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+}
+
 type BootPerf struct {
 	Boots []BootRecord `json:"boots,omitempty"` // newest first
 	// Slowest: Windows: what Windows flagged as slowing a boot

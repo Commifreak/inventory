@@ -174,6 +174,17 @@ software 12 h, autostart 12 h, events 4 h.
   protection and signatures ≤ 7 days, or another active product), TPM, end of support
   (yellow within 3 months) and pending security updates; "not collected" where the OS
   agent does not report it.
+- **Power history:** the runs of the OS of the last 30 days (newest first, max. 50; `power.go`):
+  start, end, how it ended, who initiated it and the sleep phases (count, total, the latest 20
+  phases). Windows: System log by provider and event ID – Kernel-General 12/13 (start, clean
+  shutdown), User32 1074 (requested by param7 user via param1 program, mapped to "Start menu",
+  "Windows Update", …), Kernel-Power 41 / EventLog 6008 (unclean), Power-Troubleshooter 1
+  (sleep/wake times), Kernel-Power 506/507 (modern standby); a run without clean shutdown before
+  the next start is "unexpected"; a start within 5 minutes after a shutdown makes it a restart
+  (the shutdown type in event 1074 is localized). With fast startup a shutdown is a hibernation
+  and appears as a sleep phase. Linux: `journalctl --list-boots -o json` (first/last entry per
+  boot; no sleeps, clean or not unknown). Overview card "Power history" with the sleep phases
+  collapsed per run.
 - **Data collection problems:** errors and warnings of a device's latest run per collector
   (`snapshots.error/warnings`, `Store.CollectionProblems`) put "⚠ N data collection problem(s)" under
   the device name in the device list (both views) and a dot on the Agent tab, which lists the full
