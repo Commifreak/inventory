@@ -384,6 +384,7 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 
 	// Security
 	info.Security.SecureBoot = windowsSecureBoot()
+	info.Security.SmartAppControl = smartAppControl()
 	var mp []msftMpComputerStatus
 	if err := wmi.QueryNamespace("SELECT * FROM MSFT_MpComputerStatus", &mp, `root\Microsoft\Windows\Defender`); err == nil && len(mp) > 0 {
 		m := mp[0]
@@ -604,4 +605,23 @@ func signedInUsers(context.Context) []string {
 		return nil
 	}
 	return append([]string{}, sessions...)
+}
+
+// smartAppControl reads the Smart App Control state of Windows 11 (22H2+)
+// from the code integrity policy: VerifiedAndReputablePolicyState 1 = on,
+// 2 = evaluation, 0 = off. The value is missing where the feature is not.
+func smartAppControl() string {
+	v, ok := regDWord(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\CI\Policy`, "VerifiedAndReputablePolicyState")
+	if !ok {
+		return ""
+	}
+	switch v {
+	case 0:
+		return "off"
+	case 1:
+		return "on"
+	case 2:
+		return "evaluation"
+	}
+	return ""
 }

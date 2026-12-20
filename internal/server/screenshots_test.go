@@ -67,6 +67,7 @@ func TestScreenshots(t *testing.T) {
 			si.Security.SecureBoot.ServicingStatus = "Updated"
 			si.Security.SecureBoot.BootManager2023 = ptr(true)
 			si.Security.TPM = &protocol.TPMInfo{Present: true, Version: "2.0"}
+			si.Security.SmartAppControl = "off"
 			si.Security.Firewall = []protocol.FirewallProfile{{Name: "Domain", Enabled: true}, {Name: "Private", Enabled: true, Active: true}, {Name: "Public", Enabled: true}}
 			si.Volumes = []protocol.Volume{{Mount: "C:", FS: "NTFS", SizeBytes: 950 << 30, FreeBytes: 512 << 30, System: true, Encrypted: ptr(true), Encryption: "BitLocker (on)"}}
 		})

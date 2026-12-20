@@ -286,6 +286,9 @@ type SecurityInfo struct {
 	Defender   *DefenderInfo   `json:"defender,omitempty"`
 	Activation *ActivationInfo `json:"activation,omitempty"`
 	TPM        *TPMInfo        `json:"tpm,omitempty"`
+	// SmartAppControl is the Windows 11 Smart App Control state: "on",
+	// "evaluation" or "off"; empty where Windows has no such feature.
+	SmartAppControl string `json:"smart_app_control,omitempty"`
 	// Antivirus products registered with the Windows Security Center
 	// (Defender and third-party scanners). Nil if not available.
 	Antivirus []AntivirusProduct `json:"antivirus,omitempty"`
