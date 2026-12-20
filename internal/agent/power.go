@@ -52,6 +52,9 @@ func buildPowerSessions(evs []powerEvent, now time.Time) []protocol.PowerSession
 		switch {
 		case stopped && !next.IsZero() && next.Sub(cur.End) <= restartGap:
 			cur.EndKind = "restart"
+			if cur.ByProcess == byPowerButton { // the power button does not restart
+				cur.ByProcess = "sign-in screen or setup"
+			}
 		case stopped:
 			cur.EndKind = "shutdown"
 		case !next.IsZero():
@@ -188,11 +191,15 @@ func parseWindowsPower(out string, now time.Time) ([]protocol.PowerSession, erro
 	return buildPowerSessions(evs, now), nil
 }
 
+// byPowerButton: winlogon requested the shutdown as LocalSystem – the power
+// button (seen on a real notebook) or the sign-in screen's power menu. For a
+// restart buildPowerSessions names it "sign-in screen or setup" (seen during
+// Windows setup).
+const byPowerButton = "power button or sign-in screen"
+
 // shutdownProgram names the program behind a shutdown request (User32 1074
 // param1, e.g. `C:\WINDOWS\system32\winlogon.exe (PC)`). system: requested
-// as LocalSystem (SID S-1-5-18) – winlogon then acted without a signed-in
-// user: Windows setup (OOBE) or, by community reports, the power button of
-// the sign-in screen.
+// as LocalSystem (SID S-1-5-18).
 func shutdownProgram(p string, system bool) string {
 	if i := strings.Index(p, " ("); i > 0 {
 		p = p[:i]
@@ -203,7 +210,7 @@ func shutdownProgram(p string, system bool) string {
 		return ""
 	case "winlogon.exe":
 		if system {
-			return "sign-in screen or setup"
+			return byPowerButton
 		}
 		return "Start menu"
 	case "explorer.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe":
