@@ -139,7 +139,7 @@ func sampleReport(now time.Time) protocol.Report {
 				SecureBoot: &protocol.SecureBootInfo{Supported: true, Enabled: true, DBHasWindowsUEFICA2023: ptr(false), ServicingStatus: "NotStarted",
 					DBHasMicrosoftUEFICA2023: ptr(false), DBHasMicrosoftUEFICA2011: ptr(false)},
 				Defender:   &protocol.DefenderInfo{Present: true, ServiceEnabled: true, AntivirusEnabled: true, RealTimeProtection: false, RunningMode: "Normal", SignatureAgeDays: 1},
-				Activation: &protocol.ActivationInfo{Licensed: true, Status: "Licensed"},
+				Activation: &protocol.ActivationInfo{Licensed: true, Status: "Licensed"}, SmartAppControl: "evaluation",
 			},
 		}},
 		protocol.CollectSMART: {CollectedAt: now, Data: protocol.SmartData{Source: "smartctl 7.5", Disks: []protocol.Disk{
@@ -362,6 +362,9 @@ func TestEndToEnd(t *testing.T) {
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "<h2>Displays</h2>") || !strings.Contains(p, "27″ <span class=\"sub nowrap\">60 × 34 cm</span>") ||
 		!strings.Contains(p, "3840 × 2160 <span class=\"sub\">native · up to 60 Hz</span>") || !strings.Contains(p, "unknown display") {
 		t.Errorf("displays missing on the overview")
+	}
+	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, `<span class="badge">evaluation</span> <span class="sub">Windows decides later whether to turn it on</span>`) {
+		t.Errorf("Smart App Control missing on the overview")
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "Time sync") || !strings.Contains(p, "ntp2.example.org</span> <span class=\"muted\">(group policy)") {
 		t.Errorf("time sync missing on the overview")

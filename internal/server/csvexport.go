@@ -46,7 +46,7 @@ var deviceCSVHeader = []string{"Name", "Hostname", "Area", "Operating system", "
 	"Manufacturer", "Model", "Serial number", "BIOS", "CPU", "Cores", "Threads", "Memory (GiB)", "Memory slots used",
 	"Graphics", "Displays", "System disk", "System disk size (GB)", "System disk status", "System disk wear (%)", "Disks",
 	"System volume free (GB)", "Battery health (%)", "IPv4 addresses", "MAC", "Wi-Fi", "Signed-in users", "Last logon",
-	"Secure Boot", "Encryption", "TPM", "Activation", "Open alerts", "Highest severity", "Agent version", "Last seen", "Enrolled"}
+	"Secure Boot", "Encryption", "TPM", "Smart App Control", "Activation", "Open alerts", "Highest severity", "Agent version", "Last seen", "Enrolled"}
 
 // handleDevicesCSV exports the visible devices (optionally of one area:
 // ?area=ID) as a CSV table.
@@ -187,6 +187,7 @@ func (w *webUI) writeDevicesCSV(rw http.ResponseWriter, r *http.Request, devices
 			if a := sys.Security.Activation; a != nil {
 				row["Activation"] = a.Status
 			}
+			row["Smart App Control"] = sys.Security.SmartAppControl
 			if sec := w.s.securityRow(d, ds, now); sec != nil {
 				for k, c := range map[string]secCell{"Secure Boot": sec.SecureBoot, "Encryption": sec.Encryption, "TPM": sec.TPM} {
 					if c.Text != "?" {

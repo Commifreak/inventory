@@ -155,7 +155,10 @@ software 12 h, autostart 12 h, events 4 h.
   temporary = router advertisement + random suffix + prefix length 128 –, plus ULA/link-local;
   temporary, deprecated and link-local addresses are collapsed); users (logged on, last logons,
   administrators).
-- **Security:** Defender (state, passive mode, signature age, tamper protection);
+- **Security:** Defender (state, passive mode, signature age, tamper protection); Smart App Control
+  (Windows 11: on/evaluation/off from `CI\Policy\VerifiedAndReputablePolicyState`, own row under
+  Defender, neutral badge, no alert and no policy – turning it off could not be undone without
+  reinstalling Windows);
   Secure Boot with presence of the 2023 certificates (Windows UEFI CA 2023,
   Microsoft UEFI CA 2023, Option ROM CA 2023, KEK 2K CA 2023), whether Windows starts
   from the boot manager signed with Windows UEFI CA 2023 (`WindowsUEFICA2023Capable` = 2;

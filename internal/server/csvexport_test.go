@@ -49,7 +49,7 @@ func TestCSVExports(t *testing.T) {
 		col[h] = rows[1][i]
 	}
 	for k, want := range map[string]string{"Hostname": "PC-ANNA", "Area": "Default", "System disk": "Samsung SSD 870", "Displays": "DELL U2723QE (7XK2Q93); unknown display",
-		"Graphics": "AMD Radeon RX 9070 GRE", "Memory slots used": "1/2"} {
+		"Graphics": "AMD Radeon RX 9070 GRE", "Memory slots used": "1/2", "Smart App Control": "evaluation"} {
 		if !strings.Contains(col[k], want) {
 			t.Errorf("%s: %q, want %q", k, col[k], want)
 		}
