@@ -68,7 +68,7 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
 | `internal/protocol` | wire format shared by agent and server (`data.go` = collector payloads) |
 | `internal/server` | HTTP handlers, ingest, alert rules (`alerts.go` catalog), update targeting (`agents.go`), end-of-support data (`eol.go`), OIDC, areas/access (`access.go`, `handlers_areas.go`), web UI (`web/templates`, `web/static`) |
 | `internal/server/store` | SQLite access; schema changes only via new files in `migrations/` (next: `0016_*.sql`) |
-| `internal/agent` | agent loop, self-update, collectors per OS (`*_windows.go`, `*_linux.go`, `*_darwin.go`), installers; shared parsers: `smbios.go` (memory/slots), `sysprofiler.go` (macOS), `proxy.go` (system proxy), `diag.go` (agent diagnostics) |
+| `internal/agent` | agent loop, self-update, collectors per OS (`*_windows.go`, `*_linux.go`, `*_darwin.go`), installers; shared parsers: `smbios.go` (memory/slots), `sysprofiler.go` (macOS), `proxy.go` (system proxy), `diag.go` (agent diagnostics), `edid.go` (displays), `power.go` (power history) |
 | `internal/release` | Ed25519 signing; trusted public key in `keys/official.pub` |
 | `ha-addon/Dockerfile` | image of the Home Assistant add-on (definition in the separate repo `Commifreak/inventory-ha-addon`); add-on mode of the agent: `internal/agent/addon_linux.go` |
 | `internal/tag` | install tag (server URL + enrollment token) appended to Windows installers |
@@ -189,7 +189,7 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   committed file is empty): PR titles per release that change more than docs/tests/CI/scripts.
   Every user sees them once as "What's new" (`users.changelog_seen_at`) and on `/changelog`.
 - Claude sessions cannot push tags (git proxy rejects them with 403): the maintainer creates
-  releases in the GitHub UI (tag `vX.Y.Z` on `main`). Released: up to `v1.2.0`. If the add-on job fails with
+  releases in the GitHub UI (tag `vX.Y.Z` on `main`). Released: up to `v1.3.0`. If the add-on job fails with
   "Bad credentials", the `ADDON_REPO_TOKEN` secret expired: the maintainer renews it, then re-run
   the failed job.
 
@@ -202,8 +202,11 @@ Raspberry Pi 4 (HAOS 18.5, SD card) and Pi 5 (USB SSD as system disk, SMART via 
 add-on's protection mode off), Linux install via systemd (Ubuntu 26.04 desktop: no utmp/wtmp –
 users come from loginctl and the systemd-logind journal), SMTP delivery of alert mails, displays
 (EDID) on a Windows notebook with its panel and two external monitors (size, resolution, highest
-refresh rate incl. a 144 Hz monitor matched Windows' display settings).
+refresh rate incl. a 144 Hz monitor matched Windows' display settings), the settings policies
+(Explorer options, phone panel, full context menu, battery percentage) on real Windows 11 clients.
 Not yet verified on real systems: OIDC with
 Authentik, macOS, Raspberry Pi undervoltage/SD card error detection with real faults,
-proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays on Linux/macOS clients, Defender detections
+proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays on Linux/macOS clients,
+power history on real clients (sleep phases with modern standby, fast startup), Smart App Control state,
+enforcing the web search toggle of the new Windows search, Defender detections
 on a real client, areas with real OIDC groups (Authelia/Authentik).
