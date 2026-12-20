@@ -168,7 +168,7 @@
 <section class="card">
   <h2>Volumes</h2>
   <div class="tablewrap"><table class="compact">
-    <thead><tr><th>Volume</th><th>File system</th><th>Size</th><th>Free</th><th class="w30">Used</th></tr></thead>
+    <thead><tr><th>Volume</th><th>File system</th><th>Capacity</th><th>Free</th><th class="w30">Used</th></tr></thead>
     <tbody>
     {{range .Volumes}}{{$u := volUsed .}}
       <tr><td>{{.Mount}}{{if .Label}} <span class="muted">{{.Label}}</span>{{end}}{{if .System}} <span class="badge st-info">system</span>{{end}}{{if .Removable}} <span class="badge">removable</span>{{end}}</td>
@@ -182,7 +182,7 @@
 <section class="card">
   <h2>Displays</h2>
   <div class="tablewrap"><table class="compact">
-    <thead><tr><th>Display</th><th>Connection</th><th>Size</th><th>Resolution</th><th>Manufactured</th><th>Serial number</th></tr></thead>
+    <thead><tr><th>Display</th><th>Connection</th><th>Capacity</th><th>Resolution</th><th>Manufactured</th><th>Serial number</th></tr></thead>
     <tbody>
     {{range .}}<tr>
       <td>{{if .Name}}{{.Name}}{{else if .BuiltIn}}Built-in display{{else}}<span class="muted">unknown display</span>{{end}}{{if .BuiltIn}} <span class="badge">built-in</span>{{end}}{{if or .Manufacturer .Panel}} <span class="sub">{{.Manufacturer}}{{if and .Manufacturer .Panel}} · {{end}}{{.Panel}}</span>{{end}}</td>
@@ -219,7 +219,7 @@
 {{with .Hardware.MemoryModules}}
 <section class="card">
   <h2>Memory modules</h2>
-  <div class="tablewrap"><table class="compact"><thead><tr><th>Slot</th><th>Size</th><th>Type</th><th>Speed</th><th>Manufacturer</th><th>Part number</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Slot</th><th>Capacity</th><th>Type</th><th>Speed</th><th>Manufacturer</th><th>Part number</th></tr></thead><tbody>
   {{range .}}<tr><td>{{.Locator}}{{if .Bank}} <span class="sub">{{.Bank}}</span>{{end}}{{if .Soldered}} <span class="badge">soldered</span>{{end}}</td>
     {{if .Installed}}<td>{{if .SizeBytes}}{{bytes .SizeBytes}}{{else}}?{{end}}</td><td>{{.Type}}{{if .FormFactor}} <span class="sub">{{.FormFactor}}</span>{{end}}</td>
     <td>{{if .SpeedMTs}}{{.SpeedMTs}} MT/s{{if and .ConfiguredMTs (ne .ConfiguredMTs .SpeedMTs)}} <span class="sub">(runs at {{.ConfiguredMTs}})</span>{{end}}{{end}}</td><td>{{.Manufacturer}}</td><td class="mono small">{{.PartNumber}}</td>
@@ -345,6 +345,18 @@
 </section>
 {{else}}
 <div class="card empty"><p>No disk data{{if index $d.Snaps "smart"}} – no disks with SMART support were found{{end}}.</p></div>
+{{end}}
+{{with $d.FormerDisks}}
+<section class="card">
+  <h2>Previously seen disks {{template "tip" "Disks this device reported earlier but not in its latest report: unplugged USB drives and memory cards, or replaced or failed internal disks. From the SMART history, which is kept as long as the history retention (Settings)."}}</h2>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Disk</th><th>Serial</th><th>Capacity</th><th>Connection</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>
+  {{range .}}<tr><td>{{if .Model}}{{.Model}}{{else}}<span class="muted">unknown</span>{{end}}</td><td class="mono small">{{.Serial}}</td>
+    <td class="nowrap">{{if .SizeBytes}}{{bytes .SizeBytes}}{{else}}<span class="muted">–</span>{{end}}</td>
+    <td>{{if not (isSet .External)}}<span class="muted">–</span>{{else if derefB .External}}external{{else}}<span class="warn-text">internal</span>{{end}}</td>
+    <td class="nowrap">{{fmtDate .FirstSeen}}</td><td class="nowrap">{{fmtDate .LastSeen}}<div class="sub">{{daysSince .LastSeen}} days ago</div></td></tr>{{end}}
+  </tbody></table></div>
+  <p class="hint">Model, size and connection are known for disks reported since this list exists.</p>
+</section>
 {{end}}
 {{with $d.Sys}}{{with .Hardware.StorageControllers}}
 <section class="card">

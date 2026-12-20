@@ -392,6 +392,7 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 			data["Smart"] = smart
 			data["Disks"] = disks
 			data["RAID"] = raidViews(smart.Arrays)
+			data["FormerDisks"] = s.formerDisks(ctx, d.ID, smart.Disks)
 		}
 	case "updates":
 		if up, ok := decodeSnap[protocol.UpdatesData](snaps, protocol.CollectUpdates); ok {
