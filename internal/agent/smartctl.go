@@ -225,10 +225,13 @@ func SmartctlDisks(ctx context.Context, bin string) (disks []protocol.Disk, vers
 			warnings = append(warnings, fmt.Sprintf("%s: %v", d.Name, err))
 			continue
 		}
-		disk, err := ParseSmartctl(out)
+		disk, problems, err := parseSmartctl(out)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("%s: %v", d.Name, err))
 			continue
+		}
+		for _, p := range problems {
+			warnings = append(warnings, fmt.Sprintf("%s: %s", d.Name, p))
 		}
 		if disk.Device == "" {
 			disk.Device = d.Name
@@ -273,14 +276,24 @@ func (c *nvmeCount) UnmarshalJSON(b []byte) error {
 
 // ParseSmartctl converts "smartctl -a -j" output.
 func ParseSmartctl(out []byte) (protocol.Disk, error) {
+	d, _, err := parseSmartctl(out)
+	return d, err
+}
+
+// parseSmartctl is ParseSmartctl that also returns the problems worth a
+// collector warning (shown centrally, unlike the disk's messages): a value
+// left out because it could not be read, and smartctl messages of severity
+// "error" (part of the query failed). Informational notes stay messages.
+func parseSmartctl(out []byte) (protocol.Disk, []string, error) {
 	var in smartctlInfo
 	// A value of the wrong type only loses that field (encoding/json fills
 	// the rest), so the disk is kept with a note instead of being dropped.
 	var typeErr *json.UnmarshalTypeError
 	err := json.Unmarshal(out, &in)
 	if err != nil && !errors.As(err, &typeErr) {
-		return protocol.Disk{}, err
+		return protocol.Disk{}, nil, err
 	}
+	var problems []string
 	d := protocol.Disk{
 		Device:         in.Device.Name,
 		Model:          strings.TrimSpace(in.ModelName),
@@ -293,6 +306,7 @@ func ParseSmartctl(out []byte) (protocol.Disk, error) {
 	}
 	if typeErr != nil {
 		d.Messages = append(d.Messages, fmt.Sprintf("smartctl reported an unreadable value for %s; it is left out.", typeErr.Field))
+		problems = append(problems, fmt.Sprintf("unreadable value for %s left out: %v", typeErr.Field, typeErr))
 	}
 	if d.Model == "" {
 		d.Model = strings.TrimSpace(in.ScsiVendor + " " + in.ScsiProduct)
@@ -419,6 +433,9 @@ func ParseSmartctl(out []byte) (protocol.Disk, error) {
 		if m.Severity == "error" || m.Severity == "warning" {
 			d.Messages = append(d.Messages, m.String)
 		}
+		if m.Severity == "error" {
+			problems = append(problems, "smartctl: "+m.String)
+		}
 	}
-	return d, nil
+	return d, problems, nil
 }

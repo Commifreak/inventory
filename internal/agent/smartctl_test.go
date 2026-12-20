@@ -70,8 +70,31 @@ func TestNVMeCounterBeyond64Bits(t *testing.T) {
 	}
 
 	// A value of the wrong type loses only that field.
-	d, err = ParseSmartctl([]byte(`{"device":{"name":"/dev/sdb","protocol":"NVMe"},"model_name":"X","nvme_smart_health_information_log":{"temperature":"hot","percentage_used":7}}`))
+	d, problems, err := parseSmartctl([]byte(`{"device":{"name":"/dev/sdb","protocol":"NVMe"},"model_name":"X","nvme_smart_health_information_log":{"temperature":"hot","percentage_used":7}}`))
 	if err != nil || d.Model != "X" || d.PercentUsed == nil || *d.PercentUsed != 7 || len(d.Messages) != 1 || !strings.Contains(d.Messages[0], "unreadable value") {
 		t.Errorf("type error: %+v %v", d, err)
+	}
+	// ... and becomes a collector warning (shown in the device list).
+	if len(problems) != 1 || !strings.Contains(problems[0], "nvme_smart_health_information_log.temperature") {
+		t.Errorf("type error problems: %v", problems)
+	}
+}
+
+// smartctl messages: "error" is a collector warning as well as a disk
+// message, "warning" (e.g. health from an attribute check behind a USB
+// adapter) only a disk message.
+func TestSmartctlMessageProblems(t *testing.T) {
+	d, problems, err := parseSmartctl([]byte(`{"device":{"name":"/dev/sdc","protocol":"ATA"},"model_name":"Y","smartctl":{"messages":[
+		{"string":"Warning: This result is based on an Attribute check.","severity":"warning"},
+		{"string":"Read SMART Error Log failed: scsi error badly formed scsi parameters","severity":"error"},
+		{"string":"Some informational line","severity":"information"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Messages) != 2 {
+		t.Errorf("messages: %v", d.Messages)
+	}
+	if len(problems) != 1 || problems[0] != "smartctl: Read SMART Error Log failed: scsi error badly formed scsi parameters" {
+		t.Errorf("problems: %v", problems)
 	}
 }
