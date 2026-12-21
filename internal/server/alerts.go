@@ -363,7 +363,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 
 	// Software RAID (Linux md).
 	if smart, ok := decodeSnap[protocol.SmartData](snaps, protocol.CollectSMART); ok {
-		s.evalRAID(ev, rule, smart.Arrays, now)
+		s.evalRAID(ctx, ev, rule, d, smart.Arrays, now)
 	}
 
 	// Lifetime counters: alert when they grow, compared with the SMART history.
@@ -826,7 +826,7 @@ func (s *Server) evalFirmware(ev *evaluation, rule func(string) (RuleConfig, boo
 }
 
 // evalRAID evaluates the software RAID rules.
-func (s *Server) evalRAID(ev *evaluation, rule func(string) (RuleConfig, bool), arrays []protocol.RAIDArray, now time.Time) {
+func (s *Server) evalRAID(ctx context.Context, ev *evaluation, rule func(string) (RuleConfig, bool), d *store.Device, arrays []protocol.RAIDArray, now time.Time) {
 	if rc, on := rule("raid_degraded"); on {
 		ev.ok("raid_degraded")
 		for _, a := range arrays {
@@ -885,9 +885,25 @@ func (s *Server) evalRAID(ev *evaluation, rule func(string) (RuleConfig, bool), 
 	}
 	if rc, on := rule("raid_mismatch"); on {
 		ev.ok("raid_mismatch")
+		var open []store.Alert
+		loaded := false
 		for _, a := range arrays {
-			// The counter is reset when a check starts: only a finished one counts.
-			if !a.Redundant() || a.MismatchCount == nil || (a.SyncAction != "" && a.SyncAction != "idle") || (a.LastSyncAction != "" && a.LastSyncAction != "check") {
+			if !a.Redundant() {
+				continue
+			}
+			// The counter is reset when a check starts and when the array is
+			// assembled (boot): only a check finished since then counts. Until
+			// the next one an open alert stays as it is.
+			if a.MismatchCount == nil || (a.SyncAction != "" && a.SyncAction != "idle") || (a.LastSyncAction != "" && a.LastSyncAction != "check") {
+				if !loaded {
+					open, _ = s.store.OpenAlertsForDevice(ctx, d.ID)
+					loaded = true
+				}
+				for _, al := range open {
+					if al.Rule == "raid_mismatch" && al.Subject == a.Name {
+						ev.add(rc, "raid_mismatch", a.Name, "%s", al.Message)
+					}
+				}
 				continue
 			}
 			if float64(*a.MismatchCount) > rc.Params["max"] {

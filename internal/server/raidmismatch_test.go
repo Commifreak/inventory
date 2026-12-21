@@ -64,3 +64,45 @@ func TestMismatchResetUI(t *testing.T) {
 		t.Errorf("reset note %d times, want 1 (md0 only)", n)
 	}
 }
+
+// A mismatch alert stays open after a reboot (count reset, no check since)
+// and resolves only when a new check finds no mismatches.
+func TestMismatchAlertKeptAfterReboot(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := context.Background()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "NAS", OS: "linux", Arch: "amd64", HardwareID: "HW"})
+	now := time.Now()
+	report := func(at time.Time, lastSync string, mismatches int64) {
+		a := protocol.RAIDArray{Name: "md0", Level: "raid1", State: "clean", RaidDisks: 2, SyncAction: "idle", LastSyncAction: lastSync, MismatchCount: &mismatches,
+			LastCheck: at.Add(-time.Hour), LogSince: at.AddDate(0, 0, -40)}
+		rep := protocol.Report{AgentVersion: "0.0.9", Sections: map[string]protocol.Section{protocol.CollectSMART: {CollectedAt: at, Data: protocol.SmartData{Source: "sysfs", Arrays: []protocol.RAIDArray{a}}}}}
+		if code := postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, rep, nil); code != 200 {
+			t.Fatalf("report: %d", code)
+		}
+		s.runAlerts(ctx, nil)
+	}
+	mismatchOpen := func() string {
+		open, _ := s.store.OpenAlertsForDevice(ctx, er.DeviceID)
+		for _, a := range open {
+			if a.Rule == "raid_mismatch" && a.Subject == "md0" {
+				return a.Message
+			}
+		}
+		return ""
+	}
+	report(now.Add(-2*time.Hour), "check", 12)
+	if m := mismatchOpen(); !strings.Contains(m, "12 mismatched blocks") {
+		t.Fatalf("no mismatch alert: %q", m)
+	}
+	// Reboot: md reports idle and a reset count.
+	report(now.Add(-time.Hour), "idle", 0)
+	if m := mismatchOpen(); !strings.Contains(m, "12 mismatched blocks") {
+		t.Errorf("alert resolved by the reset count: %q", m)
+	}
+	// A new check without mismatches resolves it.
+	report(now, "check", 0)
+	if m := mismatchOpen(); m != "" {
+		t.Errorf("alert still open after a clean check: %q", m)
+	}
+}
