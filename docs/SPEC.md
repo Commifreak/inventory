@@ -214,7 +214,10 @@ software 12 h, autostart 12 h, events 4 h.
   persistent): kernel messages ("data-check done") and those of Debian/Ubuntu's `mdcheck` script
   ("finished checking /dev/mdX"; Ubuntu 26.04 with kernel 7.0 logs no kernel message), the next
   scheduled check (systemd timer `mdcheck_start`, else the `checkarray` cron job; "not scheduled");
-  reported with the SMART data (also without smartctl), shown on the Disks tab. Rules: RAID
+  reported with the SMART data (also without smartctl), shown on the Disks tab. md resets
+  `mismatch_cnt` when the array is assembled: if no check finished since the last boot
+  (`last_sync_action` not check/repair, last check in the journal before the boot time), the
+  Disks tab shows "–, reset at boot (date), no check since" instead of the count. Rules: RAID
   degraded (critical: missing/failed member or inactive array; also makes the device's disk
   status critical), RAID not checked (no completed scrub for 45 days – only if the journal
   reaches back that far and no check is running), RAID mismatches (after a finished check),
