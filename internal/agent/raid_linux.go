@@ -85,11 +85,17 @@ func parseMDBadBlocks(s string) ([]protocol.RAIDBadBlock, int64) {
 var (
 	mdCheckStartRe = regexp.MustCompile(`md: data-check of RAID array (md\w+)`)
 	mdCheckDoneRe  = regexp.MustCompile(`md: (md\w+): data-check done`)
+	// Debian/Ubuntu's mdcheck script checks in 6-hour slices and logs each:
+	// "checking /dev/md126 from 0" (a new check; a continuation names the
+	// sector it resumes at), "pause checking …", "finished checking …".
+	// Ubuntu 26.04 (kernel 7.0) logs no kernel message for these checks.
+	mdcheckStartRe = regexp.MustCompile(`mdcheck\[\d+\]: checking /dev/(md\w+) from 0\s*$`)
+	mdcheckDoneRe  = regexp.MustCompile(`mdcheck\[\d+\]: finished checking /dev/(md\w+)`)
 )
 
 // parseMDCheckLog reads the start and end of RAID checks (scrubs) from the
-// kernel messages of the journal ("-o short-iso"). since is the oldest line
-// (how far back the log reaches).
+// journal ("-o short-iso"): kernel messages and those of the mdcheck script.
+// since is the oldest line (how far back the log reaches).
 func parseMDCheckLog(out string) (start, done map[string]time.Time, since time.Time) {
 	start, done = map[string]time.Time{}, map[string]time.Time{}
 	for _, l := range strings.Split(out, "\n") {
@@ -106,7 +112,11 @@ func parseMDCheckLog(out string) (start, done map[string]time.Time, since time.T
 		}
 		if m := mdCheckDoneRe.FindStringSubmatch(f[1]); m != nil {
 			done[m[1]] = t
+		} else if m := mdcheckDoneRe.FindStringSubmatch(f[1]); m != nil {
+			done[m[1]] = t
 		} else if m := mdCheckStartRe.FindStringSubmatch(f[1]); m != nil {
+			start[m[1]] = t
+		} else if m := mdcheckStartRe.FindStringSubmatch(f[1]); m != nil {
 			start[m[1]] = t
 		}
 	}
@@ -118,8 +128,9 @@ func addMDCheckHistory(ctx context.Context, arrays []protocol.RAIDArray) {
 	if len(arrays) == 0 || !hasCmd("journalctl") {
 		return
 	}
-	// _TRANSPORT=kernel instead of -k: -k implies -b (current boot only).
-	out, err := runCmd(ctx, "journalctl", "_TRANSPORT=kernel", "-q", "--no-pager", "-o", "short-iso", "--since=-120d")
+	// _TRANSPORT=kernel instead of -k: -k implies -b (current boot only);
+	// "+" adds the lines of the mdcheck script (OR).
+	out, err := runCmd(ctx, "journalctl", "_TRANSPORT=kernel", "+", "SYSLOG_IDENTIFIER=mdcheck", "-q", "--no-pager", "-o", "short-iso", "--since=-120d")
 	if err != nil {
 		return
 	}
