@@ -6,7 +6,7 @@ require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/go-ole/go-ole v1.3.0
 	github.com/yusufpapurcu/wmi v1.2.4
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0
