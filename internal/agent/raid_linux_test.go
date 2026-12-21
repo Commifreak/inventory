@@ -63,6 +63,34 @@ func TestParseMDCheckLogColonOffset(t *testing.T) {
 	}
 }
 
+// Ubuntu 26.04: no kernel messages, only the mdcheck script's (6-hour
+// slices: a large array is paused and continued the next night).
+func TestParseMDCheckLogScript(t *testing.T) {
+	out := `2026-11-06T14:14:27+01:00 nas kernel: Linux version 7.0.0-48-generic
+2026-11-08T04:28:12+01:00 nas mdcheck[1233039]: checking /dev/md126 from 0
+2026-11-08T10:31:17+01:00 nas mdcheck[1233039]: pause checking /dev/md126 at 4507360128
+2026-11-09T06:06:57+01:00 nas mdcheck[2974306]: checking /dev/md126 from 4507360128
+2026-11-09T08:41:00+01:00 nas mdcheck[2974306]: finished checking /dev/md126
+2026-12-06T14:58:24+01:00 nas mdcheck[3301976]: Re-enabling array checks for previously finished arrays
+2026-12-06T14:58:24+01:00 nas mdcheck[3301978]: checking /dev/md126 from 0
+2026-12-06T14:58:24+01:00 nas mdcheck[3301978]: checking /dev/md127 from 0
+2026-12-06T15:09:24+01:00 nas mdcheck[3301978]: finished checking /dev/md127
+2026-12-06T21:01:30+01:00 nas mdcheck[3301978]: pause checking /dev/md126 at 6504157184
+2026-12-07T03:06:05+01:00 nas mdcheck[4088827]: checking /dev/md126 from 6504157184
+2026-12-07T05:07:06+01:00 nas mdcheck[4088827]: finished checking /dev/md126`
+	start, done, since := parseMDCheckLog(out)
+	if since.Format("2006-01-02") != "2026-11-06" {
+		t.Errorf("since %v", since)
+	}
+	if done["md126"].Format("2006-01-02 15:04") != "2026-12-07 05:07" || done["md127"].Format("2006-01-02 15:04") != "2026-12-06 15:09" {
+		t.Errorf("done %v", done)
+	}
+	// The start is that of the check, not of its continuation.
+	if start["md126"].Format("2006-01-02 15:04") != "2026-12-06 14:58" || start["md127"].Format("2006-01-02 15:04") != "2026-12-06 14:58" {
+		t.Errorf("start %v", start)
+	}
+}
+
 func TestNextMDCheck(t *testing.T) {
 	next, ok, found := parseTimerShow("LoadState=loaded\nActiveState=active\nNextElapseUSecRealtime=@1765069020\n")
 	if !found || !ok || next.Unix() != 1765069020 {

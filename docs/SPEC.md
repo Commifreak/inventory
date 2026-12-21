@@ -210,8 +210,9 @@ software 12 h, autostart 12 h, events 4 h.
   latest report – unplugged USB drives, replaced or failed disks – with first/last seen; no alert.
 - **Software RAID (Linux md):** per array level, size, state, members with their state
   (faulty, spare, …), running check/resync/rebuild with progress, `mismatch_cnt` (sysfs) and
-  the last completed check (scrub) from the kernel messages of the journal (120 days, all boots
-  if the journal is persistent), the next
+  the last completed check (scrub) from the journal (120 days, all boots if the journal is
+  persistent): kernel messages ("data-check done") and those of Debian/Ubuntu's `mdcheck` script
+  ("finished checking /dev/mdX"; Ubuntu 26.04 with kernel 7.0 logs no kernel message), the next
   scheduled check (systemd timer `mdcheck_start`, else the `checkarray` cron job; "not scheduled");
   reported with the SMART data (also without smartctl), shown on the Disks tab. Rules: RAID
   degraded (critical: missing/failed member or inactive array; also makes the device's disk
