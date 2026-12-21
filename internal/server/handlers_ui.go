@@ -370,8 +370,10 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 		data["AllAreas"] = s.visibleAreas(ctx)
 	}
 
+	var bootTime time.Time
 	if sys, ok := decodeSnap[protocol.SystemInfo](snaps, protocol.CollectSystem); ok {
 		data["Sys"] = sys
+		bootTime = sys.OS.BootTime
 		if info, known := s.eol.Lookup(sys.OS); known {
 			data["EOL"] = info
 		}
@@ -391,7 +393,7 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 			sort.SliceStable(disks, func(i, j int) bool { return disks[i].System && !disks[j].System })
 			data["Smart"] = smart
 			data["Disks"] = disks
-			data["RAID"] = raidViews(smart.Arrays)
+			data["RAID"] = raidViews(smart.Arrays, bootTime)
 			data["FormerDisks"] = s.formerDisks(ctx, d.ID, smart.Disks)
 		}
 	case "updates":

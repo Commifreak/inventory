@@ -87,6 +87,10 @@ type RAIDView struct {
 	protocol.RAIDArray
 	Issue   *diskIssue
 	Members []RAIDMemberView
+	// MismatchReset is the boot time when no check finished since then: md
+	// resets mismatch_cnt when the array is assembled, so the count is no
+	// result of the last check.
+	MismatchReset time.Time
 }
 
 // RAIDMemberView is a member device with a note on read errors and bad
@@ -96,10 +100,13 @@ type RAIDMemberView struct {
 	Note string
 }
 
-func raidViews(arrays []protocol.RAIDArray) []RAIDView {
+func raidViews(arrays []protocol.RAIDArray, bootTime time.Time) []RAIDView {
 	var out []RAIDView
 	for _, a := range arrays {
 		v := RAIDView{RAIDArray: a, Issue: raidIssue(a)}
+		if mismatchReset(a, bootTime) {
+			v.MismatchReset = bootTime
+		}
 		for _, m := range a.Members {
 			var notes []string
 			if m.Errors != nil && *m.Errors > 0 {
@@ -113,6 +120,19 @@ func raidViews(arrays []protocol.RAIDArray) []RAIDView {
 		out = append(out, v)
 	}
 	return out
+}
+
+// mismatchReset reports whether the array's mismatch count was reset at boot
+// and no check finished since (neither md's last_sync_action nor the journal
+// knows one). Unknown boot time or a running sync: false.
+func mismatchReset(a protocol.RAIDArray, bootTime time.Time) bool {
+	if bootTime.IsZero() || !a.Redundant() || (a.SyncAction != "" && a.SyncAction != "idle") {
+		return false
+	}
+	if a.LastSyncAction == "check" || a.LastSyncAction == "repair" {
+		return false
+	}
+	return a.LastCheck.IsZero() || a.LastCheck.Before(bootTime)
 }
 
 // DiskStatus classifies a disk by the problems it reports.
