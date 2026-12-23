@@ -184,8 +184,10 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
 
 - Push to `main` → `ghcr.io/commifreak/inventory:edge`, agent version from `scripts/version.sh`:
   newest tag with patch+1 plus `-edge.<timestamp>` (e.g. `0.2.1-edge…` after `v0.2.0`), so edge
-  sorts above the last release and below every following one. No version file to bump.
-- Tag `vX.Y.Z` → `:X.Y.Z`, `:X.Y`, `:latest`. Tags also build
+  sorts above the last release and below every following one. No version file to bump. Changes only
+  to `docs/` and the Markdown files in the root build no image.
+- Tag `vX.Y.Z` → `:X.Y.Z`, `:X.Y`, `:latest`, and `:edge` if `main` holds nothing newer (apart from
+  documentation): edge users then run the release until the next change. Tags also build
   `ghcr.io/commifreak/inventory-ha-agent:X.Y.Z` and set the version in the add-on repo
   (secret `ADDON_REPO_TOKEN`); the CI builds the add-on image (without push) on every push.
   The Home Assistant add-on only follows these stable releases. Its `CHANGELOG.md` entry is
@@ -196,7 +198,7 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   committed file is empty): PR titles per release that change more than docs/tests/CI/scripts.
   Every user sees them once as "What's new" (`users.changelog_seen_at`) and on `/changelog`.
 - Claude sessions cannot push tags (git proxy rejects them with 403): the maintainer creates
-  releases in the GitHub UI (tag `vX.Y.Z` on `main`). Released: up to `v1.4.1`. If the add-on job fails with
+  releases in the GitHub UI (tag `vX.Y.Z` on `main`; `git tag` lists them, no note needed here). If the add-on job fails with
   "Bad credentials", the `ADDON_REPO_TOKEN` secret expired: the maintainer renews it, then re-run
   the failed job.
 
