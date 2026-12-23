@@ -45,12 +45,13 @@ func newWebUI(s *Server) (*webUI, error) {
 			}
 			return float64(a) / float64(b) * 100
 		},
-		"deref":  deref,
-		"derefB": func(b *bool) bool { return b != nil && *b },
-		"isSet":  func(b *bool) bool { return b != nil },
-		"join":   strings.Join,
-		"lower":  strings.ToLower,
-		"upper":  strings.ToUpper,
+		"deref":         deref,
+		"derefB":        func(b *bool) bool { return b != nil && *b },
+		"updateBlocked": updateBlocked,
+		"isSet":         func(b *bool) bool { return b != nil },
+		"join":          strings.Join,
+		"lower":         strings.ToLower,
+		"upper":         strings.ToUpper,
 		"title": func(s string) string {
 			if s == "" {
 				return s
@@ -555,13 +556,7 @@ func (s *Server) deviceRow(d store.Device, snaps map[string]*store.Snapshot, ale
 		if d.Managed == "home-assistant" {
 			row.AgentLatest = addonSelfUpdate(*up)
 		}
-		latest := map[string]protocol.UpdateHistoryEntry{}
-		for _, h := range up.History {
-			if cur, ok := latest[h.Title]; !ok || h.Date.After(cur.Date) {
-				latest[h.Title] = h
-			}
-		}
-		for _, h := range latest {
+		for _, h := range latestUpdateResults(up.History) {
 			if (h.Result == "Failed" || h.Result == "Aborted") && now.Sub(h.Date) < 30*24*time.Hour {
 				row.FailedUpdates++
 			}
