@@ -90,7 +90,7 @@ var RuleCatalog = []RuleDef{
 	{ID: "disk_space", Group: "Disks", Title: "Low disk space", Description: "Free space on a local volume below the threshold.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"percent", "Free below", "%", 10}}},
 
-	{ID: "updates_failed", Group: "Updates", Title: "Update installation failed", Description: "An update failed within the given time and has not been installed successfully since.",
+	{ID: "updates_failed", Group: "Updates", Title: "Update installation failed", Description: "An update failed within the given time and has not been installed successfully since. Attempts Windows put off because another installation was running or a restart was pending (0x80240016) do not count.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Within", "days", 7}}},
 	{ID: "updates_pending", Group: "Updates", Title: "Updates pending too long", Description: "Updates are available for longer than the given time.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Pending for", "days", 14}}},
@@ -607,12 +607,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		if rc, on := rule("updates_failed"); on {
 			ev.ok("updates_failed")
 			cut := now.Add(-time.Duration(p(rc, "days") * 24 * float64(time.Hour)))
-			latest := map[string]protocol.UpdateHistoryEntry{}
-			for _, h := range up.History {
-				if cur, ok := latest[h.Title]; !ok || h.Date.After(cur.Date) {
-					latest[h.Title] = h
-				}
-			}
+			latest := latestUpdateResults(up.History)
 			var failed []string
 			list := &alertList{Tab: "updates"}
 			for _, t := range slices.Sorted(maps.Keys(latest)) {
@@ -706,6 +701,29 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 // retryNote is appended to an open "agent update failed" alert while the
 // server offers the update again.
 const retryNote = " – retrying."
+
+// updateBlocked reports an update attempt Windows did not even start because
+// another installation was running or a restart was pending
+// (WU_E_INSTALL_NOT_ALLOWED). It says nothing about the update: Windows
+// usually tries again within minutes – typical when it installs many drivers
+// after setup. An update that stays pending is found by "updates_pending".
+func updateBlocked(h protocol.UpdateHistoryEntry) bool {
+	return strings.EqualFold(h.HResult, "0x80240016") && h.Result != "Succeeded"
+}
+
+// latestUpdateResults returns the last real attempt per update title.
+func latestUpdateResults(history []protocol.UpdateHistoryEntry) map[string]protocol.UpdateHistoryEntry {
+	latest := map[string]protocol.UpdateHistoryEntry{}
+	for _, h := range history {
+		if updateBlocked(h) {
+			continue
+		}
+		if cur, ok := latest[h.Title]; !ok || h.Date.After(cur.Date) {
+			latest[h.Title] = h
+		}
+	}
+	return latest
+}
 
 // evalPolicies reports settings that are monitored or enforced and not at
 // their target value. Settings whose state is not known (old agent, nobody

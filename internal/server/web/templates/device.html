@@ -446,8 +446,8 @@
   <h2>History</h2>
   <div class="tablewrap"><table class="compact">
     <thead><tr><th>Date</th><th>Update</th><th>Result</th></tr></thead>
-    <tbody>{{range .History}}<tr class="{{if or (eq .Result "Failed") (eq .Result "Aborted")}}rowwarn{{end}}"><td class="nowrap">{{fmtTime .Date}}</td><td>{{.Title}}{{if .Operation}} <span class="sub">{{.Operation}}</span>{{end}}{{if .Message}}<div class="sub">{{.Message}}</div>{{end}}</td>
-      <td>{{if eq .Result "Succeeded"}}<span class="badge st-ok">{{.Result}}</span>{{else if or (eq .Result "Failed") (eq .Result "Aborted")}}<span class="badge st-critical">{{.Result}}</span>{{else}}<span class="badge">{{.Result}}</span>{{end}} <span class="mono small">{{.HResult}}</span></td></tr>{{end}}</tbody>
+    <tbody>{{range .History}}{{$blocked := updateBlocked .}}<tr class="{{if and (not $blocked) (or (eq .Result "Failed") (eq .Result "Aborted"))}}rowwarn{{end}}"><td class="nowrap">{{fmtTime .Date}}</td><td>{{.Title}}{{if .Operation}} <span class="sub">{{.Operation}}</span>{{end}}{{if .Message}}<div class="sub">{{.Message}}</div>{{end}}{{if $blocked}}<div class="sub">Not started: another installation was running or a restart was pending. Windows usually tries again.</div>{{end}}</td>
+      <td>{{if $blocked}}<span class="badge">Postponed</span>{{else if eq .Result "Succeeded"}}<span class="badge st-ok">{{.Result}}</span>{{else if or (eq .Result "Failed") (eq .Result "Aborted")}}<span class="badge st-critical">{{.Result}}</span>{{else}}<span class="badge">{{.Result}}</span>{{end}} <span class="mono small">{{.HResult}}</span></td></tr>{{end}}</tbody>
   </table></div>
 </section>{{end}}
 {{end}}
