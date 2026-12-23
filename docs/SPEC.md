@@ -212,6 +212,7 @@ software 12 h, autostart 12 h, events 4 h.
   "Previously seen disks": disks of the SMART history (per serial, kept for the retention period;
   history rows also store model, connection and capacity since migration 0016) missing from the
   latest report – unplugged USB drives, replaced or failed disks – with first/last seen; no alert.
+  HDD/SSD comes from the rotation rate; an ATA disk that reports none but a spin-up time (attribute 3) is an HDD.
 - **Software RAID (Linux md):** per array level, size, state, members with their state
   (faulty, spare, …), running check/resync/rebuild with progress, `mismatch_cnt` (sysfs) and
   the last completed check (scrub) from the journal (120 days, all boots if the journal is

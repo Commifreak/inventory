@@ -98,3 +98,24 @@ func TestSmartctlMessageProblems(t *testing.T) {
 		t.Errorf("problems: %v", problems)
 	}
 }
+
+// A disk without rotation rate (old WD Green) is an HDD when it reports a
+// spin-up time; a reported rate always decides.
+func TestSmartctlSpinUpHDD(t *testing.T) {
+	disk := func(rate, spinUp string) string {
+		d, err := ParseSmartctl([]byte(`{"device":{"name":"/dev/sdb","protocol":"ATA"},"model_name":"WDC WD10EARS-22Y5B1",` + rate + `"ata_smart_attributes":{"table":[
+			{"id":3,"name":"Spin_Up_Time","value":135,"worst":133,"thresh":21,"raw":{"value":` + spinUp + `,"string":"` + spinUp + `"}},
+			{"id":192,"name":"Power-Off_Retract_Count","value":199,"worst":199,"thresh":0,"raw":{"value":1413,"string":"1413"}}]}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.MediaType
+	}
+	for _, c := range []struct{ rate, spinUp, want string }{
+		{"", "6250", "HDD"}, {"", "0", ""}, {`"rotation_rate":0,`, "6250", "SSD"}, {`"rotation_rate":7200,`, "0", "HDD"},
+	} {
+		if got := disk(c.rate, c.spinUp); got != c.want {
+			t.Errorf("%q, spin-up %s: %q, want %q", c.rate, c.spinUp, got, c.want)
+		}
+	}
+}

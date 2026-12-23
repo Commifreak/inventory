@@ -383,6 +383,12 @@ func parseSmartctl(out []byte) (protocol.Disk, []string, error) {
 			d.Attributes = append(d.Attributes, attr)
 			v := raw
 			switch at.ID {
+			case 3: // Spin_Up_Time
+				// Old HDDs do not report their rotation rate (WD Green);
+				// SSDs lack this attribute or report 0.
+				if d.MediaType == "" && v > 0 {
+					d.MediaType = "HDD"
+				}
 			case 5:
 				d.Reallocated = &v
 			case 197:
