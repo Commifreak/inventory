@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,19 +21,39 @@ import (
 // software_installed)
 // pick up. The first report only records the baseline.
 
-func (s *Server) addChangeEvents(ctx context.Context, tx *sql.Tx, deviceID, seenKind, eventKind string, items []string, describe func(string) string, at, now time.Time) error {
+func (s *Server) addChangeEvents(ctx context.Context, tx *sql.Tx, deviceID, seenKind, eventKind string, items []string, describe func(string) (string, store.EventInfo), at, now time.Time) error {
 	added, err := s.store.MarkSeen(ctx, tx, deviceID, seenKind, items, now)
 	if err != nil {
 		return err
 	}
 	for _, it := range added {
 		sum := sha256.Sum256([]byte(it))
+		msg, info := describe(it)
 		if _, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: deviceID, Key: eventKind + "|" + hex.EncodeToString(sum[:16]), Kind: eventKind,
-			Time: at, Source: "inventory", Message: truncate(describe(it), 4000), ReceivedAt: now}); err != nil {
+			Time: at, Source: "inventory", Message: truncate(msg, 4000), Info: clipInfo(info), ReceivedAt: now}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// scopeUser is the account of a "user:NAME" scope ("" = the whole machine).
+func scopeUser(scope string) string {
+	u, ok := strings.CutPrefix(scope, "user:")
+	if !ok {
+		return ""
+	}
+	return u
+}
+
+// clipInfo limits what agents can store in an event's parts.
+func clipInfo(i store.EventInfo) *store.EventInfo {
+	i.Name, i.User, i.Code = truncate(i.Name, 500), truncate(i.User, 200), truncate(i.Code, 2000)
+	i.Details = slices.DeleteFunc(i.Details, func(d string) bool { return d == "" })
+	for k := range i.Details {
+		i.Details[k] = truncate(i.Details[k], 500)
+	}
+	return &i
 }
 
 // systemChanges handles local administrators, Defender exclusions and
@@ -41,7 +62,9 @@ func (s *Server) systemChanges(ctx context.Context, tx *sql.Tx, deviceID string,
 	// An empty list means the query failed - never a baseline.
 	if len(v.Users.Admins) > 0 {
 		if err := s.addChangeEvents(ctx, tx, deviceID, "admin", protocol.EventAdminAdded, v.Users.Admins,
-			func(a string) string { return "New local administrator: " + a }, at, now); err != nil {
+			func(a string) (string, store.EventInfo) {
+				return "New local administrator: " + a, store.EventInfo{Name: a}
+			}, at, now); err != nil {
 			return err
 		}
 	}
@@ -51,7 +74,9 @@ func (s *Server) systemChanges(ctx context.Context, tx *sql.Tx, deviceID string,
 	}
 	if df.Exclusions != nil { // nil: not readable / old agent
 		if err := s.addChangeEvents(ctx, tx, deviceID, "defender_exclusion", protocol.EventDefenderExclusion, df.Exclusions,
-			func(e string) string { return "New Microsoft Defender exclusion: " + e }, at, now); err != nil {
+			func(e string) (string, store.EventInfo) {
+				return "New Microsoft Defender exclusion: " + e, store.EventInfo{Name: e}
+			}, at, now); err != nil {
 			return err
 		}
 	}
@@ -76,7 +101,8 @@ func (s *Server) malwareEvents(ctx context.Context, tx *sql.Tx, deviceID string,
 			msg += ": " + strings.Join(det.Resources, ", ")
 		}
 		ok, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: deviceID, Key: truncate("malware|"+det.ID, 200), Kind: protocol.EventMalware,
-			Time: t, Source: "Microsoft Defender", Message: truncate(msg, 4000), ReceivedAt: now})
+			Time: t, Source: "Microsoft Defender", Message: truncate(msg, 4000), ReceivedAt: now,
+			Info: clipInfo(store.EventInfo{Name: det.Threat, Details: []string{det.Severity, det.Status}, Code: threatPaths(det.Resources)})})
 		if err != nil {
 			return added, err
 		}
@@ -99,7 +125,7 @@ func (s *Server) autostartChanges(ctx context.Context, tx *sql.Tx, deviceID stri
 		keys = append(keys, k)
 		byKey[k] = it
 	}
-	return s.addChangeEvents(ctx, tx, deviceID, "autostart", protocol.EventAutostartAdded, keys, func(k string) string {
+	return s.addChangeEvents(ctx, tx, deviceID, "autostart", protocol.EventAutostartAdded, keys, func(k string) (string, store.EventInfo) {
 		it := byKey[k]
 		msg := fmt.Sprintf("New autostart entry: %s (%s", it.Name, it.Location)
 		if it.Scope != "" && it.Scope != "machine" {
@@ -109,7 +135,7 @@ func (s *Server) autostartChanges(ctx context.Context, tx *sql.Tx, deviceID stri
 		if it.Command != "" {
 			msg += " – " + it.Command
 		}
-		return msg
+		return msg, store.EventInfo{Name: it.Name, Details: []string{it.Location}, User: scopeUser(it.Scope), Code: it.Command}
 	}, at, now)
 }
 
@@ -168,18 +194,20 @@ func (s *Server) softwareInstalled(ctx context.Context, tx *sql.Tx, d *store.Dev
 	if len(keys) == 0 { // an empty inventory is never a baseline
 		return nil
 	}
-	return s.addChangeEvents(ctx, tx, d.ID, "software", protocol.EventSoftwareInstalled, keys, func(k string) string {
+	return s.addChangeEvents(ctx, tx, d.ID, "software", protocol.EventSoftwareInstalled, keys, func(k string) (string, store.EventInfo) {
 		it := byKey[k]
-		msg := "New software: " + it.Name
+		info := store.EventInfo{Name: it.Name, User: scopeUser(it.Scope)}
 		if it.Version != "" && !strings.Contains(it.Name, it.Version) {
-			msg += " " + it.Version
+			info.Name += " " + it.Version
 		}
+		msg := "New software: " + info.Name
 		if it.Publisher != "" && it.Source == "registry" {
 			msg += " (" + it.Publisher + ")"
+			info.Details = []string{it.Publisher}
 		}
 		if it.Scope != "" && it.Scope != "machine" {
 			msg += ", " + it.Scope
 		}
-		return msg
+		return msg, info
 	}, at, now)
 }

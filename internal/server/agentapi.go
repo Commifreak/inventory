@@ -467,20 +467,27 @@ func sanitizeDiagnostics(d protocol.AgentDiagnostics) protocol.AgentDiagnostics 
 // was known (same hardware in the token's area).
 func (s *Server) enrollEvent(ctx context.Context, deviceID string, reenrolled bool, id protocol.Identity, agentVersion, tokenName, ip string, signedIn []string) {
 	now := time.Now()
-	msg := fmt.Sprintf("New device enrolled: %s (%s/%s, agent %s) with token %q from %s", id.Hostname, id.OS, id.Arch, agentVersion, tokenName, ip)
+	platform := fmt.Sprintf("%s/%s, agent %s", id.OS, id.Arch, agentVersion)
+	origin := fmt.Sprintf("token %q from %s", tokenName, ip)
+	msg, info := "New device enrolled: ", store.EventInfo{Name: id.Hostname}
 	if reenrolled {
-		msg = fmt.Sprintf("Device re-enrolled (agent installed again): %s (%s/%s, agent %s) with token %q from %s", id.Hostname, id.OS, id.Arch, agentVersion, tokenName, ip)
+		msg, info.Details = "Device re-enrolled (agent installed again): ", []string{"agent installed again"}
 	}
+	msg += id.Hostname + " (" + platform + ") with " + origin
+	info.Details = append(info.Details, platform, origin)
 	switch {
 	case signedIn == nil: // older agent or unknown
 	case len(signedIn) == 0:
 		msg += " – no user signed in"
+		info.Details = append(info.Details, "no user signed in")
 	default:
 		users := make([]string, 0, len(signedIn))
 		for _, u := range signedIn[:min(len(signedIn), 20)] {
 			users = append(users, truncate(u, 200))
 		}
-		msg += " – signed in: " + strings.Join(users, ", ")
+		who := "signed in: " + strings.Join(users, ", ")
+		msg += " – " + who
+		info.Details = append(info.Details, who)
 	}
 	tx, err := s.store.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -488,7 +495,7 @@ func (s *Server) enrollEvent(ctx context.Context, deviceID string, reenrolled bo
 	}
 	defer tx.Rollback()
 	if _, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: deviceID, Key: fmt.Sprintf("enroll|%d", now.UnixNano()), Kind: protocol.EventDeviceEnrolled,
-		Time: now, Source: "inventory", Message: truncate(msg, 4000), ReceivedAt: now}); err != nil {
+		Time: now, Source: "inventory", Message: truncate(msg, 4000), Info: clipInfo(info), ReceivedAt: now}); err != nil {
 		s.log.Error("enrollment event", "device", deviceID, "err", err)
 		return
 	}

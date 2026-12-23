@@ -323,7 +323,7 @@ administrators/autostart entries/Defender exclusions/software) get no reminders 
 past and the alert closes when they leave the rule's time window; events received after the last
 notification are mailed as "New events" with only the new entries. Mails and Telegram show the entries of
 event alerts and failed updates as a list (`alertlist.go`: name, details, path/command; mails up to 10
-entries, then "+N more" with a link to the device's tab; equal driver crashes once with their count),
+entries, then "+N more" with a link to the device's tab; the parts are stored with the event, `events.info`; equal driver crashes once with their count),
 the weekly summary only their number. Stored messages, web UI and webhooks keep the one-line text.
 Resolved alerts say why they closed (event rules: nothing new in the time window; others "Was: …")
 and how long they were open. SSD wear only grows and cannot

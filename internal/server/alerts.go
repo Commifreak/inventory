@@ -770,9 +770,11 @@ func (s *Server) policyEvents(ctx context.Context, d *store.Device, prev *store.
 		if !ok {
 			continue
 		}
-		msg := fmt.Sprintf("Policy re-applied: %s – it had been changed back (or a new user signed in); the agent set it to %s again.", ps.Label, ps.SetWord)
+		why := fmt.Sprintf("it had been changed back (or a new user signed in); the agent set it to %s again.", ps.SetWord)
+		msg := "Policy re-applied: " + ps.Label + " – " + why
 		if _, err := s.store.AddEvent(ctx, tx, store.Event{DeviceID: d.ID, Key: fmt.Sprintf("policy|%s|%d", st.Name, st.ChangedAt.Unix()), Kind: protocol.EventPolicyReapplied,
-			Time: st.ChangedAt, Source: "inventory", Message: truncate(msg, 4000), ReceivedAt: now}); err != nil {
+			Time: st.ChangedAt, Source: "inventory", Message: truncate(msg, 4000), ReceivedAt: now,
+			Info: clipInfo(store.EventInfo{Name: ps.Label, Details: []string{why}})}); err != nil {
 			s.log.Error("policy event", "device", d.ID, "err", err)
 			return false
 		}
