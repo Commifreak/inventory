@@ -2,7 +2,9 @@ name: Image
 
 # main -> ghcr.io/<owner>/inventory:edge   (agent version <last tag, patch+1>-edge.<timestamp>,
 #         e.g. 0.2.1-edge.202611181200 after v0.2.0; see scripts/version.sh)
+#         not for changes to the documentation only
 # tag vX.Y.Z -> :X.Y.Z, :X.Y, :latest      (agent version X.Y.Z)
+#         and :edge while main holds nothing newer: the release then is the edge
 # tag vX.Y.Z also builds the Home Assistant add-on image
 #   ghcr.io/<owner>/inventory-ha-agent:X.Y.Z and sets the version in the add-on
 #   repository (secret ADDON_REPO_TOKEN: contents write on inventory-ha-addon).
@@ -10,6 +12,8 @@ on:
   push:
     branches: [main]
     tags: ['v*.*.*']
+    # Not evaluated for tags. Same list as in "point edge at the release".
+    paths-ignore: ['docs/**', '*.md']
   workflow_dispatch:
 
 permissions:
@@ -74,6 +78,18 @@ jobs:
             release_signing_key=RELEASE_SIGNING_KEY
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: point edge at the release
+        # Users of :edge get the release itself (same digest as :latest) until
+        # the next change on main builds a new edge version.
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/inventory"
+          git fetch -q origin main
+          if git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':(exclude)docs' ':(exclude,glob)*.md'; then
+            docker buildx imagetools create -t "$image:edge" "$image:${GITHUB_REF_NAME#v}"
+          else
+            echo "main holds newer changes: edge stays as it is"
+          fi
 
   ha-addon:
     if: startsWith(github.ref, 'refs/tags/v')

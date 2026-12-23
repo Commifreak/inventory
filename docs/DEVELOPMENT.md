@@ -58,6 +58,9 @@ them with Playwright. Extend the demo data when a new feature should appear in a
   `0.2.1-edge.202611181200` after `v0.2.0`: above the last release, below every
   following one, so agents update correctly when a server switches between
   `:edge` and `:latest`.
+  Changes only to `docs/` and the Markdown files in the root build no image.
+- A release tag also moves `:edge` to the release image if `main` holds nothing newer, so edge
+  shows the plain version (`0.2.1`) until the next change.
 - A tag `vX.Y.Z` builds `:X.Y.Z`, `:X.Y` and `:latest`. Nothing has to be changed afterwards.
 - Changes are merged as squash-merged pull requests; the PR titles form the GitHub release
   notes ("Generate release notes") and, for changes to the agent or the add-on image, the
