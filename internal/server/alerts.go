@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -170,6 +171,7 @@ type finding struct {
 	Message  string
 	event    *eventSpec // set for findings of event rules
 	level    *levelSpec // set for step-notified findings
+	list     *alertList // the entries behind the message, for mails and Telegram
 }
 
 // levelSpec describes a finding of a value that only grows and cannot be
@@ -195,12 +197,11 @@ func counterLevel(cur int64) *levelSpec {
 // alert closes when they leave the rule's time window – but events received
 // after the last notification are mailed.
 type eventSpec struct {
-	kind, label string
-	since       time.Time // start of the rule's time window
-	external    bool      // include events on external disks
-	details     bool      // list the event messages
-	total       int       // events within the window
-	hours       float64
+	eventRule
+	since    time.Time // start of the rule's time window
+	external bool      // include events on external disks
+	total    int       // events within the window
+	hours    float64
 }
 
 // alertChanges are the alerts of a device to notify about.
@@ -214,6 +215,8 @@ type alertChanges struct {
 	// levels holds the current value of step-notified alerts (by alert ID),
 	// stored once they are notified.
 	levels map[int64]float64
+	// lists holds the structured form of messages (by alert ID).
+	lists map[int64]*alertList
 }
 
 func (c alertChanges) empty() bool {
@@ -611,18 +614,22 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 				}
 			}
 			var failed []string
-			for t, h := range latest {
+			list := &alertList{Tab: "updates"}
+			for _, t := range slices.Sorted(maps.Keys(latest)) {
+				h := latest[t]
 				if (h.Result == "Failed" || h.Result == "Aborted") && h.Date.After(cut) {
 					s := t
 					if h.HResult != "" {
 						s += " (" + h.HResult + ")"
 					}
 					failed = append(failed, s)
+					list.Items = append(list.Items, alertItem{Name: t, Info: h.HResult})
 				}
 			}
-			sort.Strings(failed)
 			if len(failed) > 0 {
 				ev.add(rc, "updates_failed", "", "%d update(s) failed: %s", len(failed), strings.Join(failed, "; "))
+				list.Lead = failedUpdates(len(failed))
+				ev.findings[len(ev.findings)-1].list = list
 			}
 		}
 		pendingSince, _ := s.store.SetFlag(ctx, d.ID, "updates_pending", up.PendingCount > 0, now)
@@ -656,23 +663,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 	}
 
 	// --- events ---
-	for _, it := range []struct {
-		rule, kind, label string
-		details           bool // list the event messages
-	}{
-		{"bluescreen", protocol.EventBluescreen, "bluescreen(s)", false},
-		{"disk_errors", protocol.EventDiskError, "disk error event(s)", false},
-		{"gpu_errors", protocol.EventGPUError, "graphics driver crash(es)", true},
-		{"oom", protocol.EventOOM, "out-of-memory kill(s)", false},
-		{"undervoltage", protocol.EventUndervoltage, "undervoltage event(s)", false},
-		{"malware_detected", protocol.EventMalware, "malware detection(s)", true},
-		{"admin_added", protocol.EventAdminAdded, "new local administrator(s)", true},
-		{"autostart_added", protocol.EventAutostartAdded, "new autostart entry/entries", true},
-		{"defender_exclusion_added", protocol.EventDefenderExclusion, "new Defender exclusion(s)", true},
-		{"software_installed", protocol.EventSoftwareInstalled, "newly installed program(s)", true},
-		{"device_enrolled", protocol.EventDeviceEnrolled, "enrollment(s)", true},
-		{"policy_reapplied", protocol.EventPolicyReapplied, "re-applied setting(s)", true},
-	} {
+	for _, it := range eventRules {
 		rc, on := rule(it.rule)
 		if !on {
 			continue
@@ -691,15 +682,20 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		switch {
 		case float64(n) >= min:
 			msg := fmt.Sprintf("%d %s in the last %.0f hours.", n, it.label, hours)
+			var evs []store.Event
 			if it.details {
-				msg += eventDetails(ctx, s.store, d.ID, it.kind, since, rc.IncludeExternal)
+				evs = eventsOfKind(ctx, s.store, d.ID, it.kind, since, rc.IncludeExternal)
+				msg += joinEventMessages(evs)
 			}
+			list := it.eventList(n, evs, hours, d.Hostname)
 			if it.rule == "undervoltage" && sysOK && sys.PiPower != nil && sys.PiPower.UndervoltageNow {
 				msg += " Undervoltage is present right now."
+				list.Lead += ". Undervoltage is present right now"
 			}
 			ev.add(rc, it.rule, "", "%s", msg)
-			ev.findings[len(ev.findings)-1].event = &eventSpec{kind: it.kind, label: it.label, since: since,
-				external: rc.IncludeExternal, details: it.details, total: n, hours: hours}
+			f := &ev.findings[len(ev.findings)-1]
+			f.list = list
+			f.event = &eventSpec{eventRule: it, since: since, external: rc.IncludeExternal, total: n, hours: hours}
 		case it.rule == "undervoltage" && sysOK && sys.PiPower != nil && sys.PiPower.UndervoltageNow:
 			ev.add(rc, it.rule, "", "Undervoltage is present right now (%s). Check the power supply and cable.", sys.PiPower.Source)
 		}
@@ -1170,7 +1166,7 @@ func (s *Server) reconcile(ctx context.Context, d *store.Device, ev *evaluation,
 	if err != nil {
 		return
 	}
-	ch.levels = map[int64]float64{}
+	ch.levels, ch.lists = map[int64]float64{}, map[int64]*alertList{}
 	cur := map[string]finding{}
 	for _, f := range ev.findings {
 		cur[f.key()] = f
@@ -1185,6 +1181,7 @@ func (s *Server) reconcile(ctx context.Context, d *store.Device, ev *evaluation,
 				_ = s.store.TouchAlert(ctx, a.ID, f.Severity, f.Message, now)
 			}
 			a.Severity, a.Message = f.Severity, f.Message
+			ch.lists[a.ID] = f.list
 			if f.level != nil {
 				ch.levels[a.ID] = f.level.value
 			}
@@ -1205,8 +1202,8 @@ func (s *Server) reconcile(ctx context.Context, d *store.Device, ev *evaluation,
 				}
 			case f.event != nil:
 				// Event alerts get no reminders, only their new events.
-				if msg := s.newEventsMessage(ctx, d.ID, f.event, a.LastNotifiedAt); msg != "" {
-					a.Message = msg
+				if msg, list := s.newEventsMessage(ctx, d, f.event, a.LastNotifiedAt); msg != "" {
+					a.Message, ch.lists[a.ID] = msg, list
 					ch.updated = append(ch.updated, a)
 				}
 			case as.RenotifyHours > 0 && now.Sub(a.LastNotifiedAt) > time.Duration(as.RenotifyHours)*time.Hour && as.reminds(a.Severity):
@@ -1219,6 +1216,7 @@ func (s *Server) reconcile(ctx context.Context, d *store.Device, ev *evaluation,
 			s.log.Warn("insert alert", "err", err)
 			continue
 		}
+		ch.lists[a.ID] = f.list
 		if f.level != nil {
 			ch.levels[a.ID] = f.level.value
 		}
@@ -1234,6 +1232,8 @@ func (s *Server) reconcile(ctx context.Context, d *store.Device, ev *evaluation,
 		_ = s.store.ResolveAlert(ctx, a.ID, now)
 		a.ResolvedAt = now
 		if !a.LastNotifiedAt.IsZero() {
+			rc := as.Rules[a.Rule]
+			ch.lists[a.ID] = &alertList{Lead: resolvedText(a, rc, !rc.Enabled || slices.Contains(d.DisabledRules, a.Rule))}
 			ch.resolved = append(ch.resolved, a)
 		}
 	}
@@ -1242,20 +1242,16 @@ func (s *Server) reconcile(ctx context.Context, d *store.Device, ev *evaluation,
 
 // newEventsMessage describes the events of an open event alert that were
 // received after its last notification ("" = none).
-func (s *Server) newEventsMessage(ctx context.Context, deviceID string, e *eventSpec, notified time.Time) string {
-	evs, err := s.store.EventsReceivedAfter(ctx, deviceID, e.kind, e.since, notified, e.external)
+func (s *Server) newEventsMessage(ctx context.Context, d *store.Device, e *eventSpec, notified time.Time) (string, *alertList) {
+	evs, err := s.store.EventsReceivedAfter(ctx, d.ID, e.kind, e.since, notified, e.external)
 	if err != nil || len(evs) == 0 {
-		return ""
+		return "", nil
 	}
 	msg := fmt.Sprintf("Since the last notification: %d %s.", len(evs), e.label)
 	if e.details {
-		msgs := make([]string, len(evs))
-		for i, ev := range evs {
-			msgs[i] = ev.Message
-		}
-		msg += joinEventMessages(msgs)
+		msg += joinEventMessages(evs)
 	}
-	return msg + fmt.Sprintf(" %d in the last %.0f hours in total.", e.total, e.hours)
+	return msg + fmt.Sprintf(" %d in the last %.0f hours in total.", e.total, e.hours), e.newEventList(evs, e.total, e.hours, d.Hostname)
 }
 
 func (s *Server) notifyDevice(ctx context.Context, d *store.Device, as AlertSettings, ch alertChanges, now time.Time) {
@@ -1305,7 +1301,7 @@ func (s *Server) notifyMail(ctx context.Context, d *store.Device, as AlertSettin
 		key := strings.Join(to, ",")
 		b := batches[key]
 		if b == nil {
-			b = &batch{to: to}
+			b = &batch{to: to, alertChanges: alertChanges{lists: ch.lists}}
 			batches[key] = b
 		}
 		switch kind {
@@ -1464,11 +1460,14 @@ func (s *Server) alertMail(ctx context.Context, d *store.Device, ch alertChanges
 		for _, a := range list {
 			ma := mailAlert{Title: title(a), Message: a.Message, Severity: a.Severity, Since: "since " + a.OpenedAt.Format("2006-01-02 15:04")}
 			if resolvedList {
-				ma.Severity = "resolved"
-				ma.Since = "open since " + a.OpenedAt.Format("2006-01-02 15:04")
+				ma.Severity, ma.Message = "resolved", "Was: "+a.Message
+				ma.Since = openPeriod(a.OpenedAt, a.ResolvedAt)
+			}
+			if l := ch.lists[a.ID]; l != nil {
+				ma.setList(l, md.URL)
 			}
 			ms.Alerts = append(ms.Alerts, ma)
-			fmt.Fprintf(&b, "* [%s] %s\n  %s\n  %s\n", strings.ToUpper(ma.Severity), ma.Title, ma.Message, ma.Since)
+			b.WriteString(ma.text())
 		}
 		b.WriteString("\n")
 		md.Sections = append(md.Sections, ms)
@@ -1518,26 +1517,24 @@ func humanBytes(b uint64) string {
 	return fmt.Sprintf("%.1f %ciB", float64(b)/float64(div), "KMGTPE"[exp])
 }
 
-// eventDetails lists up to three event messages of a kind since t.
-func eventDetails(ctx context.Context, st *store.Store, deviceID, kind string, since time.Time, includeExternal bool) string {
+// eventsOfKind returns the device's events of a kind since t, newest first.
+func eventsOfKind(ctx context.Context, st *store.Store, deviceID, kind string, since time.Time, includeExternal bool) []store.Event {
 	evs, err := st.Events(ctx, deviceID, since, 500)
 	if err != nil {
-		return ""
+		return nil
 	}
-	var msgs []string
-	for _, e := range evs {
-		if e.Kind == kind && (includeExternal || !e.External) {
-			msgs = append(msgs, e.Message)
-		}
-	}
-	return joinEventMessages(msgs)
+	return slices.DeleteFunc(evs, func(e store.Event) bool { return e.Kind != kind || (e.External && !includeExternal) })
 }
 
 // joinEventMessages lists up to three event messages.
-func joinEventMessages(msgs []string) string {
+func joinEventMessages(evs []store.Event) string {
 	more := 0
-	if len(msgs) > 3 {
-		msgs, more = msgs[:3], len(msgs)-3
+	if len(evs) > 3 {
+		evs, more = evs[:3], len(evs)-3
+	}
+	msgs := make([]string, len(evs))
+	for i, e := range evs {
+		msgs[i] = e.Message
 	}
 	out := ""
 	if len(msgs) > 0 {

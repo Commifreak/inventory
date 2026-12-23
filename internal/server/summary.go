@@ -237,8 +237,8 @@ func (s *Server) summaryMail(ctx context.Context, sm summary, areaName string, a
 				title = def.Title
 			}
 			since := "open since " + fmtTime(a.OpenedAt)
-			sec.Alerts = append(sec.Alerts, mailAlert{Title: title, Message: a.Message, Severity: a.Severity, Since: since})
-			fmt.Fprintf(&b, "  [%s] %s – %s (%s)\n", strings.ToUpper(a.Severity), title, a.Message, since)
+			sec.Alerts = append(sec.Alerts, mailAlert{Title: title, Message: shortMessage(a.Rule, a.Message), Severity: a.Severity, Since: since})
+			fmt.Fprintf(&b, "  [%s] %s – %s (%s)\n", strings.ToUpper(a.Severity), title, shortMessage(a.Rule, a.Message), since)
 		}
 		md.Sections = append(md.Sections, sec)
 		b.WriteString("\n")

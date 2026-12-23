@@ -41,14 +41,15 @@ type channelDevice struct {
 }
 
 type channelAlert struct {
-	ID       int64     `json:"id"`
-	State    string    `json:"state"` // opened, reminder, new_events, increased, resolved
-	Rule     string    `json:"rule"`
-	Title    string    `json:"title"`
-	Severity string    `json:"severity"`
-	Message  string    `json:"message"`
-	OpenedAt time.Time `json:"opened_at"`
-	Resolved time.Time `json:"resolved_at,omitzero"`
+	ID       int64      `json:"id"`
+	State    string     `json:"state"` // opened, reminder, new_events, increased, resolved
+	Rule     string     `json:"rule"`
+	Title    string     `json:"title"`
+	Severity string     `json:"severity"`
+	Message  string     `json:"message"`
+	OpenedAt time.Time  `json:"opened_at"`
+	Resolved time.Time  `json:"resolved_at,omitzero"`
+	list     *alertList // Telegram only; webhooks get the message
 }
 
 var channelClient = &http.Client{Timeout: 15 * time.Second}
@@ -103,7 +104,7 @@ func (s *Server) notifyChannels(ctx context.Context, d *store.Device, as AlertSe
 				title = def.Title
 			}
 			msg.Alerts = append(msg.Alerts, channelAlert{ID: it.a.ID, State: it.state, Rule: it.a.Rule, Title: title, Severity: it.a.Severity,
-				Message: it.a.Message, OpenedAt: it.a.OpenedAt, Resolved: it.a.ResolvedAt})
+				Message: it.a.Message, OpenedAt: it.a.OpenedAt, Resolved: it.a.ResolvedAt, list: ch.lists[it.a.ID]})
 			ids = append(ids, it.a.ID)
 		}
 		if len(msg.Alerts) == 0 {
@@ -238,16 +239,52 @@ func telegramText(msg channelMessage) string {
 			fmt.Fprintf(&b, "\n… and %d more", len(msg.Alerts)-i)
 			break
 		}
-		text := a.Message
-		if len(text) > 600 {
-			text = truncate(text, 600) + "…"
-		}
-		fmt.Fprintf(&b, "\n<b>%s: %s</b> (%s)\n%s\n", esc(stateLabels[a.State]), esc(a.Title), esc(a.Severity), esc(text))
+		fmt.Fprintf(&b, "\n<b>%s: %s</b> (%s)\n%s\n", esc(stateLabels[a.State]), esc(a.Title), esc(a.Severity), telegramAlert(a))
 	}
 	if msg.Device.URL != "" {
 		fmt.Fprintf(&b, "\n<a href=\"%s\">Open device</a>", esc(msg.Device.URL))
 	}
 	return b.String()
+}
+
+// telegramAlert is the message of an alert as HTML, its entries as a list,
+// about 600 characters at most.
+func telegramAlert(a channelAlert) string {
+	esc := html.EscapeString
+	clip := func(s string, n int) string {
+		if len(s) > n {
+			return truncate(s, n) + "…"
+		}
+		return s
+	}
+	l := a.list
+	if l == nil {
+		return esc(clip(a.Message, 600))
+	}
+	out := esc(clip(l.Lead, 600))
+	size := len(out)
+	for i, it := range l.Items {
+		name, info, code := clip(it.Name, 120), clip(it.Info, 120), clip(it.Code, 160)
+		size += len(name) + len(info) + len(code)
+		if i > 0 && size > 600 {
+			out += fmt.Sprintf("\n… and %d more", len(l.Items)-i)
+			break
+		}
+		out += "\n• <b>" + esc(name) + "</b>"
+		if info != "" {
+			out += " – " + esc(info)
+		}
+		if code != "" {
+			out += "\n<code>" + esc(code) + "</code>"
+		}
+	}
+	if l.Total != "" {
+		out += "\n" + esc(l.Total)
+	}
+	if a.State == "resolved" {
+		out += "\n" + esc(openPeriod(a.OpenedAt, a.Resolved))
+	}
+	return out
 }
 
 func allResolved(alerts []channelAlert) bool {
