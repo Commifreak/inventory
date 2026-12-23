@@ -90,7 +90,7 @@ var RuleCatalog = []RuleDef{
 	{ID: "disk_space", Group: "Disks", Title: "Low disk space", Description: "Free space on a local volume below the threshold.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"percent", "Free below", "%", 10}}},
 
-	{ID: "updates_failed", Group: "Updates", Title: "Update installation failed", Description: "An update failed within the given time and has not been installed successfully since. Attempts Windows put off because another installation was running or a restart was pending (0x80240016) do not count.",
+	{ID: "updates_failed", Group: "Updates", Title: "Update installation failed", Description: "An update failed within the given time and has not been installed successfully since. Attempts Windows put off because another installation was running or a restart was pending (0x80240016) do not count, failed downloads (0x80240034, 0x80246007) only if the update is still missing when Windows searches again 48 hours later.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Within", "days", 7}}},
 	{ID: "updates_pending", Group: "Updates", Title: "Updates pending too long", Description: "Updates are available for longer than the given time.",
 		DefaultEnabled: true, DefaultSeverity: SevWarning, Params: []ParamDef{{"days", "Pending for", "days", 14}}},
@@ -612,7 +612,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 			list := &alertList{Tab: "updates"}
 			for _, t := range slices.Sorted(maps.Keys(latest)) {
 				h := latest[t]
-				if (h.Result == "Failed" || h.Result == "Aborted") && h.Date.After(cut) {
+				if updateFailed(h, up.LastSearch) && h.Date.After(cut) {
 					s := t
 					if h.HResult != "" {
 						s += " (" + h.HResult + ")"
@@ -709,6 +709,26 @@ const retryNote = " – retrying."
 // after setup. An update that stays pending is found by "updates_pending".
 func updateBlocked(h protocol.UpdateHistoryEntry) bool {
 	return strings.EqualFold(h.HResult, "0x80240016") && h.Result != "Succeeded"
+}
+
+// downloadRetry is how long Windows gets to repeat a failed download.
+const downloadRetry = 48 * time.Hour
+
+// updateFailed reports whether the last attempt of an update is worth
+// reporting. Failed downloads (0x80240034 WU_E_DOWNLOAD_FAILED, 0x80246007
+// WU_E_DM_NOTDOWNLOADED) mostly work on a later attempt, e.g. when the
+// device was switched off meanwhile: they count once Windows searched for
+// updates at least downloadRetry later and the update is still missing.
+// Measured by the search, not the clock: a device that is off cannot retry.
+func updateFailed(h protocol.UpdateHistoryEntry, lastSearch time.Time) bool {
+	if h.Result != "Failed" && h.Result != "Aborted" {
+		return false
+	}
+	switch strings.ToLower(h.HResult) {
+	case "0x80240034", "0x80246007":
+		return lastSearch.IsZero() || lastSearch.Sub(h.Date) >= downloadRetry
+	}
+	return true
 }
 
 // latestUpdateResults returns the last real attempt per update title.
