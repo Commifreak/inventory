@@ -97,7 +97,7 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   the build arg `REQUIRE_SIGNATURE=1` makes the image build fail if the key does not arrive.
 - After an agent version change all collectors run once immediately (`resetOnVersionChange`).
 - Linux software RAID: `raid_linux.go` (`mdArrays` reads sysfs, `sys` relocatable for tests;
-  last scrub from the journal's kernel messages) fills `SmartData.Arrays`; rules `raid_degraded`,
+  last scrub from the journal: kernel messages and the `mdcheck` script) fills `SmartData.Arrays`; rules `raid_degraded`,
   `raid_scrub`, `raid_mismatch`, `raid_read_errors`, `raid_bad_blocks` in `evalRAID`; `raidIssue` also feeds the dashboard disk status.
 - Windows SMART: disks smartctl cannot read (no model/serial/health, e.g. NVMe behind Intel
   RST/VMD) are filled from the storage API (`fillFromStorageAPI` in `storage_api.go`, testable
@@ -196,7 +196,7 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   committed file is empty): PR titles per release that change more than docs/tests/CI/scripts.
   Every user sees them once as "What's new" (`users.changelog_seen_at`) and on `/changelog`.
 - Claude sessions cannot push tags (git proxy rejects them with 403): the maintainer creates
-  releases in the GitHub UI (tag `vX.Y.Z` on `main`). Released: up to `v1.4.0`. If the add-on job fails with
+  releases in the GitHub UI (tag `vX.Y.Z` on `main`). Released: up to `v1.4.1`. If the add-on job fails with
   "Bad credentials", the `ADDON_REPO_TOKEN` secret expired: the maintainer renews it, then re-run
   the failed job.
 
@@ -214,7 +214,8 @@ refresh rate incl. a 144 Hz monitor matched Windows' display settings), the sett
 power history on a real Windows desktop (restarts by user/Windows Update/setup, a sleep phase) and
 a notebook with modern standby (sleep phases, shutdowns by power button), Smart App Control state
 ("off"), a Defender detection (EICAR test file, quarantined) reported at the next check-in about
-14 minutes after the detection, incl. the "Malware detected" mail.
+14 minutes after the detection, incl. the "Malware detected" mail, the last RAID check from the
+`mdcheck` script's journal lines (Ubuntu 26.04).
 Not yet verified on real systems: OIDC with
 Authentik, macOS, Raspberry Pi undervoltage/SD card error detection with real faults,
 proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays on Linux/macOS clients,
