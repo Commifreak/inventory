@@ -1,6 +1,32 @@
 // Inventory UI helpers. No inline scripts (CSP).
 (function () {
   "use strict";
+
+  // Season's greetings in the header, by the viewer's own date and time zone
+  // (nothing is sent): only where Christmas on 24–26 December and New Year on
+  // 1 January are both common; other zones and UTC show nothing.
+  function greeting(zone, month, day) {
+    if (!/^(Europe|America|Australia)\/|^Pacific\/(Auckland|Chatham|Honolulu)$|^Atlantic\/(Azores|Bermuda|Canary|Faroe|Madeira|Reykjavik)$/.test(zone) ||
+        /^Europe\/(Astrakhan|Belgrade|Chisinau|Istanbul|Kaliningrad|Kirov|Minsk|Moscow|Podgorica|Samara|Sarajevo|Saratov|Simferopol|Skopje|Tirane|Tiraspol|Ulyanovsk|Volgograd)$/.test(zone)) return null;
+    if (month === 12 && day >= 24 && day <= 26) return ["\uD83C\uDF84", "Merry Christmas"];
+    if ((month === 12 && day === 31) || (month === 1 && day === 1)) return ["\uD83C\uDF86", "Happy New Year"];
+    return null;
+  }
+  var greet = document.getElementById("greeting");
+  if (greet) {
+    var now = new Date(), g = null;
+    try { g = greeting(Intl.DateTimeFormat().resolvedOptions().timeZone || "", now.getMonth() + 1, now.getDate()); } catch (e) { /* no time zone data */ }
+    if (g) {
+      var text = document.createElement("span");
+      text.className = "greeting-text";
+      text.textContent = " " + g[1];
+      greet.setAttribute("role", "img");
+      greet.setAttribute("aria-label", g[1]);
+      greet.append(g[0], text);
+      greet.hidden = false;
+    }
+  }
+
   document.addEventListener("click", function (e) {
     var btn = e.target.closest("[data-confirm]");
     if (btn && !window.confirm(btn.getAttribute("data-confirm"))) {

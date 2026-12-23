@@ -28,6 +28,10 @@ discussed first.
 | Image | `ghcr.io/commifreak/inventory`, linux/amd64 + linux/arm64, distroless, non-root |
 | CI | GitHub Actions: tests (Linux + Windows runner with real collectors), image build with signed agents |
 
+The header shows a small greeting on 24–26 December and on 31 December/1 January. The browser decides
+by its own date and time zone (`app.js`, nothing is sent): only zones where both are commonly
+celebrated on these dates; no setting, not in mails or channels.
+
 The web UI is installable as an app (PWA: `/manifest.webmanifest`, public, named after the
 instance; PNG icons incl. maskable and Apple touch icon, generated from `favicon.svg`; theme
 colours for light/dark). Deliberately without service worker: no offline mode (live data,
