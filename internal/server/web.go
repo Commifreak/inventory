@@ -557,7 +557,7 @@ func (s *Server) deviceRow(d store.Device, snaps map[string]*store.Snapshot, ale
 			row.AgentLatest = addonSelfUpdate(*up)
 		}
 		for _, h := range latestUpdateResults(up.History) {
-			if (h.Result == "Failed" || h.Result == "Aborted") && now.Sub(h.Date) < 30*24*time.Hour {
+			if updateFailed(h, up.LastSearch) && now.Sub(h.Date) < 30*24*time.Hour {
 				row.FailedUpdates++
 			}
 		}
