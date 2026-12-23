@@ -41,6 +41,7 @@ gofmt -l .                                     # CI fails on unformatted code
 go run ./cmd/inventory-agent collect [name]    # run collectors of this machine, prints JSON
 go run ./cmd/inventory-agent proxy [URL]       # proxy the agent would use and its source
 SMARTCTL_SKIP=1 ./scripts/build-agents.sh      # build all 7 agent platforms (unsigned)
+REAL_REPORTS=<dir> go test ./internal/server/ -run TestRealReports -v   # raw exports, see below
 DATA_DIR=./data AGENTS_DIR=./dist/agents INITIAL_ADMIN_PASSWORD=dev-password-123 \
   LISTEN_ADDR=127.0.0.1:8080 go run ./cmd/inventory-server
 ```
@@ -123,6 +124,9 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
 - Tests must not depend on the host (e.g. `pci.ids`, `/etc/environment`) and must not write
   outside temp dirs: Linux paths are relocatable via `testRoot`/`sys` parameters, the
   diagnostics log via `diagLog.path`.
+- Raw exports from the maintainer: unpack the ZIP outside the repository and run `TestRealReports`
+  over it (alerts of every device, all pages rendered). Exports are private: never commit them, not
+  even anonymised. Agent parser bugs get a test with the relevant lines of the tool's raw output.
 - UI: strict CSP – no inline scripts or `style=` attributes; JS lives in `web/static/app.js`.
   Explain jargon with `{{template "tip" "text"}}` (an "i" marker; app.js shows the text on hover,
   focus or tap in a fixed box, so tables do not clip it) – `title=` alone does not work on phones.
