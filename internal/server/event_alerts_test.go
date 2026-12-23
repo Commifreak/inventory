@@ -84,8 +84,8 @@ func TestEventAlertNotifications(t *testing.T) {
 		t.Fatalf("no mail for the new event: %d mails", len(m))
 	}
 	last := m[1]
-	if !strings.Contains(last.Text, "New events") || !strings.Contains(last.Text, "Since the last notification: 1 new autostart entry/entries. New autostart entry: Updater B") ||
-		strings.Contains(last.Text, "Updater A") || !strings.Contains(last.Text, "2 in the last 168 hours in total.") {
+	if !strings.Contains(last.Text, "New events") || !strings.Contains(last.Text, "1 new autostart entry since the last notification:\n  - Updater B\n") ||
+		strings.Contains(last.Text, "Updater A") || !strings.Contains(last.Text, "2 in the last 7 days · alert open since ") {
 		t.Errorf("new-events mail:\n%s", last.Text)
 	}
 	if a := alert(); a.NotifyCount != 2 || !strings.Contains(a.Message, "Updater A") || !strings.Contains(a.Message, "Updater B") {
@@ -96,6 +96,19 @@ func TestEventAlertNotifications(t *testing.T) {
 	s.runAlerts(ctx, nil)
 	if n := len(sent()); n != 2 {
 		t.Errorf("mail without new events: %d mails", n)
+	}
+
+	// The events leave the time window: the resolve mail does not repeat them.
+	if _, err := s.store.DB.ExecContext(ctx, `UPDATE events SET ts=ts-30*86400`); err != nil {
+		t.Fatal(err)
+	}
+	s.runAlerts(ctx, nil)
+	m = sent()
+	if len(m) != 3 {
+		t.Fatalf("no resolve mail: %d mails", len(m))
+	}
+	if txt := m[2].Text; !strings.Contains(txt, "No new autostart entries in the last 7 days.") || !strings.Contains(txt, " · open for ") || strings.Contains(txt, "Updater") {
+		t.Errorf("resolve mail:\n%s", txt)
 	}
 }
 

@@ -1,0 +1,139 @@
+package server
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/commifreak/inventory/internal/protocol"
+	"github.com/commifreak/inventory/internal/server/store"
+)
+
+func TestEventItem(t *testing.T) {
+	at := time.Date(2026, 12, 20, 12, 44, 0, 0, time.Local)
+	for _, c := range []struct {
+		kind, msg string
+		want      alertItem
+	}{
+		{protocol.EventAutostartAdded, `New autostart entry: ChatApp (HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run, user:PC-1\Alex) – "C:\ChatApp\ChatApp.exe" --start (x) – y`,
+			alertItem{"ChatApp", "Run key · user Alex", `"C:\ChatApp\ChatApp.exe" --start (x) – y`}},
+		{protocol.EventAutostartAdded, `New autostart entry: Backup (HKLM (32-bit)\SOFTWARE\Microsoft\Windows\CurrentVersion\Run) – C:\b.exe`, alertItem{"Backup", "Run key · all users", `C:\b.exe`}},
+		{protocol.EventAutostartAdded, `New autostart entry: Update Service (UpdSvc) (Service) – "C:\Program Files (x86)\u.exe"`, alertItem{"Update Service (UpdSvc)", "Service", `"C:\Program Files (x86)\u.exe"`}},
+		{protocol.EventAutostartAdded, `New autostart entry: \Update Task (Scheduled task (at logon))`, alertItem{`\Update Task`, "Scheduled task (at logon)", ""}},
+		{protocol.EventAutostartAdded, `New autostart entry: Tool (Startup folder, user:DOM\Kim) – C:\t.lnk`, alertItem{"Tool", `Startup folder · user DOM\Kim`, `C:\t.lnk`}},
+		{protocol.EventAutostartAdded, "New autostart entry: Plain", alertItem{"Plain", "", ""}},
+		{protocol.EventSoftwareInstalled, `New software: 7-Zip 26.06 (x64) (Igor Pavlov)`, alertItem{"7-Zip 26.06 (x64)", "Igor Pavlov", ""}},
+		{protocol.EventSoftwareInstalled, `New software: Launcher 0.139.0 (Games, Inc.), user:PC-1\Alex`, alertItem{"Launcher 0.139.0", "Games, Inc. · user Alex", ""}},
+		{protocol.EventSoftwareInstalled, `New software: Backup (remove only) 2.5.32`, alertItem{"Backup (remove only) 2.5.32", "", ""}},
+		{protocol.EventMalware, `Microsoft Defender detected Virus:DOS/EICAR_Test_File (severe) – quarantined: containerfile:_C:\d\eicar.zip, C:\d\eicar.zip->(Zip), C:\d\eicar.zip->eicar.com`,
+			alertItem{"Virus:DOS/EICAR_Test_File", "severe · quarantined · 2026-12-20 12:44", `C:\d\eicar.zip`}},
+		{protocol.EventAdminAdded, `New local administrator: PC-1\Kim`, alertItem{`PC-1\Kim`, "", ""}},
+		{protocol.EventDefenderExclusion, `New Microsoft Defender exclusion: path: C:\x`, alertItem{`path: C:\x`, "", ""}},
+		{protocol.EventDeviceEnrolled, `New device enrolled: PC-1 (windows/amd64, agent 1.4.0) with token "Default" from 192.0.2.1 – signed in: PC-1\Alex (Console, active)`,
+			alertItem{"PC-1", `2026-12-20 12:44 · windows/amd64, agent 1.4.0 · token "Default" from 192.0.2.1 · signed in: PC-1\Alex (Console, active)`, ""}},
+		{protocol.EventDeviceEnrolled, `Device re-enrolled (agent installed again): PC-1 (linux/arm64, agent 1.4.0) with token "Default" from 192.0.2.1`,
+			alertItem{"PC-1 – agent installed again", `2026-12-20 12:44 · linux/arm64, agent 1.4.0 · token "Default" from 192.0.2.1`, ""}},
+		{protocol.EventPolicyReapplied, "Policy re-applied: Fast startup – it had been changed back; the agent set it to Off again.", alertItem{"Fast startup", "it had been changed back; the agent set it to Off again.", ""}},
+		{protocol.EventGPUError, "Graphics driver hang (+5 similar)", alertItem{"Graphics driver hang (+5 similar)", "2026-12-20 12:44", ""}},
+	} {
+		if got := eventItem(store.Event{Kind: c.kind, Message: c.msg, Time: at}, "pc-1"); got != c.want {
+			t.Errorf("%s\n got %+v\nwant %+v", c.msg, got, c.want)
+		}
+	}
+}
+
+func TestGroupedItems(t *testing.T) {
+	r, _ := eventRuleFor("gpu_errors")
+	at := time.Date(2026, 12, 20, 17, 28, 0, 0, time.Local)
+	ev := func(m string, min int) store.Event {
+		return store.Event{Kind: r.kind, Message: m, Time: at.Add(-time.Duration(min) * time.Minute)}
+	}
+	got := r.items([]store.Event{ev("Driver hang (+5 similar)", 0), ev("Other crash (+1 similar)", 1), ev("Driver hang (+2 similar)", 2), ev("Driver hang", 3)}, "")
+	want := []alertItem{{"Driver hang", "3× · latest 2026-12-20 17:28", ""}, {"Other crash (+1 similar)", "2026-12-20 17:27", ""}}
+	if !slices.Equal(got, want) {
+		t.Errorf("%+v", got)
+	}
+}
+
+// Rules with entries: the mail lists at most ten, links to the rest,
+// and Telegram stays within its limit.
+func TestAlertLists(t *testing.T) {
+	s, _, _ := newTestServer(t)
+	s.cfg.BaseURL = "https://inventory.example.com"
+	d := &store.Device{ID: "dev1", Hostname: "PC-1", LastSeenAt: time.Now()}
+	r, _ := eventRuleFor("software_installed")
+	var evs []store.Event
+	for i := range 12 {
+		evs = append(evs, store.Event{Kind: r.kind, Message: fmt.Sprintf("New software: <App> %d.0 (Example Org)", i+1)})
+	}
+	l := r.newEventList(evs, 15, 168, d.Hostname)
+	a := store.Alert{ID: 7, Rule: r.rule, Severity: SevWarning, Message: "raw message", OpenedAt: time.Date(2026, 12, 20, 8, 19, 0, 0, time.Local)}
+	m := s.alertMail(t.Context(), d, alertChanges{updated: []store.Alert{a}, lists: map[int64]*alertList{7: l}})
+	for _, w := range []string{"12 newly installed programs since the last notification:", "&lt;App&gt; 10.0", "Example Org", `href="https://inventory.example.com/devices/dev1?tab=events"`, "+2 more",
+		"15 in the last 7 days · alert open since 2026-12-20 08:19"} {
+		if !strings.Contains(m.HTML, w) {
+			t.Errorf("mail lacks %q", w)
+		}
+	}
+	if strings.Contains(m.HTML, "11.0") || strings.Contains(m.HTML, "raw message") || !strings.Contains(m.Text, "  - <App> 10.0\n    Example Org\n  +2 more\n") {
+		t.Errorf("mail list:\n%s", m.Text)
+	}
+
+	ca := channelAlert{State: "new_events", Title: "New software installed", Severity: SevWarning, Message: "raw message", list: l}
+	msg := channelMessage{Instance: "Inv", Device: &channelDevice{Name: "PC-1", URL: "https://x/devices/d1"}, Alerts: []channelAlert{ca}}
+	if txt := telegramText(msg); !strings.Contains(txt, "\n• <b>&lt;App&gt; 1.0</b> – Example Org\n") || !strings.Contains(txt, "\n15 in the last 7 days\n") {
+		t.Errorf("telegram:\n%s", txt)
+	}
+	long := &alertList{Lead: "Many", Items: []alertItem{}}
+	for range 30 {
+		long.Items = append(long.Items, alertItem{strings.Repeat("n", 300), strings.Repeat("i", 300), strings.Repeat("c", 900)})
+	}
+	ca.list = long
+	for range 20 {
+		msg.Alerts = append(msg.Alerts, ca)
+	}
+	if txt := telegramText(msg); len(txt) > 4096 || !strings.Contains(txt, "… and 29 more") {
+		t.Errorf("telegram length %d", len(txt))
+	}
+}
+
+func TestResolvedAndShortText(t *testing.T) {
+	rc := func(hours, min float64) RuleConfig {
+		return RuleConfig{Enabled: true, Params: map[string]float64{"hours": hours, "min": min}}
+	}
+	for _, c := range []struct {
+		rule, msg string
+		rc        RuleConfig
+		off       bool
+		want      string
+	}{
+		{"autostart_added", "x", rc(168, 1), false, "No new autostart entries in the last 7 days."},
+		{"gpu_errors", "x", rc(24, 3), false, "Fewer than 3 graphics driver crashes in the last 24 hours."},
+		{"autostart_added", "x", rc(168, 1), true, "The alert rule was turned off."},
+		{"updates_failed", "2 update(s) failed: A (0x1); B (0x2)", RuleConfig{}, false, "Was: 2 failed updates."},
+		{"firewall_off", "Firewall is off: Public.", RuleConfig{}, false, "Was: Firewall is off: Public."},
+	} {
+		if got := resolvedText(store.Alert{Rule: c.rule, Message: c.msg}, c.rc, c.off); got != c.want {
+			t.Errorf("%s: %q, want %q", c.rule, got, c.want)
+		}
+	}
+	for in, want := range map[[2]string]string{
+		{"autostart_added", "2 new autostart entry/entries in the last 168 hours. New autostart entry: A (Service) – a.exe v1. x"}: "2 new autostart entries in the last 7 days.",
+		{"malware_detected", "1 malware detection(s) in the last 48 hours. Microsoft Defender detected X"}:                         "1 malware detection in the last 2 days.",
+		{"bluescreen", "1 bluescreen(s) in the last 168 hours."}:                                                                   "1 bluescreen(s) in the last 168 hours.",
+		{"disk_space", "Volume C: only 2% free."}:                                                                                  "Volume C: only 2% free.",
+	} {
+		if got := shortMessage(in[0], in[1]); got != want {
+			t.Errorf("%s: %q, want %q", in[0], got, want)
+		}
+	}
+	day := time.Date(2026, 12, 27, 6, 40, 0, 0, time.Local)
+	if got := openPeriod(day, day.Add(134*time.Minute)); got != "2026-12-27 06:40 – 08:54 · open for 2 hours" {
+		t.Error(got)
+	}
+	if got := openPeriod(day, day.AddDate(0, 0, 7)); got != "2026-12-27 06:40 – 2027-01-03 06:40 · open for 7 days" {
+		t.Error(got)
+	}
+}

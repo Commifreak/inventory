@@ -2,7 +2,9 @@ package server
 
 import (
 	"bytes"
+	"fmt"
 	"html/template"
+	"strings"
 )
 
 // Mail is a notification with a plain text and an HTML body.
@@ -18,6 +20,48 @@ type mailAlert struct {
 	Message  string
 	Severity string // warning, critical, resolved
 	Since    string
+	Items    []alertItem
+	More     int    // entries left out
+	MoreURL  string // where to see them
+}
+
+// setList replaces the message by the list form of the alert.
+func (m *mailAlert) setList(l *alertList, deviceURL string) {
+	m.Message, m.Items = l.Lead, l.Items
+	if len(m.Items) > mailListItems {
+		m.Items, m.More = m.Items[:mailListItems], len(m.Items)-mailListItems
+		if deviceURL != "" && l.Tab != "" {
+			m.MoreURL = deviceURL + "?tab=" + l.Tab
+		}
+	}
+	switch {
+	case len(m.Items) > 0:
+		m.Message += ":"
+	case !strings.HasSuffix(m.Message, "."):
+		m.Message += "."
+	}
+	if l.Total != "" {
+		m.Since = l.Total + " · alert open " + m.Since
+	}
+}
+
+// text is the alert in the plain text part.
+func (m mailAlert) text() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "* [%s] %s\n  %s\n", strings.ToUpper(m.Severity), m.Title, m.Message)
+	for _, it := range m.Items {
+		fmt.Fprintf(&b, "  - %s\n", it.Name)
+		for _, l := range []string{it.Info, it.Code} {
+			if l != "" {
+				fmt.Fprintf(&b, "    %s\n", l)
+			}
+		}
+	}
+	if m.More > 0 {
+		fmt.Fprintf(&b, "  +%d more\n", m.More)
+	}
+	fmt.Fprintf(&b, "  %s\n", m.Since)
+	return b.String()
 }
 
 type mailSection struct {
@@ -57,6 +101,8 @@ var alertMailTmpl = template.Must(template.New("mail").Parse(`<!doctype html>
   .muted { color: #96a0b0 !important; }
   .box { background: #1e2631 !important; }
   .row { border-top-color: #2a3441 !important; border-right-color: #2a3441 !important; border-bottom-color: #2a3441 !important; }
+  .item { border-top-color: #2a3441 !important; }
+  .link { color: #7aa2ff !important; }
 }
 </style>
 </head>
@@ -87,7 +133,15 @@ var alertMailTmpl = template.Must(template.New("mail").Parse(`<!doctype html>
           <tr><td style="padding:10px 12px;">
             <span style="display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;{{if eq .Severity "critical"}}background:#fee2e2;color:#b91c1c;{{else if eq .Severity "warning"}}background:#fef3c7;color:#a16207;{{else}}background:#dcfce7;color:#15803d;{{end}}">{{.Severity}}</span>
             <span class="text" style="font-size:15px;font-weight:600;color:#1c2330;padding-left:6px;">{{.Title}}</span>
-            <div class="text" style="font-size:14px;line-height:1.45;color:#1c2330;margin-top:6px;">{{.Message}}</div>
+            <div class="text" style="font-size:14px;line-height:1.45;color:#1c2330;margin-top:6px;word-break:break-word;">{{.Message}}</div>
+            {{if .Items}}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:6px;">
+              {{range .Items}}<tr><td class="item" style="padding:8px 0;border-top:1px solid #dfe3ea;">
+                <div class="text" style="font-size:14px;line-height:1.4;font-weight:600;color:#1c2330;word-break:break-word;">{{.Name}}</div>
+                {{if .Info}}<div class="muted" style="font-size:12px;line-height:1.45;color:#677284;margin-top:1px;word-break:break-word;">{{.Info}}</div>{{end}}
+                {{if .Code}}<div class="muted" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;line-height:1.45;color:#677284;margin-top:3px;word-break:break-all;">{{.Code}}</div>{{end}}
+              </td></tr>{{end}}
+            </table>{{end}}
+            {{if .More}}<div class="text" style="font-size:13px;color:#1c2330;margin:2px 0 6px;">{{if .MoreURL}}<a class="link" href="{{.MoreURL}}" style="color:#2563eb;">+{{.More}} more</a>{{else}}+{{.More}} more{{end}}</div>{{end}}
             <div class="muted" style="font-size:12px;color:#677284;margin-top:4px;">{{.Since}}</div>
           </td></tr>
         </table>
