@@ -305,12 +305,29 @@ type Event struct {
 	External   bool
 	Message    string
 	ReceivedAt time.Time
+	Info       *EventInfo `json:",omitempty"` // the message's parts (events the server creates)
+}
+
+// EventInfo holds the parts of an event's message, for lists.
+type EventInfo struct {
+	Name    string   `json:"name"`
+	Details []string `json:"details,omitempty"`
+	User    string   `json:"user,omitempty"` // account it belongs to
+	Code    string   `json:"code,omitempty"` // command or path
 }
 
 // AddEvent inserts an event; returns true if it was new.
 func (s *Store) AddEvent(ctx context.Context, tx *sql.Tx, e Event) (bool, error) {
-	res, err := tx.ExecContext(ctx, `INSERT INTO events(device_id, key, kind, ts, source, event_id, disk, external, message, received_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
-		e.DeviceID, e.Key, e.Kind, e.Time.Unix(), nullStr(e.Source), e.EventID, nullStr(e.Disk), e.External, e.Message, e.ReceivedAt.Unix())
+	var info any
+	if e.Info != nil {
+		b, err := json.Marshal(e.Info)
+		if err != nil {
+			return false, err
+		}
+		info = string(b)
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO events(device_id, key, kind, ts, source, event_id, disk, external, message, received_at, info) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
+		e.DeviceID, e.Key, e.Kind, e.Time.Unix(), nullStr(e.Source), e.EventID, nullStr(e.Disk), e.External, e.Message, e.ReceivedAt.Unix(), info)
 	if err != nil {
 		return false, err
 	}
@@ -318,9 +335,10 @@ func (s *Store) AddEvent(ctx context.Context, tx *sql.Tx, e Event) (bool, error)
 	return n > 0, nil
 }
 
-func (s *Store) Events(ctx context.Context, deviceID string, since time.Time, limit int) ([]Event, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT device_id, key, kind, ts, COALESCE(source,''), COALESCE(event_id,0), COALESCE(disk,''), external, COALESCE(message,''), received_at
-FROM events WHERE device_id=? AND ts>=? ORDER BY ts DESC LIMIT ?`, deviceID, since.Unix(), limit)
+const eventSelect = `SELECT device_id, key, kind, ts, COALESCE(source,''), COALESCE(event_id,0), COALESCE(disk,''), external, COALESCE(message,''), received_at, COALESCE(info,'')
+FROM events`
+
+func scanEvents(rows *sql.Rows, err error) ([]Event, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -329,13 +347,22 @@ FROM events WHERE device_id=? AND ts>=? ORDER BY ts DESC LIMIT ?`, deviceID, sin
 	for rows.Next() {
 		var e Event
 		var ts, rec int64
-		if err := rows.Scan(&e.DeviceID, &e.Key, &e.Kind, &ts, &e.Source, &e.EventID, &e.Disk, &e.External, &e.Message, &rec); err != nil {
+		var info string
+		if err := rows.Scan(&e.DeviceID, &e.Key, &e.Kind, &ts, &e.Source, &e.EventID, &e.Disk, &e.External, &e.Message, &rec, &info); err != nil {
 			return nil, err
 		}
 		e.Time, e.ReceivedAt = time.Unix(ts, 0), time.Unix(rec, 0)
+		if info != "" {
+			_ = json.Unmarshal([]byte(info), &e.Info)
+		}
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) Events(ctx context.Context, deviceID string, since time.Time, limit int) ([]Event, error) {
+	rows, err := s.DB.QueryContext(ctx, eventSelect+` WHERE device_id=? AND ts>=? ORDER BY ts DESC LIMIT ?`, deviceID, since.Unix(), limit)
+	return scanEvents(rows, err)
 }
 
 // CountEvents counts events of a kind since t, per device. Events on
@@ -350,23 +377,8 @@ func (s *Store) CountEvents(ctx context.Context, deviceID, kind string, since ti
 // the server received after the given time, newest first. Events on external
 // disks are only included when includeExternal is set.
 func (s *Store) EventsReceivedAfter(ctx context.Context, deviceID, kind string, since, after time.Time, includeExternal bool) ([]Event, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT device_id, key, kind, ts, COALESCE(source,''), COALESCE(event_id,0), COALESCE(disk,''), external, COALESCE(message,''), received_at
-FROM events WHERE device_id=? AND kind=? AND ts>=? AND received_at>? AND (external=0 OR ?) ORDER BY ts DESC LIMIT 500`, deviceID, kind, since.Unix(), after.Unix(), includeExternal)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Event
-	for rows.Next() {
-		var e Event
-		var ts, rec int64
-		if err := rows.Scan(&e.DeviceID, &e.Key, &e.Kind, &ts, &e.Source, &e.EventID, &e.Disk, &e.External, &e.Message, &rec); err != nil {
-			return nil, err
-		}
-		e.Time, e.ReceivedAt = time.Unix(ts, 0), time.Unix(rec, 0)
-		out = append(out, e)
-	}
-	return out, rows.Err()
+	rows, err := s.DB.QueryContext(ctx, eventSelect+` WHERE device_id=? AND kind=? AND ts>=? AND received_at>? AND (external=0 OR ?) ORDER BY ts DESC LIMIT 500`, deviceID, kind, since.Unix(), after.Unix(), includeExternal)
+	return scanEvents(rows, err)
 }
 
 // ---------------------------------------------------------------------------

@@ -32,9 +32,9 @@ func TestEventItem(t *testing.T) {
 		{protocol.EventAdminAdded, `New local administrator: PC-1\Kim`, alertItem{`PC-1\Kim`, "", ""}},
 		{protocol.EventDefenderExclusion, `New Microsoft Defender exclusion: path: C:\x`, alertItem{`path: C:\x`, "", ""}},
 		{protocol.EventDeviceEnrolled, `New device enrolled: PC-1 (windows/amd64, agent 1.4.0) with token "Default" from 192.0.2.1 – signed in: PC-1\Alex (Console, active)`,
-			alertItem{"PC-1", `2026-12-20 12:44 · windows/amd64, agent 1.4.0 · token "Default" from 192.0.2.1 · signed in: PC-1\Alex (Console, active)`, ""}},
+			alertItem{"PC-1", `windows/amd64, agent 1.4.0 · token "Default" from 192.0.2.1 · signed in: PC-1\Alex (Console, active) · 2026-12-20 12:44`, ""}},
 		{protocol.EventDeviceEnrolled, `Device re-enrolled (agent installed again): PC-1 (linux/arm64, agent 1.4.0) with token "Default" from 192.0.2.1`,
-			alertItem{"PC-1 – agent installed again", `2026-12-20 12:44 · linux/arm64, agent 1.4.0 · token "Default" from 192.0.2.1`, ""}},
+			alertItem{"PC-1", `agent installed again · linux/arm64, agent 1.4.0 · token "Default" from 192.0.2.1 · 2026-12-20 12:44`, ""}},
 		{protocol.EventPolicyReapplied, "Policy re-applied: Fast startup – it had been changed back; the agent set it to Off again.", alertItem{"Fast startup", "it had been changed back; the agent set it to Off again.", ""}},
 		{protocol.EventGPUError, "Graphics driver hang (+5 similar)", alertItem{"Graphics driver hang (+5 similar)", "2026-12-20 12:44", ""}},
 	} {
@@ -135,5 +135,76 @@ func TestResolvedAndShortText(t *testing.T) {
 	}
 	if got := openPeriod(day, day.AddDate(0, 0, 7)); got != "2026-12-27 06:40 – 2027-01-03 06:40 · open for 7 days" {
 		t.Error(got)
+	}
+}
+
+// The events the server creates store their parts, also where the message
+// alone is ambiguous; without them the parsed message gives the same entry.
+func TestEventInfoStored(t *testing.T) {
+	s, ts, _ := newTestServer(t)
+	ctx := t.Context()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC-1", OS: "windows", Arch: "amd64", HardwareID: "HW"})
+	d, err := s.store.DeviceByID(ctx, er.DeviceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	tx, err := s.store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run`
+	auto := []protocol.AutostartItem{{Name: "Base", Location: "Service"}}
+	soft := []protocol.SoftwareItem{{Name: "Base", Source: "registry"}}
+	sys := protocol.SystemInfo{}
+	sys.Users.Admins = []string{`PC-1\Admin`}
+	sys.Security.Defender = &protocol.DefenderInfo{Exclusions: []string{}}
+	for i := range 2 { // baseline, then the changes
+		if i == 1 {
+			auto = append(auto, protocol.AutostartItem{Name: "ChatApp", Location: run, Scope: `user:PC-1\Alex`, Command: "chat.exe"},
+				protocol.AutostartItem{Name: "Odd (a) – b", Location: "Startup folder", Command: "odd.exe"})
+			soft = append(soft, protocol.SoftwareItem{Name: "Launcher", Version: "1.2", Publisher: "Games, Inc.", Source: "registry", Scope: `user:PC-1\Alex`})
+			sys.Users.Admins = append(sys.Users.Admins, `PC-1\Kim`)
+			sys.Security.Defender.Exclusions = []string{`path: C:\x`}
+			sys.Security.Defender.Detections = []protocol.ThreatDetection{{ID: "1", Time: now, Threat: "Virus:X", Severity: "severe", Status: "quarantined", Resources: []string{`file:_C:\a, b.exe`}}}
+		}
+		for _, err := range []error{s.autostartChanges(ctx, tx, d.ID, protocol.AutostartData{Items: auto}, now, now),
+			s.softwareInstalled(ctx, tx, d, protocol.SoftwareData{Items: soft}, now, now), s.systemChanges(ctx, tx, d.ID, sys, now, now)} {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	evs, err := s.store.Events(ctx, d.ID, now.Add(-time.Hour), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]alertItem{}
+	for _, e := range evs {
+		if e.Info == nil {
+			t.Errorf("no parts: %s", e.Message)
+			continue
+		}
+		it := eventItem(e, d.Hostname)
+		got[it.Name] = it
+		if e.Info = nil; it.Name != "Odd (a) – b" && eventItem(e, d.Hostname) != it {
+			t.Errorf("parsed %+v, stored %+v", eventItem(e, d.Hostname), it)
+		}
+	}
+	at := now.Format("2006-01-02 15:04")
+	for _, w := range []alertItem{
+		{"ChatApp", "Run key · user Alex", "chat.exe"}, {"Odd (a) – b", "Startup folder", "odd.exe"}, {"Launcher 1.2", "Games, Inc. · user Alex", ""},
+		{`PC-1\Kim`, "", ""}, {`path: C:\x`, "", ""}, {"Virus:X", "severe · quarantined · " + at, `C:\a, b.exe`},
+	} {
+		if got[w.Name] != w {
+			t.Errorf("%+v, want %+v", got[w.Name], w)
+		}
+	}
+	if len(got) != 7 { // with the enrollment
+		t.Errorf("events: %+v", got)
 	}
 }

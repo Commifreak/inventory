@@ -131,87 +131,99 @@ func groupedItems(evs []store.Event) []alertItem {
 // runKeyRe matches the registry Run keys ("HKCU\…\CurrentVersion\Run").
 var runKeyRe = regexp.MustCompile(`^HK[^\\]*\\.*\\Run$`)
 
-// eventItem splits an event's message into the parts of a list entry. The
-// messages are our own (security.go, agentapi.go); one that does not have
-// the expected form is shown as it is.
+// eventItem is the list entry of an event.
 func eventItem(e store.Event, hostname string) alertItem {
-	at := e.Time.Format("2006-01-02 15:04")
-	user := func(scope string) string {
-		u := strings.TrimPrefix(scope, "user:")
-		if dom, name, ok := strings.Cut(u, `\`); ok && strings.EqualFold(dom, hostname) {
-			u = name
+	info := e.Info
+	if info == nil {
+		info = parseEventInfo(e.Kind, e.Message)
+	}
+	details, who := slices.Clone(info.Details), ""
+	if info.User != "" {
+		who = "user " + info.User
+		if dom, name, ok := strings.Cut(info.User, `\`); ok && strings.EqualFold(dom, hostname) {
+			who = "user " + name
 		}
-		return "user " + u
 	}
 	switch e.Kind {
 	case protocol.EventAutostartAdded:
+		if len(details) > 0 && runKeyRe.MatchString(details[0]) {
+			details[0] = "Run key"
+			if who == "" {
+				who = "all users"
+			}
+		}
+	case protocol.EventSoftwareInstalled, protocol.EventAdminAdded, protocol.EventDefenderExclusion, protocol.EventPolicyReapplied:
+		// Found by comparing reports: the time says little.
+	default:
+		who = joinInfo(who, e.Time.Format("2006-01-02 15:04"))
+	}
+	return alertItem{Name: info.Name, Info: joinInfo(append(details, who)...), Code: info.Code}
+}
+
+// parseEventInfo takes the message of an event without stored parts apart:
+// events from agents (the message is the name) and those stored before
+// migration 0017. The latter leave the rules' time windows within weeks, so
+// the cases below can go in a later release; new kinds need none.
+func parseEventInfo(kind, msg string) *store.EventInfo {
+	switch kind {
+	case protocol.EventAutostartAdded:
 		// "New autostart entry: NAME (LOCATION[, SCOPE]) – COMMAND"
-		s := strings.TrimPrefix(e.Message, "New autostart entry: ")
+		s := strings.TrimPrefix(msg, "New autostart entry: ")
 		code := ""
 		if i := strings.Index(s, ") – "); i >= 0 {
 			s, code = s[:i+1], s[i+len(") – "):]
 		}
 		name, loc, ok := cutParen(s)
 		if !ok {
-			return alertItem{Name: s, Code: code}
+			return &store.EventInfo{Name: s, Code: code}
 		}
-		who := ""
-		if i := strings.LastIndex(loc, ", user:"); i >= 0 {
-			loc, who = loc[:i], user(loc[i+2:])
-		}
-		if runKeyRe.MatchString(loc) {
-			loc = "Run key"
-			if who == "" {
-				who = "all users"
-			}
-		}
-		return alertItem{Name: name, Info: joinInfo(loc, who), Code: code}
+		loc, user := cutUser(loc)
+		return &store.EventInfo{Name: name, Details: []string{loc}, User: user, Code: code}
 	case protocol.EventSoftwareInstalled:
 		// "New software: NAME VERSION (PUBLISHER)[, SCOPE]"
-		s := strings.TrimPrefix(e.Message, "New software: ")
-		who := ""
-		if i := strings.LastIndex(s, ", user:"); i >= 0 {
-			s, who = s[:i], user(s[i+2:])
-		}
+		s, user := cutUser(strings.TrimPrefix(msg, "New software: "))
 		if name, pub, ok := cutParen(s); ok {
-			return alertItem{Name: name, Info: joinInfo(pub, who)}
+			return &store.EventInfo{Name: name, Details: []string{pub}, User: user}
 		}
-		return alertItem{Name: s, Info: who}
+		return &store.EventInfo{Name: s, User: user}
 	case protocol.EventMalware:
 		// "Microsoft Defender detected THREAT (SEVERITY) – STATUS: RESOURCES"
-		s := strings.TrimPrefix(e.Message, "Microsoft Defender detected ")
-		threat, rest, _ := strings.Cut(s, " – ")
+		threat, rest, _ := strings.Cut(strings.TrimPrefix(msg, "Microsoft Defender detected "), " – ")
 		status, res, _ := strings.Cut(rest, ": ")
-		it := alertItem{Name: threat, Code: threatPaths(res)}
-		sev := ""
-		if name, x, ok := cutParen(threat); ok {
-			it.Name, sev = name, x
-		}
-		it.Info = joinInfo(sev, status, at)
-		return it
+		name, sev, _ := cutParen(threat)
+		return &store.EventInfo{Name: name, Details: []string{sev, status}, Code: threatPaths(strings.Split(res, ", "))}
 	case protocol.EventAdminAdded:
-		return alertItem{Name: strings.TrimPrefix(e.Message, "New local administrator: ")}
+		return &store.EventInfo{Name: strings.TrimPrefix(msg, "New local administrator: ")}
 	case protocol.EventDefenderExclusion:
-		return alertItem{Name: strings.TrimPrefix(e.Message, "New Microsoft Defender exclusion: ")}
+		return &store.EventInfo{Name: strings.TrimPrefix(msg, "New Microsoft Defender exclusion: ")}
 	case protocol.EventDeviceEnrolled:
 		// "New device enrolled: HOST (OS/ARCH, agent V) with token "T" from IP – signed in: U"
-		s, again := strings.CutPrefix(e.Message, "Device re-enrolled (agent installed again): ")
+		s, again := strings.CutPrefix(msg, "Device re-enrolled (agent installed again): ")
 		s = strings.TrimPrefix(s, "New device enrolled: ")
-		host, rest, ok := strings.Cut(s, " (")
-		platform, rest, ok2 := strings.Cut(rest, ") with ")
-		if !ok || !ok2 {
-			return alertItem{Name: s, Info: at}
+		host, rest, _ := strings.Cut(s, " (")
+		platform, rest, ok := strings.Cut(rest, ") with ")
+		if !ok {
+			return &store.EventInfo{Name: s}
 		}
+		origin, signedIn, _ := strings.Cut(rest, " – ")
+		info := &store.EventInfo{Name: host, Details: []string{platform, origin, signedIn}}
 		if again {
-			host += " – agent installed again"
+			info.Details = append([]string{"agent installed again"}, info.Details...)
 		}
-		token, signedIn, _ := strings.Cut(rest, " – ")
-		return alertItem{Name: host, Info: joinInfo(at, platform, token, signedIn)}
+		return info
 	case protocol.EventPolicyReapplied:
-		name, why, _ := strings.Cut(strings.TrimPrefix(e.Message, "Policy re-applied: "), " – ")
-		return alertItem{Name: name, Info: why}
+		name, why, _ := strings.Cut(strings.TrimPrefix(msg, "Policy re-applied: "), " – ")
+		return &store.EventInfo{Name: name, Details: []string{why}}
 	}
-	return alertItem{Name: e.Message, Info: at}
+	return &store.EventInfo{Name: msg}
+}
+
+// cutUser splits off the scope ", user:NAME" at the end.
+func cutUser(s string) (rest, user string) {
+	if i := strings.LastIndex(s, ", user:"); i >= 0 {
+		return s[:i], s[i+len(", user:"):]
+	}
+	return s, ""
 }
 
 func joinInfo(parts ...string) string {
@@ -246,9 +258,9 @@ var threatSchemeRe = regexp.MustCompile(`^[a-z]{2,}:_`)
 
 // threatPaths shortens Defender's resource list to the affected files: no
 // type prefix, no parts inside of archives ("a.zip->b.com"), no duplicates.
-func threatPaths(res string) string {
+func threatPaths(res []string) string {
 	var out []string
-	for _, p := range strings.Split(res, ", ") {
+	for _, p := range res {
 		p, _, _ = strings.Cut(threatSchemeRe.ReplaceAllString(p, ""), "->")
 		if p != "" && !slices.Contains(out, p) {
 			out = append(out, p)
