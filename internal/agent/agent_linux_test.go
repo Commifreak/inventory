@@ -25,19 +25,21 @@ import (
 	"github.com/commifreak/inventory/internal/server"
 )
 
-// TestAgentLifecycle runs the agent against a real server: enrollment,
-// reporting, signed update download, self test and binary swap.
-func TestAgentLifecycle(t *testing.T) {
+const newVersion = "9.9.9"
+
+// lifecycleAgent starts a real server that offers newVersion and returns a
+// not yet enrolled agent for it. The offered binary is a script printing
+// selfTest, i.e. it passes the self test if that is newVersion.
+func lifecycleAgent(t *testing.T, selfTest string) (a *Agent, ts *httptest.Server, script []byte, sign func(version string) *protocol.UpdateOffer) {
+	t.Helper()
 	dir := t.TempDir()
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	release.ExtraTrustedKey = base64.StdEncoding.EncodeToString(pub)
-	defer func() { release.ExtraTrustedKey = "" }()
+	t.Cleanup(func() { release.ExtraTrustedKey = "" })
 
-	// A fake "new agent" that passes the self test.
-	const newVersion = "9.9.9"
 	bundle := filepath.Join(dir, "bundle", newVersion)
 	_ = os.MkdirAll(bundle, 0o755)
-	script := []byte("#!/bin/sh\necho " + newVersion + "\n")
+	script = []byte("#!/bin/sh\necho " + selfTest + "\n")
 	file := "inventory-agent-linux-" + runtimeArch()
 	_ = os.WriteFile(filepath.Join(bundle, file), script, 0o755)
 	sum, n, _ := release.HashReader(bytes.NewReader(script))
@@ -51,13 +53,13 @@ func TestAgentLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(srv.Handler())
-	defer ts.Close()
+	ts = httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
 	token := srv.FirstActiveToken(t.Context())
 
 	// Agent installation layout.
 	testRoot = filepath.Join(dir, "agent")
-	defer func() { testRoot = "" }()
+	t.Cleanup(func() { testRoot = "" })
 	_ = os.MkdirAll(filepath.Dir(BinaryPath()), 0o755)
 	_ = os.WriteFile(BinaryPath(), []byte("old binary"), 0o755)
 	if err := SaveConfig(&Config{ServerURL: ts.URL, EnrollmentToken: token}); err != nil {
@@ -66,8 +68,8 @@ func TestAgentLifecycle(t *testing.T) {
 	cfg, _ := LoadConfig()
 	oldDiag := diag
 	diag = &diagLog{path: diagPath}
-	defer func() { diag = oldDiag }()
-	a := &Agent{cfg: cfg, state: LoadState(), log: slog.New(newDiagHandler(slog.NewTextHandler(io.Discard, nil), diag)), client: NewClient(cfg.ServerURL, ""),
+	t.Cleanup(func() { diag = oldDiag })
+	a = &Agent{cfg: cfg, state: LoadState(), log: slog.New(newDiagHandler(slog.NewTextHandler(io.Discard, nil), diag)), client: NewClient(cfg.ServerURL, ""),
 		colls: map[string]Collector{
 			protocol.CollectSoftware: func(context.Context, *State) (any, []string, error) {
 				return protocol.SoftwareData{Items: []protocol.SoftwareItem{{Name: "bash", Version: "5.2", Source: "dpkg"}}}, nil, nil
@@ -75,9 +77,68 @@ func TestAgentLifecycle(t *testing.T) {
 			protocol.CollectSMART: func(context.Context, *State) (any, []string, error) { return nil, nil, errors.New("no smartctl") },
 		}}
 	Version = "1.0.0"
-	defer func() { Version = "dev" }()
+	t.Cleanup(func() { Version = "dev" })
+	return a, ts, script, func(version string) *protocol.UpdateOffer {
+		return &protocol.UpdateOffer{Version: newVersion, SHA256: sum, Size: n, Signature: release.Sign(priv, "linux", runtimeArch(), version, sum)}
+	}
+}
 
-	_, err = a.cycle(t.Context())
+// A new installation from an old installer updates before it collects; the
+// new version then collects everything.
+func TestUpdateFirstAfterEnrollment(t *testing.T) {
+	a, ts, script, _ := lifecycleAgent(t, newVersion)
+	if _, err := a.cycle(t.Context()); !errors.Is(err, ErrRestart) {
+		t.Fatalf("expected restart after update, got %v", err)
+	}
+	if got, _ := os.ReadFile(BinaryPath()); !bytes.Equal(got, script) {
+		t.Fatalf("binary not replaced: %q", got)
+	}
+	if st := LoadState(); len(st.LastRun) != 0 || st.Reported {
+		t.Fatalf("old version collected: %+v", st)
+	}
+	Version = newVersion
+	a2 := &Agent{cfg: a.cfg, state: LoadState(), log: a.log, client: NewClient(ts.URL, a.cfg.Credential), colls: a.colls}
+	if err := a2.checkPendingUpdate(); err != nil {
+		t.Fatal(err)
+	}
+	a2.resetOnVersionChange()
+	if _, err := a2.cycle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if st := LoadState(); st.LastRun[protocol.CollectSoftware].IsZero() || !st.Reported || st.PendingUpdate != nil {
+		t.Fatalf("new version did not report: %+v", st)
+	}
+}
+
+// If the first update fails, the installed version collects and reports.
+func TestUpdateFirstFails(t *testing.T) {
+	a, _, _, _ := lifecycleAgent(t, "broken")
+	if _, err := a.cycle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	st := LoadState()
+	if st.LastRun[protocol.CollectSoftware].IsZero() || !st.Reported || st.PendingUpdate != nil {
+		t.Fatalf("no report after a failed update: %+v", st)
+	}
+	if st.UpdateResult == nil || st.UpdateResult.Success || !strings.Contains(st.UpdateResult.Error, "self test") {
+		t.Fatalf("update result: %+v", st.UpdateResult)
+	}
+	if got, _ := os.ReadFile(BinaryPath()); string(got) != "old binary" {
+		t.Fatalf("binary replaced: %q", got)
+	}
+}
+
+// TestAgentLifecycle runs the agent against a real server: enrollment,
+// reporting, signed update download, self test and binary swap. A device
+// that reported before sends its data before it updates.
+func TestAgentLifecycle(t *testing.T) {
+	a, ts, script, sign := lifecycleAgent(t, newVersion)
+	if err := a.enroll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	a.state.Reported = true
+
+	_, err := a.cycle(t.Context())
 	if !errors.Is(err, ErrRestart) {
 		t.Fatalf("expected restart after update, got %v", err)
 	}
@@ -108,7 +169,7 @@ func TestAgentLifecycle(t *testing.T) {
 
 	// The "new" process starts: the update is confirmed at the next check-in.
 	Version = newVersion
-	a2 := &Agent{cfg: cfg, state: LoadState(), log: a.log, client: NewClient(ts.URL, a.cfg.Credential), colls: map[string]Collector{}}
+	a2 := &Agent{cfg: a.cfg, state: LoadState(), log: a.log, client: NewClient(ts.URL, a.cfg.Credential), colls: map[string]Collector{}}
 	if err := a2.checkPendingUpdate(); err != nil {
 		t.Fatal(err)
 	}
@@ -127,8 +188,7 @@ func TestAgentLifecycle(t *testing.T) {
 	}
 
 	// A tampered offer is rejected.
-	bad := &protocol.UpdateOffer{Version: newVersion, SHA256: sum, Size: n, Signature: release.Sign(priv, "linux", runtimeArch(), "6.6.6", sum)}
-	if err := VerifyBinary(BinaryPath(), bad); err == nil {
+	if err := VerifyBinary(BinaryPath(), sign("6.6.6")); err == nil {
 		t.Fatal("signature for another version accepted")
 	}
 }

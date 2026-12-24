@@ -125,6 +125,7 @@ func (a *Agent) enroll(ctx context.Context) error {
 	a.client.Credential = resp.Credential
 	a.state.ServerConfig = &resp.Config
 	a.state.LastRun = map[string]time.Time{} // collect everything right away
+	a.state.Reported = false
 	a.state.Revoked = false
 	_ = SaveState(a.state)
 	a.log.Info("enrolled", "device", resp.DeviceID)
@@ -177,19 +178,24 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 	a.state.Revoked = false
 	_ = SaveState(a.state)
 
+	// Managed agents (Home Assistant add-on) are updated by their manager.
+	offered := resp.Update != nil && resp.Update.Version != Version && managedBy() == ""
+	// A new installation from an old installer file updates first: the new
+	// version then collects once, instead of the old one collecting data the
+	// new one collects again. Afterwards data comes first, so that a device
+	// reports even if its update fails.
+	updateFirst := offered && !a.state.Reported
+	if updateFirst {
+		if err := a.tryUpdate(ctx, resp.Update); err != nil {
+			return 0, err
+		}
+	}
 	if err := a.collectAndReport(ctx, resp.CollectNow); err != nil {
 		a.log.Warn("report failed", "err", err)
 	}
-
-	// Managed agents (Home Assistant add-on) are updated by their manager.
-	if resp.Update != nil && resp.Update.Version != Version && managedBy() == "" {
-		if err := a.update(ctx, resp.Update); err != nil {
-			if errors.Is(err, ErrRestart) {
-				return 0, err
-			}
-			a.log.Error("update failed", "to", resp.Update.Version, "err", err)
-			a.state.UpdateResult = &protocol.UpdateResult{FromVersion: Version, ToVersion: resp.Update.Version, Success: false, Error: err.Error(), Time: time.Now()}
-			_ = SaveState(a.state)
+	if offered && !updateFirst {
+		if err := a.tryUpdate(ctx, resp.Update); err != nil {
+			return 0, err
 		}
 	}
 	if policiesChanged {
@@ -197,6 +203,19 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 		return policyApplyWait, nil
 	}
 	return a.nextWait(), nil
+}
+
+// tryUpdate installs an offered update. It returns ErrRestart on success and
+// nil on failure, which is logged and reported with the next check-in.
+func (a *Agent) tryUpdate(ctx context.Context, offer *protocol.UpdateOffer) error {
+	err := a.update(ctx, offer)
+	if err == nil || errors.Is(err, ErrRestart) {
+		return err
+	}
+	a.log.Error("update failed", "to", offer.Version, "err", err)
+	a.state.UpdateResult = &protocol.UpdateResult{FromVersion: Version, ToVersion: offer.Version, Success: false, Error: err.Error(), Time: time.Now()}
+	_ = SaveState(a.state)
+	return nil
 }
 
 // policyApplyWait is the wait before the extra check-in that applies changed
@@ -259,6 +278,7 @@ func (a *Agent) collectAndReport(ctx context.Context, now []string) error {
 	if err := a.client.Report(ctx, rep); err != nil {
 		return err
 	}
+	a.state.Reported = true
 	for name, sec := range rep.Sections {
 		if sec.Error == "" {
 			a.state.LastRun[name] = sec.CollectedAt

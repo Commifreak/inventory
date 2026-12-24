@@ -162,6 +162,10 @@ directory) starts the service again itself and restores the previous binary if t
 new version has not started within 3 minutes; the service also re-applies its
 restart-on-failure settings at every start.
 
+An installer downloaded from the server contains the current agent. If you reuse an
+older file, the agent updates itself right after enrolling, before it collects data for the
+first time; if that fails, it reports with the installed version and tries again later.
+
 ## Troubleshooting
 
 - *Data collection problems*: when a collector's latest run reports an error or

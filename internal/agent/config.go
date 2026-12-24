@@ -37,6 +37,9 @@ type State struct {
 	// AgentVersion is the version that last wrote the state; a change
 	// (update, rollback, reinstall) triggers a full collection.
 	AgentVersion string `json:"agent_version,omitempty"`
+	// Reported is set once this enrollment delivered data; until then an
+	// offered update is installed before collecting.
+	Reported bool `json:"reported,omitempty"`
 	// SettingsChanged maps an enforced setting to when the agent last
 	// changed it.
 	SettingsChanged map[string]time.Time `json:"settings_changed,omitempty"`
