@@ -128,6 +128,59 @@ func TestUpdateFirstFails(t *testing.T) {
 	}
 }
 
+// A shutdown during the update or a collector is not a failure: nothing is
+// logged or reported, the next start repeats it.
+func TestShutdownIsNoFailure(t *testing.T) {
+	for _, during := range []string{"update", "collector"} {
+		t.Run(during, func(t *testing.T) {
+			a, ts, _, _ := lifecycleAgent(t, newVersion)
+			if err := a.enroll(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			stopped := false
+			if during == "update" {
+				a.client.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					if strings.Contains(r.URL.Path, "/binary/") {
+						stopped = true
+						cancel()
+						return nil, r.Context().Err()
+					}
+					return http.DefaultTransport.RoundTrip(r)
+				})
+			} else {
+				a.state.Reported = true // reports before it updates
+				a.colls[protocol.CollectSoftware] = func(context.Context, *State) (any, []string, error) {
+					stopped = true
+					cancel()
+					return nil, nil, errors.New("query timed out")
+				}
+				delete(a.colls, protocol.CollectSMART)
+			}
+			if _, err := a.cycle(ctx); !errors.Is(err, context.Canceled) || !stopped {
+				t.Fatalf("cycle: %v, stopped %v", err, stopped)
+			}
+			if st := LoadState(); st.UpdateResult != nil || st.PendingUpdate != nil {
+				t.Fatalf("recorded as a failure: %+v %+v", st.UpdateResult, st.PendingUpdate)
+			}
+			if d := a.diagnostics(); len(d.Log) != 0 {
+				t.Fatalf("logged: %+v", d.Log)
+			}
+			// The next start gets the update offered again at once.
+			a.client = NewClient(ts.URL, a.cfg.Credential)
+			a.colls = map[string]Collector{}
+			if _, err := a.cycle(t.Context()); !errors.Is(err, ErrRestart) {
+				t.Fatalf("update not repeated: %v", err)
+			}
+		})
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 // TestAgentLifecycle runs the agent against a real server: enrollment,
 // reporting, signed update download, self test and binary swap. A device
 // that reported before sends its data before it updates.
