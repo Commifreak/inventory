@@ -191,6 +191,9 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 		}
 	}
 	if err := a.collectAndReport(ctx, resp.CollectNow); err != nil {
+		if ctx.Err() != nil { // the agent is being stopped
+			return 0, ctx.Err()
+		}
 		a.log.Warn("report failed", "err", err)
 	}
 	if offered && !updateFirst {
@@ -206,11 +209,16 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 }
 
 // tryUpdate installs an offered update. It returns ErrRestart on success and
-// nil on failure, which is logged and reported with the next check-in.
+// nil on failure, which is logged and reported with the next check-in. An
+// update interrupted by a shutdown is not a failure (the server would raise
+// an alert and wait before offering it again); the next start repeats it.
 func (a *Agent) tryUpdate(ctx context.Context, offer *protocol.UpdateOffer) error {
 	err := a.update(ctx, offer)
 	if err == nil || errors.Is(err, ErrRestart) {
 		return err
+	}
+	if ctx.Err() != nil { // the device shuts down: not a failed update
+		return ctx.Err()
 	}
 	a.log.Error("update failed", "to", offer.Version, "err", err)
 	a.state.UpdateResult = &protocol.UpdateResult{FromVersion: Version, ToVersion: offer.Version, Success: false, Error: err.Error(), Time: time.Now()}
@@ -313,7 +321,9 @@ func (a *Agent) runCollector(ctx context.Context, name string) (sec protocol.Sec
 	if err != nil {
 		sec.Error = err.Error()
 		sec.Data = nil
-		a.log.Warn("collector failed", "collector", name, "err", err)
+		if ctx.Err() == nil { // not when the agent is being stopped
+			a.log.Warn("collector failed", "collector", name, "err", err)
+		}
 	} else {
 		a.log.Debug("collector done", "collector", name, "ms", sec.DurationMs, "warnings", len(warns))
 	}
