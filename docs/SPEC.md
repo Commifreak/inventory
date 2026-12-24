@@ -109,6 +109,9 @@ software 12 h, autostart 12 h, events 4 h.
 - Policy: global pause; rings `test`, `early`, `stable`, each following "latest" or
   a fixed version (promote button); per device: pin a version (also rollback) or
   "update now" (works while paused); bulk actions in the device list.
+- Order: the agent reports its due data, then updates. Only a new installation that has not delivered
+  data yet (`State.Reported`) updates first, so an old installer file leads to one collection by the
+  current version; if that update fails, the installed version reports.
 - Agent: download → hash + signature check → self test of the new binary (version,
   config, state, collectors) → swap (old binary kept) → restart via service manager →
   confirm at next check-in; automatic rollback if the new version keeps failing. A
