@@ -2,7 +2,6 @@ package agent
 
 import (
 	"regexp"
-	"strings"
 
 	"github.com/yusufpapurcu/wmi"
 	"golang.org/x/sys/windows/registry"
@@ -49,8 +48,9 @@ var monitorInstanceSuffix = regexp.MustCompile(`_\d+$`)
 func windowsDisplays() ([]protocol.Display, error) {
 	var conns []wmiMonitorConnection
 	if err := wmi.QueryNamespace("SELECT InstanceName, Active, VideoOutputTechnology FROM WmiMonitorConnectionParams", &conns, `root\WMI`); err != nil {
-		// Machines without a monitor driver (VMs, servers) do not support the class.
-		if s := strings.ToLower(err.Error()); strings.Contains(s, "not supported") || strings.Contains(s, "0x8004100c") {
+		// No active monitor (switched off, unplugged) or no monitor driver
+		// (VMs, servers): nothing to list, not a problem.
+		if wmiErrorCode(err) == wbemNotSupported {
 			return nil, nil
 		}
 		return nil, err

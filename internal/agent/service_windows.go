@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -49,7 +48,7 @@ func PlatformMain(args []string) (bool, int) {
 	}
 	if !isElevated() {
 		if err := relaunchElevated("install"); err != nil {
-			if !strings.Contains(err.Error(), "canceled") && !strings.Contains(err.Error(), "1223") {
+			if !errors.Is(err, windows.ERROR_CANCELLED) { // "No" in the UAC prompt
 				messageBox(productName, tr(dlgInstallFailed, err.Error()), mbIconError)
 			}
 			return true, 1
