@@ -257,3 +257,5 @@ ul.changes li { margin: .15rem 0; }
 .tipbox[hidden] { display: none; }
 .hsilist { list-style: none; margin: .25rem 0 0; padding: 0; font-size: .85rem; }
 .hsilist li { margin: .1rem 0; }
+.speedtest { margin-top: .75rem; }
+button:disabled { opacity: .5; cursor: not-allowed; }

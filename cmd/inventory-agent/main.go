@@ -27,6 +27,7 @@ Usage:
   inventory-agent proxy [URL]               show the proxy used for URL (default: server)
   inventory-agent collect [collector ...]   print collected data as JSON
   inventory-agent settings                  print the state of the enforceable settings (Windows)
+  inventory-agent speedtest                 measure the internet connection (Cloudflare)
   inventory-agent run                       run in the foreground
   inventory-agent version
 
@@ -80,6 +81,10 @@ func main() {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(agent.ReadSettings())
+	case "speedtest":
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(agent.SpeedTest(context.Background()))
 	case "install":
 		fs := flag.NewFlagSet("install", flag.ExitOnError)
 		server := fs.String("server", "", "server URL")

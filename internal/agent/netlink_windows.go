@@ -1,13 +1,25 @@
 package agent
 
 import (
+	"context"
 	"errors"
+	"net"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-type linkSpeed struct{ rx, tx int }
+type linkSpeed struct {
+	rx, tx   int
+	wireless bool
+}
+
+// interfaceLink returns the type and speed of a network interface.
+func interfaceLink(_ context.Context, ifc net.Interface) (wireless bool, mbps int) {
+	links, _ := windowsLinkSpeeds()
+	l := links[uint32(ifc.Index)]
+	return l.wireless, max(l.rx, 0)
+}
 
 // windowsLinkSpeeds returns the speeds of all connected adapters in Mbps by
 // interface index (the values of the Windows network settings).
@@ -27,7 +39,7 @@ func windowsLinkSpeeds() (map[uint32]linkSpeed, error) {
 		out := map[uint32]linkSpeed{}
 		for a := first; a != nil; a = a.Next {
 			if a.OperStatus == windows.IfOperStatusUp {
-				out[a.IfIndex] = linkSpeed{rx: bpsToMbps(a.ReceiveLinkSpeed), tx: bpsToMbps(a.TransmitLinkSpeed)}
+				out[a.IfIndex] = linkSpeed{rx: bpsToMbps(a.ReceiveLinkSpeed), tx: bpsToMbps(a.TransmitLinkSpeed), wireless: a.IfType == windows.IF_TYPE_IEEE80211}
 			}
 		}
 		return out, nil

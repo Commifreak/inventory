@@ -49,6 +49,7 @@ func newWebUI(s *Server) (*webUI, error) {
 		"derefB":        func(b *bool) bool { return b != nil && *b },
 		"updateBlocked": updateBlocked,
 		"mbps":          formatMbps,
+		"speed":         formatSpeed,
 		"isSet":         func(b *bool) bool { return b != nil },
 		"join":          strings.Join,
 		"lower":         strings.ToLower,
@@ -603,4 +604,12 @@ func formatMbps(n int) string {
 		return fmt.Sprintf("%d Mbps", n)
 	}
 	return strconv.FormatFloat(math.Round(float64(n)/100)/10, 'f', -1, 64) + " Gbps"
+}
+
+// formatSpeed shows a measured speed; slow ones with a decimal.
+func formatSpeed(mbps float64) string {
+	if mbps < 10 {
+		return strconv.FormatFloat(math.Round(mbps*10)/10, 'f', -1, 64) + " Mbps"
+	}
+	return formatMbps(int(math.Round(mbps)))
 }

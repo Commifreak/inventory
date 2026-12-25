@@ -71,6 +71,24 @@ type CheckinRequest struct {
 	// Managed is set when the agent is updated by something else than the
 	// server, e.g. "home-assistant" for the Home Assistant add-on.
 	Managed string `json:"managed,omitempty"`
+	// Features lists optional requests this agent understands (Feature*).
+	Features []string `json:"features,omitempty"`
+}
+
+// FeatureSpeedTest: the agent runs a speed test when CheckinResponse asks.
+const FeatureSpeedTest = "speedtest"
+
+// SpeedTestResult is one internet speed test, sent to /speedtest. The server
+// only asks for it; the test server and all limits are fixed in the agent.
+type SpeedTestResult struct {
+	DownMbps float64 `json:"down_mbps,omitempty"`
+	UpMbps   float64 `json:"up_mbps,omitempty"`
+	PingMs   float64 `json:"ping_ms,omitempty"`
+	// Adapter is the network connection used, LinkMbps its speed.
+	Adapter  string `json:"adapter,omitempty"`
+	Wireless bool   `json:"wireless,omitempty"`
+	LinkMbps int    `json:"link_mbps,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 // AgentDiagnostics help to troubleshoot an agent from the server.
@@ -151,6 +169,8 @@ type CheckinResponse struct {
 	Update *UpdateOffer `json:"update,omitempty"`
 	// CollectNow lists collectors the agent should run immediately.
 	CollectNow []string `json:"collect_now,omitempty"`
+	// SpeedTest asks for one internet speed test (requested by a user).
+	SpeedTest bool `json:"speed_test,omitempty"`
 	// Revoked tells the agent that the device was removed on the server.
 	// The agent stops reporting but does not uninstall itself.
 	Revoked    bool      `json:"revoked,omitempty"`

@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -239,6 +240,10 @@ func (s *Server) handleCheckin(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+	}
+	// Not together with an update: a new installation restarts for it first.
+	if resp.Update == nil && slices.Contains(req.Features, protocol.FeatureSpeedTest) {
+		resp.SpeedTest, _ = s.store.StartSpeedTest(ctx, d.ID, now)
 	}
 	if d.CollectNow != "" {
 		resp.CollectNow = strings.Split(d.CollectNow, ",")

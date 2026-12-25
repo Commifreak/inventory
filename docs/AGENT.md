@@ -71,6 +71,7 @@ server, the add-on enrolls again with the token from its options.
 ```
 inventory-agent status            # enrollment, proxy, last check-in, last collector runs
 inventory-agent proxy [URL]       # proxy used for URL (default: the server URL) and its source
+inventory-agent speedtest         # measure the internet connection (Cloudflare)
 inventory-agent collect [name…]   # run collectors and print the JSON (diagnostics)
 inventory-agent settings          # state of the enforceable Windows settings (read only)
 inventory-agent run               # foreground (debug: INVENTORY_DEBUG=1)
@@ -116,9 +117,25 @@ the server.
 
 ![The Policies tab of a device: state, the policy that applies and the device's own choice](screenshots/device-policies.png)
 
+## Internet speed test
+
+*Run speed test* in the network card of a device asks its agent to measure download, upload and
+ping. The test runs at the next check-in (within 15 minutes; if the device is off, after it is
+switched on, at the latest 7 days after the request) and the last 10 results stay visible.
+
+- Only when somebody presses the button, never on its own, and at most every 10 minutes.
+- Measured against Cloudflare (`speed.cloudflare.com`), which sees the public IP address of the
+  device. The address is fixed in the agent, the server cannot change it.
+- At most 10 seconds and 500 MB per direction – mind this on metered connections.
+- The system proxy is used. Other downloads, a VPN or weak Wi-Fi lower the result; the table
+  shows which connection was used and its link speed.
+
+On the device itself: `inventory-agent speedtest`.
+
 ## What the agent does not do
 
-- No remote commands, scripts or file transfer.
+- No remote commands, scripts or file transfer. The server can only ask for the enforced
+  settings above and for the internet speed test below.
 - No changes to the system apart from the enforced settings above: update
   searches only read; on Linux package lists
   are not refreshed (the timestamp of the last refresh is reported instead).

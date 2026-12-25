@@ -41,7 +41,7 @@
 {{end}}
 
 {{/* ================================================================== */}}
-{{define "tab_overview"}}{{$d := .Data}}
+{{define "tab_overview"}}{{$d := .Data}}{{$dev := $d.D}}{{$csrf := .CSRF}}
 {{template "sectionmeta" index $d.Meta "system"}}
 {{with $d.Sys}}
 <div class="grid">
@@ -240,6 +240,21 @@
     <td class="nowrap">{{if .LinkMbps}}{{mbps .LinkMbps}}{{if .LinkTxMbps}}<div class="sub">sends {{mbps .LinkTxMbps}}</div>{{end}}{{else}}<span class="muted">–</span>{{end}}</td>
     <td class="mono small">{{$ips := splitIPs .}}{{range $i, $ip := $ips.Main}}{{if $i}}<br>{{end}}{{template "ipentry" $ip}}{{end}}{{if $ips.More}}<details class="ips"><summary>+{{len $ips.More}} more</summary>{{range $ips.More}}{{template "ipentry" .}}<br>{{end}}</details>{{end}}{{if isSet .DHCP}}<div class="sub">{{if derefB .DHCP}}DHCP{{else}}static{{end}}</div>{{end}}</td><td class="mono small nowrap">{{.MAC}}</td></tr>{{end}}
   </tbody></table></div>
+  {{with $d.SpeedTest}}
+  <h3 id="speedtest">Internet speed {{template "tip" "The device measures against Cloudflare (speed.cloudflare.com) when you ask for it, never on its own: up to 10 seconds and 500 MB per direction. Cloudflare sees the public IP address of the device. Other downloads, a VPN or weak Wi-Fi lower the result."}}</h3>
+  {{if .Tests}}<div class="tablewrap"><table class="compact"><thead><tr><th>Date</th><th>Download</th><th>Upload</th><th>Ping</th><th>Connection</th></tr></thead><tbody>
+  {{range .Tests}}<tr>
+    {{if eq .State "done"}}<td class="nowrap">{{fmtTime .FinishedAt}}</td><td class="nowrap">{{speed .DownMbps}}</td><td class="nowrap">{{speed .UpMbps}}</td><td class="nowrap">{{printf "%.0f" .PingMs}} ms</td>
+    <td>{{.Adapter}}{{if .Wireless}} 📶{{end}}{{if .LinkMbps}} <span class="sub">{{mbps .LinkMbps}}</span>{{end}}</td>
+    {{else if eq .State "failed"}}<td class="nowrap">{{fmtTime .FinishedAt}}</td><td colspan="4"><span class="badge st-warning">failed</span> <span class="mono small">{{.Error}}</span></td>
+    {{else}}<td class="nowrap">{{fmtTime .RequestedAt}}</td><td colspan="4">{{if eq .State "waiting"}}<span class="badge">requested</span> <span class="sub">runs at the next check-in</span>
+      {{else if eq .State "running"}}<span class="badge st-info">running</span> <span class="sub">reload the page in a minute</span>
+      {{else if eq .State "expired"}}<span class="badge">not run</span> <span class="sub">the device was off for 7 days or its agent is too old</span>
+      {{else}}<span class="badge">no result</span> <span class="sub">the device was probably switched off during the test</span>{{end}}</td>{{end}}
+  </tr>{{end}}
+  </tbody></table></div>{{end}}
+  {{if $dev.RevokedAt.IsZero}}<form method="post" class="speedtest" action="/devices/{{$dev.ID}}/speedtest">{{template "csrf" $csrf}}<button{{if or .Busy .Paused}} disabled{{end}}>Run speed test</button>{{if .Paused}} <span class="sub">available again 10 minutes after the last test</span>{{end}}</form>{{end}}
+  {{end}}
 </section>
 <div class="grid">
 {{with .PiPower}}

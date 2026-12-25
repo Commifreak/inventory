@@ -118,6 +118,11 @@ func (c *Client) Report(ctx context.Context, rep protocol.Report) error {
 	return c.do(ctx, http.MethodPost, protocol.APIPrefix+"/report", rep, true, nil)
 }
 
+// SpeedTest delivers the result of a speed test.
+func (c *Client) SpeedTest(ctx context.Context, res protocol.SpeedTestResult) error {
+	return c.do(ctx, http.MethodPost, protocol.APIPrefix+"/speedtest", res, false, nil)
+}
+
 // Ping checks that the server is reachable.
 func (c *Client) Ping(ctx context.Context) error {
 	return c.do(ctx, http.MethodGet, protocol.APIPrefix+"/ping", nil, false, nil)
