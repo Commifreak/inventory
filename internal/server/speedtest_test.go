@@ -97,9 +97,89 @@ func TestSpeedTestRequest(t *testing.T) {
 		t.Error("expired request delivered")
 	}
 	for range 12 {
-		_ = s.store.RequestSpeedTest(ctx, er.DeviceID, time.Now())
+		_ = s.store.RequestSpeedTest(ctx, er.DeviceID, 0, time.Now())
 	}
 	if l, _ := s.store.SpeedTests(ctx, er.DeviceID); len(l) != 10 {
 		t.Errorf("%d tests kept, want 10", len(l))
+	}
+}
+
+// Whoever asked for the test gets a mail when the result comes late.
+func TestSpeedTestLateMail(t *testing.T) {
+	s, ts, fm := newTestServer(t)
+	ctx := t.Context()
+	toks, _ := s.store.ListTokens(ctx)
+	er := enroll(t, ts, toks[0].Token, protocol.Identity{Hostname: "PC", OS: "windows", Arch: "amd64", HardwareID: "HW"})
+	postJSON(t, ts.URL+protocol.APIPrefix+"/report", er.Credential, sampleReport(time.Now()), nil)
+	admin, _ := s.store.UserByName(ctx, "admin")
+	_ = s.store.SetPassword(ctx, admin.ID, admin.PasswordHash, false)
+	other, _ := s.store.CreateArea(ctx, "Other", "")
+	addUser(t, s, "bob", false, toks[0].AreaID)
+	addUser(t, s, "eve", false, other.ID)
+	for _, n := range []string{"bob", "eve"} {
+		u, _ := s.store.UserByName(ctx, n)
+		_ = s.store.UpdateUserOIDC(ctx, u.ID, "sub-"+n, n+"@example.com")
+	}
+	run := func(user string, age time.Duration, res protocol.SpeedTestResult) []string {
+		t.Helper()
+		fm.sent, fm.to, fm.mails = nil, nil, nil
+		u, _ := s.store.UserByName(ctx, user)
+		if err := s.store.RequestSpeedTest(ctx, er.DeviceID, u.ID, time.Now().Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = s.store.StartSpeedTest(ctx, er.DeviceID, time.Now())
+		if code := postJSON(t, ts.URL+protocol.APIPrefix+"/speedtest", er.Credential, res, nil); code != 200 {
+			t.Fatalf("result: %d", code)
+		}
+		s.wg.Wait()
+		return fm.sent
+	}
+	ok := protocol.SpeedTestResult{DownMbps: 251.7, UpMbps: 42.6, PingMs: 9.1, Adapter: "Ethernet", LinkMbps: 1000}
+	if m := run("bob", 2*time.Hour, ok); len(m) != 0 {
+		t.Errorf("mail without SMTP: %v", m)
+	}
+	_ = s.store.PutSetting(ctx, setSMTP, SMTPSettings{Host: "localhost", From: "inv@example.com", Port: 25})
+	if m := run("bob", 10*time.Minute, ok); len(m) != 0 {
+		t.Errorf("mail for a result in time: %v", m)
+	}
+	if m := run("admin", 2*time.Hour, ok); len(m) != 0 {
+		t.Errorf("mail for a user without address: %v", m)
+	}
+	if m := run("eve", 2*time.Hour, ok); len(m) != 0 {
+		t.Errorf("mail to a user who does not see the device: %v", m)
+	}
+	m := run("bob", 2*time.Hour, ok)
+	if len(m) != 1 || !strings.HasSuffix(m[0], "Speed test finished: PC") || strings.Join(fm.to[0], ",") != "bob@example.com" {
+		t.Fatalf("late result: %v to %v", m, fm.to)
+	}
+	for _, w := range []string{"Download: 252 Mbps", "Upload: 43 Mbps", "Ping: 9 ms", "Connection: Ethernet, 1 Gbps"} {
+		if !strings.Contains(fm.mails[0].Text, w) {
+			t.Errorf("%q missing in %s", w, fm.mails[0].Text)
+		}
+	}
+	if m := run("bob", 2*time.Hour, protocol.SpeedTestResult{Error: "latency: timeout"}); len(m) != 1 || !strings.HasSuffix(m[0], "Speed test failed: PC") ||
+		!strings.Contains(fm.mails[0].Text, "Reason: latency: timeout") {
+		t.Errorf("late failure: %v", m)
+	}
+
+	// The hint next to the button; the user is stored with the request.
+	_, _ = s.store.DB.Exec(`DELETE FROM speed_tests`)
+	const hint = "You get a mail if it takes longer"
+	bob, _ := login(t, ts, "bob", "area-password-123")
+	adm, _ := login(t, ts, "admin", "initial-password-1")
+	page := "/devices/" + er.DeviceID
+	if _, p := bob.get(page); !strings.Contains(p, hint) {
+		t.Error("hint missing")
+	}
+	bob.post(page+"/speedtest", nil)
+	if _, p := bob.get(page); !strings.Contains(p, hint) {
+		t.Error("hint missing while waiting")
+	}
+	if _, p := adm.get(page); strings.Contains(p, hint) {
+		t.Error("hint for a user without address")
+	}
+	u, _ := s.store.UserByName(ctx, "bob")
+	if l, _ := s.store.SpeedTests(ctx, er.DeviceID); len(l) != 1 || l[0].RequestedBy != u.ID {
+		t.Errorf("requester not stored: %+v", l)
 	}
 }

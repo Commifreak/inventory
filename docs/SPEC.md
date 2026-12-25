@@ -115,6 +115,9 @@ software 12 h, autostart 12 h, events 4 h.
 - Agents announce support in `features`; older ones do not get the request. It is not combined
   with an update offer. One test per 10 minutes and device; a request expires after 7 days; no result
   within 10 minutes = the device was switched off.
+- A result (or failure) more than 30 minutes after the request – the device was off – is mailed to the
+  user who asked for it (`requested_by`; the address comes from OIDC, local accounts have none; in a support
+  session the superadmin), if they still have access to the device. No setting; expired requests send nothing.
 - Chosen over a test against the own server, which would measure the server's connection.
 
 ## Self-updates
