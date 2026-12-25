@@ -94,6 +94,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+protocol.APIPrefix+"/enroll", s.handleEnroll)
 	mux.HandleFunc("POST "+protocol.APIPrefix+"/checkin", s.agentAuth(s.handleCheckin))
 	mux.HandleFunc("POST "+protocol.APIPrefix+"/report", s.agentAuth(s.handleReport))
+	mux.HandleFunc("POST "+protocol.APIPrefix+"/speedtest", s.agentAuth(s.handleSpeedTestResult))
 	mux.HandleFunc("GET "+protocol.APIPrefix+"/binary/{version}/{os}/{arch}", s.agentAuth(s.handleAgentBinary))
 	mux.HandleFunc("GET "+protocol.APIPrefix+"/ping", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "server_time": time.Now().UTC()})

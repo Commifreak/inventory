@@ -174,7 +174,7 @@ func TestAreaIsolation(t *testing.T) {
 			t.Errorf("GET %s: %d, want 404", p, code)
 		}
 	}
-	for _, p := range []string{"/settings", "/rules", "/policies", "/update-now", "/collect", "/revoke", "/delete", "/area"} {
+	for _, p := range []string{"/settings", "/rules", "/policies", "/update-now", "/collect", "/speedtest", "/revoke", "/delete", "/area"} {
 		if code, _ := bob.post("/devices/"+devA.DeviceID+p, url.Values{"display_name": {"hacked"}, "area_id": {strconv.FormatInt(areaB.ID, 10)}}); code != http.StatusNotFound && code != http.StatusForbidden {
 			t.Errorf("POST %s: %d", p, code)
 		}

@@ -144,7 +144,8 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 	if !a.state.Revoked {
 		diagnostics.Settings = a.settingsState()
 	}
-	req := protocol.CheckinRequest{AgentVersion: Version, Identity: Identity(), BootTime: BootTime(), AgentTime: time.Now(), LastCollected: a.state.LastRun, UpdateResult: a.state.UpdateResult, Diagnostics: diagnostics, Managed: managedBy()}
+	req := protocol.CheckinRequest{AgentVersion: Version, Identity: Identity(), BootTime: BootTime(), AgentTime: time.Now(), LastCollected: a.state.LastRun, UpdateResult: a.state.UpdateResult, Diagnostics: diagnostics, Managed: managedBy(),
+		Features: []string{protocol.FeatureSpeedTest}}
 	resp, err := a.client.Checkin(ctx, req)
 	if errors.Is(err, ErrUnauthorized) {
 		if a.reEnrollFromOptions() {
@@ -195,6 +196,11 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 			return 0, ctx.Err()
 		}
 		a.log.Warn("report failed", "err", err)
+	}
+	if resp.SpeedTest {
+		if a.speedTest(ctx); ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
 	}
 	if offered && !updateFirst {
 		if err := a.tryUpdate(ctx, resp.Update); err != nil {

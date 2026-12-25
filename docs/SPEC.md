@@ -10,9 +10,10 @@ discussed first.
 - Server as a single Docker container, publicly reachable behind Traefik (TLS by Traefik).
 - One-click agent installation without any configuration on the client;
   agents get all settings from the server, including updates.
-- Read-only monitoring: no remote actions on clients. Single exception (decided
+- Read-only monitoring: no remote actions on clients. Two exceptions (decided
   2026-12): a fixed list of settings the agents enforce when a policy says so, see
-  "Policies (enforced settings)".
+  "Policies (enforced settings)", and the internet speed test somebody requests on the
+  device page, see "Speed test".
 - Alerts via SMTP, configurable on the server.
 - Everything (UI, mails, code, docs) in English. Project may become open source (MIT).
 - Anyone can run their own server; per-installation secrets are generated automatically.
@@ -100,6 +101,22 @@ software 12 h, autostart 12 h, events 4 h.
 - Code signing (Authenticode) is planned; the tag mechanism is designed to keep
   signatures valid (certificate table). Currently unsigned.
 
+## Speed test
+
+- Requested with a button in the network card of the device page (area users for their devices; audit
+  `device.speedtest`), never automatic, no alert, not in the CSV export. The last 10 are kept (`speed_tests`).
+- The server only sends `speed_test: true` with the check-in response – no address, no size. Fixed in
+  the agent (`internal/agent/speedtest.go`): speed.cloudflare.com (`/__down`, `/__up`, the endpoints of
+  Cloudflare's own open source speed test), 4 connections, at most 10 s and 500 MB per direction, at
+  least 9 minutes between two tests. Nothing but the request itself is sent there; Cloudflare sees the public IP address.
+- Runs after the report of that check-in and uses the system proxy. Result: download and upload (without the
+  first 2 s), median latency without the server's processing time, the network connection used
+  with its link speed.
+- Agents announce support in `features`; older ones do not get the request. It is not combined
+  with an update offer. One test per 10 minutes and device; a request expires after 7 days; no result
+  within 10 minutes = the device was switched off.
+- Chosen over a test against the own server, which would measure the server's connection.
+
 ## Self-updates
 
 - Agent binaries ship inside the server image; the server copies them into the
@@ -156,7 +173,7 @@ software 12 h, autostart 12 h, events 4 h.
   macOS: system_profiler, untested; the current resolution is not collected – it belongs to the
   user session; outputs without an EDID are skipped – server graphics and PCs used only via remote
   desktop report phantom outputs; the diagonal snaps to the usual size within 0.15″, since panels
-  report whole millimetres; placeholder serials like "0000000000001" are dropped); volumes with usage (incl. removable ones – USB sticks, memory cards – marked "removable"; Windows `DriveType` 2, Linux lsblk `RM`; the low disk space rule skips them); network adapters (link speed – Windows `GetAdaptersAddresses`, Linux sysfs, Wi-Fi via `iw` if installed, macOS wired only via `ifconfig`; shown only, no alert, no speed test; IPs, MAC, gateway,
+  report whole millimetres; placeholder serials like "0000000000001" are dropped); volumes with usage (incl. removable ones – USB sticks, memory cards – marked "removable"; Windows `DriveType` 2, Linux lsblk `RM`; the low disk space rule skips them); network adapters (link speed – Windows `GetAdaptersAddresses`, Linux sysfs, Wi-Fi via `iw` if installed, macOS wired only via `ifconfig`; shown only, no alert; IPs, MAC, gateway,
   DNS, DHCP, Wi-Fi SSID; IPv6 addresses labelled temporary/stable/DHCPv6/static/deprecated –
   Linux `ip -j addr` flags, macOS `ifconfig` flags, Windows `MSFT_NetIPAddress` origins with
   temporary = router advertisement + random suffix + prefix length 128 –, plus ULA/link-local;

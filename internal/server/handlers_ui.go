@@ -54,6 +54,7 @@ func (w *webUI) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /devices/{id}/policies", s.requireUser(w.handleDevicePolicies))
 	mux.HandleFunc("POST /devices/{id}/update-now", s.requireUser(w.handleDeviceUpdateNow))
 	mux.HandleFunc("POST /devices/{id}/collect", s.requireUser(w.handleDeviceCollect))
+	mux.HandleFunc("POST /devices/{id}/speedtest", s.requireUser(w.handleDeviceSpeedTest))
 	mux.HandleFunc("POST /devices/{id}/revoke", s.requireUser(w.handleDeviceRevoke))
 	mux.HandleFunc("POST /devices/{id}/delete", s.requireUser(w.handleDeviceDelete))
 	mux.HandleFunc("POST /devices/{id}/area", s.requireSuper(w.handleDeviceArea))
@@ -379,6 +380,9 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch tab {
+	case "overview":
+		tests, _ := s.store.SpeedTests(ctx, d.ID)
+		data["SpeedTest"] = newSpeedTestView(tests, now)
 	case "disks":
 		if smart, ok := decodeSnap[protocol.SmartData](snaps, protocol.CollectSMART); ok {
 			var disks []diskView

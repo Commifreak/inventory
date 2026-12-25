@@ -16,7 +16,8 @@ status, software inventory and e-mail alerts, in one Docker container.
 - **Zero-touch** – agents get all settings from the server and update themselves
   (signed updates, rollout rings, pause, manual update, automatic rollback).
 - **Monitoring, not remote control** – agents only report; the server cannot run commands
-  on clients. The one exception is opt-in: policies for a short, fixed list of Windows
+  on clients. Two exceptions, both opt-in: an internet speed test you start on the device page
+  (against Cloudflare, limits fixed in the agent), and policies for a short, fixed list of Windows
   settings (fast startup off, full right-click menu, battery percentage, no phone panel in
   Start, file name extensions and hidden files shown, Explorer opens to This PC, no web
   results in the Start search), monitored or enforced globally, per area or per device – the server only names
@@ -32,7 +33,7 @@ status, software inventory and e-mail alerts, in one Docker container.
 | Disks | SMART for all disks (system disk highlighted): health, temperature, reallocated/pending/uncorrectable sectors, NVMe wear and spare, trends; previously seen disks (unplugged or replaced) |
 | Updates | Windows Update (pending, history incl. failures with error codes, reboot pending, WSUS, services) · apt/dnf/zypper/pacman · macOS softwareupdate |
 | Software | Installed software with change log (installed / updated / removed); search across all devices – which devices have a program, in which version |
-| System | OS and build, end of support, hardware (memory modules, slots, storage controllers, graphics cards and drivers, displays with model, size, resolution, year and serial number), volumes (incl. USB sticks and memory cards), network (link speed, IPs, gateway, DNS, Wi-Fi), time servers, boot duration and what slowed it down, power history (starts, sleeps, shutdowns and who triggered them), last logons and administrators |
+| System | OS and build, end of support, hardware (memory modules, slots, storage controllers, graphics cards and drivers, displays with model, size, resolution, year and serial number), volumes (incl. USB sticks and memory cards), network (link speed, IPs, gateway, DNS, Wi-Fi; internet speed test on demand), time servers, boot duration and what slowed it down, power history (starts, sleeps, shutdowns and who triggered them), last logons and administrators |
 | Firmware | Linux (fwupd): devices, available and failed firmware updates, platform security (HSI) |
 | Software RAID | Linux md arrays: state, rebuilds, last scrub, mismatches, read errors and bad blocks |
 | Security | Defender (incl. passive mode), Smart App Control, Secure Boot, the 2023 UEFI CA certificates and the boot manager they sign, TPM, activation, BitLocker / LUKS / FileVault, battery health – also as a security view of all devices in the device list |

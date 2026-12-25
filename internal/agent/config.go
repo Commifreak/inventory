@@ -40,6 +40,8 @@ type State struct {
 	// Reported is set once this enrollment delivered data; until then an
 	// offered update is installed before collecting.
 	Reported bool `json:"reported,omitempty"`
+	// LastSpeedTest limits how often the server can ask for a speed test.
+	LastSpeedTest time.Time `json:"last_speed_test,omitzero"`
 	// SettingsChanged maps an enforced setting to when the agent last
 	// changed it.
 	SettingsChanged map[string]time.Time `json:"settings_changed,omitempty"`
