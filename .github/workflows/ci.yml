@@ -68,6 +68,7 @@ jobs:
           "boot: $($r.sections.system.data.boot | ConvertTo-Json -Compress -Depth 4)"
           "gpus: $($hw.gpus | ConvertTo-Json -Compress)"
           "displays: $($hw.displays | ConvertTo-Json -Compress)"
+          "network: $($r.sections.system.data.network | Select-Object name, link_mbps, link_tx_mbps | ConvertTo-Json -Compress)"
           "power: $($r.sections.system.data.power | Select-Object -First 3 | ConvertTo-Json -Compress -Depth 4)"
           "settings: $(.\inventory-agent.exe settings | Out-String)"
           $st = (.\inventory-agent.exe selftest | Out-String).Trim()

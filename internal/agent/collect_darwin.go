@@ -162,8 +162,10 @@ func collectSystemDarwin(ctx context.Context, _ *State) (any, []string, error) {
 		}
 	}
 	if out, err := runCmd(ctx, "ifconfig"); err == nil {
-		v6 := parseIfconfigV6(out)
+		v6, speeds := parseIfconfigV6(out), parseIfconfigSpeeds(out)
 		for i := range info.Network {
+			n := speeds[info.Network[i].Name]
+			setLinkSpeed(&info.Network[i], n, n)
 			info.Network[i].AddrInfo = addrInfoFor(info.Network[i].IPs, v6[info.Network[i].Name])
 		}
 	}

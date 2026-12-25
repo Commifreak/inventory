@@ -137,8 +137,9 @@ func sampleReport(now time.Time) protocol.Report {
 						Ports: []protocol.StoragePort{{Port: "1", Occupied: true, Speed: "6.0 Gbps", Device: "Samsung SSD 870", Path: "/dev/sda"}, {Port: "2"}}}}},
 			Volumes: []protocol.Volume{{Mount: "C:", FS: "NTFS", SizeBytes: 500 << 30, FreeBytes: 10 << 30, System: true, Encrypted: ptr(false), Encryption: "BitLocker off"},
 				{Mount: "F:", Label: "USB stick", FS: "FAT32", SizeBytes: 32 << 30, FreeBytes: 0, Removable: true}},
-			Network: []protocol.NetAdapter{{Name: "Ethernet", IPs: []string{"192.168.1.10/24", "fe80::1/64"}, Up: true, DHCP: ptr(true)}},
-			Users:   protocol.UsersInfo{CurrentUsers: []string{"PC\\anna"}, Admins: []string{"PC\\Administrator", "PC\\anna"}, LastLogons: []protocol.UserLogon{{User: "anna", Time: now}}},
+			Network: []protocol.NetAdapter{{Name: "Ethernet", IPs: []string{"192.168.1.10/24", "fe80::1/64"}, Up: true, DHCP: ptr(true), LinkMbps: 1000},
+				{Name: "Wi-Fi", Up: true, Wireless: true, LinkMbps: 867, LinkTxMbps: 2402}},
+			Users: protocol.UsersInfo{CurrentUsers: []string{"PC\\anna"}, Admins: []string{"PC\\Administrator", "PC\\anna"}, LastLogons: []protocol.UserLogon{{User: "anna", Time: now}}},
 			Security: protocol.SecurityInfo{
 				SecureBoot: &protocol.SecureBootInfo{Supported: true, Enabled: true, DBHasWindowsUEFICA2023: ptr(false), ServicingStatus: "NotStarted",
 					DBHasMicrosoftUEFICA2023: ptr(false), DBHasMicrosoftUEFICA2011: ptr(false)},
@@ -362,6 +363,9 @@ func TestEndToEnd(t *testing.T) {
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "AMD Radeon RX 9070 GRE <span class=\"muted\">(12.0 GiB)</span>") || !strings.Contains(p, "Adrenalin 25.3.1 · driver 32.0.21013.1000 <span class=\"nowrap\">(2025-03-01)") {
 		t.Errorf("graphics missing on the overview")
+	}
+	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, `<td class="nowrap">1 Gbps</td>`) || !strings.Contains(p, `867 Mbps<div class="sub">sends 2.4 Gbps</div>`) {
+		t.Error("link speeds missing")
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "<h2>Displays</h2>") || !strings.Contains(p, "27″ <span class=\"sub nowrap\">60 × 34 cm</span>") ||
 		!strings.Contains(p, "3840 × 2160 <span class=\"sub\">native · up to 60 Hz</span>") || !strings.Contains(p, "unknown display") {

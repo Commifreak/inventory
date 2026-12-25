@@ -279,6 +279,10 @@ type NetAdapter struct {
 	DHCP        *bool    `json:"dhcp,omitempty"`
 	Up          bool     `json:"up"`
 	Wireless    bool     `json:"wireless,omitempty"`
+	// LinkMbps is the negotiated speed of the connection, 0 = unknown;
+	// LinkTxMbps the send rate where it differs (Wi-Fi).
+	LinkMbps   int `json:"link_mbps,omitempty"`
+	LinkTxMbps int `json:"link_tx_mbps,omitempty"`
 	// AddrInfo tells how global IPv6 addresses were assigned, keyed by the
 	// address without prefix length.
 	AddrInfo map[string]AddrInfo `json:"addr_info,omitempty"`

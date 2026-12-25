@@ -128,6 +128,7 @@ type msftNetIPAddress struct {
 
 type win32NetAdapterConfig struct {
 	Index                uint32
+	InterfaceIndex       uint32
 	Description          string
 	MACAddress           string
 	IPAddress            []string
@@ -329,18 +330,23 @@ func collectSystemWindows(ctx context.Context, _ *State) (any, []string, error) 
 
 	// Network
 	var cfgs []win32NetAdapterConfig
-	warn("network", wmi.Query("SELECT Index, Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSServerSearchOrder, DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=TRUE", &cfgs))
+	warn("network", wmi.Query("SELECT Index, InterfaceIndex, Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSServerSearchOrder, DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=TRUE", &cfgs))
 	var adapters []win32NetAdapter
 	_ = wmi.Query("SELECT Index, NetConnectionID, NetConnectionStatus FROM Win32_NetworkAdapter WHERE NetConnectionID IS NOT NULL", &adapters)
 	byIndex := map[uint32]win32NetAdapter{}
 	for _, a := range adapters {
 		byIndex[a.Index] = a
 	}
+	links, err := windowsLinkSpeeds()
+	warn("network link speed", err)
 	for _, c := range cfgs {
 		a := protocol.NetAdapter{Name: c.Description, Description: c.Description, MAC: c.MACAddress, Gateways: c.DefaultIPGateway, DNS: c.DNSServerSearchOrder, DHCP: boolPtr(c.DHCPEnabled), Up: true}
 		if na, ok := byIndex[c.Index]; ok {
 			a.Name = na.NetConnectionID
 			a.Up = na.NetConnectionStatus == 2
+		}
+		if l, ok := links[c.InterfaceIndex]; ok {
+			setLinkSpeed(&a, l.rx, l.tx)
 		}
 		for i, ip := range c.IPAddress {
 			if i < len(c.IPSubnet) {
