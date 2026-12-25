@@ -253,7 +253,7 @@
       {{else}}<span class="badge">no result</span> <span class="sub">the device was probably switched off during the test</span>{{end}}</td>{{end}}
   </tr>{{end}}
   </tbody></table></div>{{end}}
-  {{if $dev.RevokedAt.IsZero}}<form method="post" class="speedtest" action="/devices/{{$dev.ID}}/speedtest">{{template "csrf" $csrf}}<button{{if or .Busy .Paused}} disabled{{end}}>Run speed test</button>{{if .Paused}} <span class="sub">available again 10 minutes after the last test</span>{{end}}</form>{{end}}
+  {{if $dev.RevokedAt.IsZero}}<form method="post" class="speedtest" action="/devices/{{$dev.ID}}/speedtest">{{template "csrf" $csrf}}<button{{if or .Busy .Paused}} disabled{{end}}>Run speed test</button>{{if .Paused}} <span class="sub">available again 10 minutes after the last test</span>{{else if .MailHint}} <span class="sub">You get a mail if it takes longer than 30 minutes.</span>{{end}}</form>{{end}}
   {{end}}
 </section>
 <div class="grid">

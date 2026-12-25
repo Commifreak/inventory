@@ -122,6 +122,8 @@ the server.
 *Run speed test* in the network card of a device asks its agent to measure download, upload and
 ping. The test runs at the next check-in (within 15 minutes; if the device is off, after it is
 switched on, at the latest 7 days after the request) and the last 10 results stay visible.
+If the result takes longer than 30 minutes, whoever pressed the button gets it by mail (needs
+SMTP and a sign-in with OIDC, which provides the address).
 
 - Only when somebody presses the button, never on its own, and at most every 10 minutes.
 - Measured against Cloudflare (`speed.cloudflare.com`), which sees the public IP address of the

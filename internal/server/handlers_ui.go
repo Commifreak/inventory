@@ -381,8 +381,7 @@ func (w *webUI) handleDevice(rw http.ResponseWriter, r *http.Request) {
 	}
 	switch tab {
 	case "overview":
-		tests, _ := s.store.SpeedTests(ctx, d.ID)
-		data["SpeedTest"] = newSpeedTestView(tests, now)
+		data["SpeedTest"] = s.speedTestView(ctx, d, now)
 	case "disks":
 		if smart, ok := decodeSnap[protocol.SmartData](snaps, protocol.CollectSMART); ok {
 			var disks []diskView

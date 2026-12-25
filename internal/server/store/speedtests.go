@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/commifreak/inventory/internal/protocol"
@@ -21,6 +22,7 @@ const (
 type SpeedTest struct {
 	ID                                 int64
 	RequestedAt, StartedAt, FinishedAt time.Time
+	RequestedBy                        int64 // user ID; 0: unknown or deleted
 	protocol.SpeedTestResult
 }
 
@@ -36,7 +38,7 @@ func (t SpeedTest) Running(now time.Time) bool {
 
 // SpeedTests lists the tests of a device, newest first.
 func (s *Store) SpeedTests(ctx context.Context, deviceID string) ([]SpeedTest, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, requested_at, started_at, finished_at, down_mbps, up_mbps, ping_ms, adapter, wireless, link_mbps, error
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, requested_at, started_at, finished_at, down_mbps, up_mbps, ping_ms, adapter, wireless, link_mbps, error, requested_by
  FROM speed_tests WHERE device_id=? ORDER BY id DESC`, deviceID)
 	if err != nil {
 		return nil, err
@@ -46,19 +48,20 @@ func (s *Store) SpeedTests(ctx context.Context, deviceID string) ([]SpeedTest, e
 	for rows.Next() {
 		var t SpeedTest
 		var requested int64
-		var started, finished sql.NullInt64
-		if err := rows.Scan(&t.ID, &requested, &started, &finished, &t.DownMbps, &t.UpMbps, &t.PingMs, &t.Adapter, &t.Wireless, &t.LinkMbps, &t.Error); err != nil {
+		var started, finished, by sql.NullInt64
+		if err := rows.Scan(&t.ID, &requested, &started, &finished, &t.DownMbps, &t.UpMbps, &t.PingMs, &t.Adapter, &t.Wireless, &t.LinkMbps, &t.Error, &by); err != nil {
 			return nil, err
 		}
 		t.RequestedAt, t.StartedAt, t.FinishedAt = time.Unix(requested, 0), tu(started), tu(finished)
+		t.RequestedBy = by.Int64
 		out = append(out, t)
 	}
 	return out, rows.Err()
 }
 
-// RequestSpeedTest stores a request and drops the oldest tests.
-func (s *Store) RequestSpeedTest(ctx context.Context, deviceID string, now time.Time) error {
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO speed_tests(device_id, requested_at) VALUES(?,?)`, deviceID, now.Unix()); err != nil {
+// RequestSpeedTest stores a request of a user (0: none) and drops the oldest tests.
+func (s *Store) RequestSpeedTest(ctx context.Context, deviceID string, userID int64, now time.Time) error {
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO speed_tests(device_id, requested_at, requested_by) VALUES(?,?,?)`, deviceID, now.Unix(), sql.NullInt64{Int64: userID, Valid: userID != 0}); err != nil {
 		return err
 	}
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM speed_tests WHERE device_id=? AND id NOT IN (SELECT id FROM speed_tests WHERE device_id=? ORDER BY id DESC LIMIT ?)`,
@@ -77,17 +80,23 @@ func (s *Store) StartSpeedTest(ctx context.Context, deviceID string, now time.Ti
 	return n > 0, err
 }
 
-// FinishSpeedTest stores the result of a started test; ErrNotFound if none
-// was asked for, so agents cannot add results on their own.
-func (s *Store) FinishSpeedTest(ctx context.Context, deviceID string, r protocol.SpeedTestResult, now time.Time) error {
-	res, err := s.DB.ExecContext(ctx, `UPDATE speed_tests SET finished_at=?, down_mbps=?, up_mbps=?, ping_ms=?, adapter=?, wireless=?, link_mbps=?, error=?
- WHERE id=(SELECT id FROM speed_tests WHERE device_id=? AND started_at IS NOT NULL AND finished_at IS NULL ORDER BY id DESC LIMIT 1)`,
-		now.Unix(), r.DownMbps, r.UpMbps, r.PingMs, r.Adapter, r.Wireless, r.LinkMbps, r.Error, deviceID)
+// FinishSpeedTest stores the result of a started test and returns when and by
+// whom it was requested; ErrNotFound if none was asked for, so agents cannot
+// add results on their own.
+func (s *Store) FinishSpeedTest(ctx context.Context, deviceID string, r protocol.SpeedTestResult, now time.Time) (*SpeedTest, error) {
+	t := SpeedTest{FinishedAt: now, SpeedTestResult: r}
+	var requested int64
+	var by sql.NullInt64
+	err := s.DB.QueryRowContext(ctx, `UPDATE speed_tests SET finished_at=?, down_mbps=?, up_mbps=?, ping_ms=?, adapter=?, wireless=?, link_mbps=?, error=?
+ WHERE id=(SELECT id FROM speed_tests WHERE device_id=? AND started_at IS NOT NULL AND finished_at IS NULL ORDER BY id DESC LIMIT 1)
+ RETURNING id, requested_at, requested_by`,
+		now.Unix(), r.DownMbps, r.UpMbps, r.PingMs, r.Adapter, r.Wireless, r.LinkMbps, r.Error, deviceID).Scan(&t.ID, &requested, &by)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	t.RequestedAt, t.RequestedBy = time.Unix(requested, 0), by.Int64
+	return &t, nil
 }
