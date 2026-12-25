@@ -465,6 +465,7 @@ func linuxNetwork(ctx context.Context) ([]protocol.NetAdapter, []string) {
 		if drv, err := os.Readlink("/sys/class/net/" + ifc.Name + "/device/driver"); err == nil {
 			a.Description = filepath.Base(drv)
 		}
+		linuxLinkSpeed(ctx, "/sys", &a)
 		gws = append(gws, a.Gateways...)
 		out = append(out, a)
 	}

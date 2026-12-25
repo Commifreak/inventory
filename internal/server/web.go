@@ -48,6 +48,7 @@ func newWebUI(s *Server) (*webUI, error) {
 		"deref":         deref,
 		"derefB":        func(b *bool) bool { return b != nil && *b },
 		"updateBlocked": updateBlocked,
+		"mbps":          formatMbps,
 		"isSet":         func(b *bool) bool { return b != nil },
 		"join":          strings.Join,
 		"lower":         strings.ToLower,
@@ -594,4 +595,12 @@ func sortRows(rows []DeviceRow, by string) {
 		}
 		return strings.ToLower(rows[i].D.Name()) < strings.ToLower(rows[j].D.Name())
 	})
+}
+
+// formatMbps shows a link speed like Windows does ("100 Mbps", "2.5 Gbps").
+func formatMbps(n int) string {
+	if n < 1000 {
+		return fmt.Sprintf("%d Mbps", n)
+	}
+	return strconv.FormatFloat(math.Round(float64(n)/100)/10, 'f', -1, 64) + " Gbps"
 }

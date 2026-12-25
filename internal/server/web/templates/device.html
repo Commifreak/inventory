@@ -235,9 +235,10 @@
     {{if .Gateways}}<dt>Gateway</dt><dd class="mono">{{join .Gateways ", "}}</dd>{{end}}
     {{if .DNS}}<dt>DNS</dt><dd class="mono">{{join .DNS ", "}}</dd>{{end}}
   </dl>
-  <div class="tablewrap"><table class="compact"><thead><tr><th>Adapter</th><th>Addresses</th><th>MAC</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="compact"><thead><tr><th>Adapter</th><th>Link speed {{template "tip" "Speed of the connection to the switch, router or access point when the data was collected – not of the internet connection. A wired PC with only 100 Mbps usually has a damaged cable or an old switch port. Wi-Fi rates change all the time."}}</th><th>Addresses</th><th>MAC</th></tr></thead><tbody>
   {{range .Network}}<tr class="{{if not .Up}}dim{{end}}"><td>{{.Name}}{{if .Wireless}} 📶{{end}}<div class="sub">{{.Description}}</div></td>
-    <td class="mono small">{{$ips := splitIPs .}}{{range $i, $ip := $ips.Main}}{{if $i}}<br>{{end}}{{template "ipentry" $ip}}{{end}}{{if $ips.More}}<details class="ips"><summary>+{{len $ips.More}} more</summary>{{range $ips.More}}{{template "ipentry" .}}<br>{{end}}</details>{{end}}{{if isSet .DHCP}}<div class="sub">{{if derefB .DHCP}}DHCP{{else}}static{{end}}</div>{{end}}</td><td class="mono small">{{.MAC}}</td></tr>{{end}}
+    <td class="nowrap">{{if .LinkMbps}}{{mbps .LinkMbps}}{{if .LinkTxMbps}}<div class="sub">sends {{mbps .LinkTxMbps}}</div>{{end}}{{else}}<span class="muted">–</span>{{end}}</td>
+    <td class="mono small">{{$ips := splitIPs .}}{{range $i, $ip := $ips.Main}}{{if $i}}<br>{{end}}{{template "ipentry" $ip}}{{end}}{{if $ips.More}}<details class="ips"><summary>+{{len $ips.More}} more</summary>{{range $ips.More}}{{template "ipentry" .}}<br>{{end}}</details>{{end}}{{if isSet .DHCP}}<div class="sub">{{if derefB .DHCP}}DHCP{{else}}static{{end}}</div>{{end}}</td><td class="mono small nowrap">{{.MAC}}</td></tr>{{end}}
   </tbody></table></div>
 </section>
 <div class="grid">
