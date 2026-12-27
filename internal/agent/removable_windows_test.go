@@ -40,7 +40,11 @@ func TestDiskDescriptor(t *testing.T) {
 // The identification relies on Windows never reusing the number of a device
 // object (DR4) within a boot: attach, detach and swap virtual disks.
 func TestDeviceObjectNumbersNotReused(t *testing.T) {
-	dir := t.TempDir()
+	// diskpart finds an attached disk only by its long path (not RUNNER~1).
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	diskpart := func(lines ...string) error {
 		script := filepath.Join(dir, "script.txt")
 		if err := os.WriteFile(script, []byte(strings.Join(lines, "\r\n")+"\r\nexit\r\n"), 0o600); err != nil {
@@ -69,6 +73,9 @@ func TestDeviceObjectNumbersNotReused(t *testing.T) {
 			script = []string{"create vdisk file=\"" + vhd + "\" maximum=16 type=expandable", "attach vdisk"}
 		}
 		if err := diskpart(script...); err != nil {
+			if i > 0 {
+				t.Fatalf("attach again: %v", err)
+			}
 			t.Skipf("virtual disks not available: %v", err)
 		}
 		var object string
@@ -87,7 +94,16 @@ func TestDeviceObjectNumbersNotReused(t *testing.T) {
 		key, _ := diskObject(object)
 		t.Logf("attached %s: %s %+v", filepath.Base(vhd), object, s.Disks[key])
 		if err := diskpart("select vdisk file=\""+vhd+"\"", "detach vdisk"); err != nil {
-			t.Errorf("detach: %v", err)
+			t.Logf("diskpart detach: %v", err)
+			if out, err := exec.Command("powershell", "-NoProfile", "-Command", "Dismount-DiskImage -ImagePath '"+vhd+"'").CombinedOutput(); err != nil {
+				t.Errorf("detach: %v: %s", err, out)
+			}
+		}
+		for range 50 { // gone?
+			if !objects()[object] {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
 		if object == "" || s.Disks[key].ID == "" {
 			t.Fatalf("attached disk not found (%q)", object)
