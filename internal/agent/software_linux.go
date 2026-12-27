@@ -7,10 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/commifreak/inventory/internal/protocol"
 )
@@ -219,13 +222,13 @@ func collectAutostartLinux(ctx context.Context, _ *State) (any, []string, error)
 var (
 	oomRe  = regexp.MustCompile(`Out of memory: Killed process (\d+) \(([^)]+)\)|oom-kill:.*task=([^,]+)`)
 	diskRe = []*regexp.Regexp{
-		regexp.MustCompile(`(?:I/O|critical medium|critical target) error, dev (\w+)`),
-		regexp.MustCompile(`Buffer I/O error on dev(?:ice)? (\w+)`),
-		regexp.MustCompile(`EXT4-fs error \(device (\w+)\)`),
-		regexp.MustCompile(`EXT4-fs warning \(device (\w+)\): .*I/O error`),
-		regexp.MustCompile(`BTRFS (?:error|critical) \(device (\w+)`),
-		regexp.MustCompile(`XFS \((\w+)\): (?:.*[Cc]orruption|metadata I/O error)`),
-		regexp.MustCompile(`F2FS-fs \((\w+)\): .*(?:error|[Cc]orrupt)`),
+		regexp.MustCompile(`(?:I/O|critical medium|critical target) error, dev ([\w-]+)`),
+		regexp.MustCompile(`Buffer I/O error on dev(?:ice)? ([\w-]+)`),
+		regexp.MustCompile(`EXT4-fs error \(device ([\w-]+)\)`),
+		regexp.MustCompile(`EXT4-fs warning \(device ([\w-]+)\): .*I/O error`),
+		regexp.MustCompile(`BTRFS (?:error|critical) \(device ([\w-]+)`),
+		regexp.MustCompile(`XFS \(([\w-]+)\): (?:.*[Cc]orruption|metadata I/O error)`),
+		regexp.MustCompile(`F2FS-fs \(([\w-]+)\): .*(?:error|[Cc]orrupt)`),
 		regexp.MustCompile(`(ata\d+)(?:\.\d+)?: (?:failed command|exception Emask)`),
 		regexp.MustCompile(`(nvme\d+)\w*: (?:I/O \d+ QID \d+ timeout|controller is down|Device not ready|Removing after probe failure)`),
 		regexp.MustCompile(`\[(\w+)\] .*(?:Medium Error|Unrecovered read error)`),
@@ -249,8 +252,9 @@ var (
 
 // kgroup is one event made of a burst of similar kernel log lines.
 type kgroup struct {
-	ev    protocol.CriticalEvent
-	count int
+	ev          protocol.CriticalEvent
+	count       int
+	first, last kmsg
 }
 
 // kmsg is one kernel log line.
@@ -258,6 +262,10 @@ type kmsg struct {
 	t   time.Time
 	msg string
 	src string // "journal" or "dmesg"
+	// boot and mono are the boot ID and the time since boot; boot is empty if
+	// they are not known.
+	boot string
+	mono time.Duration
 }
 
 // collectEventsLinux scans the kernel log. It merges the systemd journal
@@ -269,21 +277,24 @@ func collectEventsLinux(ctx context.Context, st *State) (any, []string, error) {
 	if since.IsZero() || time.Since(since) > 31*24*time.Hour {
 		since = time.Now().Add(-30 * 24 * time.Hour)
 	}
-	var recs []kmsg
+	st.recordDisks(ctx)
+	var journal []kmsg
+	var oldest kmsg
 	var warns []string
 	sources := 0
 	if hasCmd("journalctl") {
 		// _TRANSPORT=kernel instead of -k: -k implies -b (current boot only).
 		out, err := runCmd(ctx, "journalctl", "_TRANSPORT=kernel", "--no-pager", "-o", "json", "--output-fields=MESSAGE,__REALTIME_TIMESTAMP", "--since", since.Format("2006-01-02 15:04:05"))
 		if err == nil {
-			recs = append(recs, journalRecords(strings.Split(out, "\n"))...)
+			journal = journalRecords(strings.Split(out, "\n"))
+			oldest = oldestJournalLine(ctx)
 			sources++
 		} else {
 			warns = append(warns, "journal: "+err.Error())
 		}
 	}
-	if d, err := dmesgRecords(ctx); err == nil {
-		recs = append(recs, d...)
+	dmesg, err := dmesgRecords(ctx)
+	if err == nil {
 		sources++
 	} else {
 		warns = append(warns, "dmesg: "+err.Error())
@@ -292,27 +303,39 @@ func collectEventsLinux(ctx context.Context, st *State) (any, []string, error) {
 		return nil, warns, fmt.Errorf("kernel log not readable (journalctl and dmesg failed)")
 	}
 	var filtered []kmsg
-	for _, r := range recs {
+	for _, r := range append(slices.Clone(journal), dmesg...) {
 		if !r.t.Before(since) {
 			filtered = append(filtered, r)
 		}
 	}
-	events := parseKernelRecords(filtered, ataDisks("/sys"))
-	markExternalLinux(events, lsblk(ctx))
+	events := parseKernelRecords(filtered, newDiskIdent(st, journal, dmesg, since, oldest))
 	return protocol.EventsData{Since: since, Events: events}, warns, nil
 }
 
 // dmesgRecords reads the kernel ring buffer of the current boot.
 func dmesgRecords(ctx context.Context) ([]kmsg, error) {
+	boot := BootTime()
 	if out, err := runCmd(ctx, "dmesg", "--time-format=iso", "--nopager"); err == nil {
-		return parseDmesgISO(out), nil
+		recs := parseDmesgISO(out)
+		// The time since boot can only be calculated back if the system was
+		// never suspended: the kernel's log clock stops meanwhile.
+		if id := bootID(); !boot.IsZero() && clock(unix.CLOCK_BOOTTIME)-clock(unix.CLOCK_MONOTONIC) < time.Second {
+			for i := range recs {
+				recs[i].boot, recs[i].mono = id, recs[i].t.Sub(boot)
+			}
+		}
+		return recs, nil
 	}
 	// BusyBox and old util-linux: "[   12.345678] message" relative to boot.
 	out, err := runCmd(ctx, "dmesg")
 	if err != nil {
 		return nil, err
 	}
-	return parseDmesgRaw(out, BootTime()), nil
+	recs := parseDmesgRaw(out, boot)
+	for i, id := 0, bootID(); i < len(recs); i++ {
+		recs[i].boot = id
+	}
+	return recs, nil
 }
 
 func parseDmesgISO(out string) []kmsg {
@@ -326,7 +349,7 @@ func parseDmesgISO(out string) []kmsg {
 		if err != nil {
 			continue
 		}
-		recs = append(recs, kmsg{t, strings.TrimSpace(msg), "dmesg"})
+		recs = append(recs, kmsg{t: t, msg: strings.TrimSpace(msg), src: "dmesg"})
 	}
 	return recs
 }
@@ -344,7 +367,7 @@ func parseDmesgRaw(out string, boot time.Time) []kmsg {
 			continue
 		}
 		sec, _ := strconv.ParseInt(m[1], 10, 64)
-		recs = append(recs, kmsg{boot.Add(time.Duration(sec) * time.Second), m[3], "dmesg"})
+		recs = append(recs, kmsg{t: boot.Add(time.Duration(sec) * time.Second), msg: m[3], src: "dmesg", mono: time.Duration(sec) * time.Second})
 	}
 	return recs
 }
@@ -361,7 +384,13 @@ func journalRecords(lines []string) []kmsg {
 		}
 		tsStr, _ := rec["__REALTIME_TIMESTAMP"].(string)
 		us, _ := strconv.ParseInt(tsStr, 10, 64)
-		recs = append(recs, kmsg{time.UnixMicro(us), journalString(rec["MESSAGE"]), "journal"})
+		r := kmsg{t: time.UnixMicro(us), msg: journalString(rec["MESSAGE"]), src: "journal"}
+		monoStr, _ := rec["__MONOTONIC_TIMESTAMP"].(string)
+		if mono, err := strconv.ParseInt(monoStr, 10, 64); err == nil {
+			r.mono = time.Duration(mono) * time.Microsecond
+			r.boot, _ = rec["_BOOT_ID"].(string)
+		}
+		recs = append(recs, r)
 	}
 	return recs
 }
@@ -369,25 +398,6 @@ func journalRecords(lines []string) []kmsg {
 // ParseKernelEvents extracts events from journalctl JSON lines.
 func ParseKernelEvents(lines []string) []protocol.CriticalEvent {
 	return parseKernelRecords(journalRecords(lines), nil)
-}
-
-var ataPathRe = regexp.MustCompile(`/(ata\d+)/`)
-
-// ataDisks maps libata ports to their disks ("ata2" -> "sdb"), so that the
-// port and disk lines of one read error form one event.
-func ataDisks(sys string) map[string]string {
-	m := map[string]string{}
-	devs, _ := filepath.Glob(filepath.Join(sys, "block", "*", "device"))
-	for _, d := range devs {
-		p, err := filepath.EvalSymlinks(d)
-		if err != nil {
-			continue
-		}
-		if sm := ataPathRe.FindStringSubmatch(p + "/"); sm != nil {
-			m[sm[1]] = filepath.Base(filepath.Dir(d))
-		}
-	}
-	return m
 }
 
 var (
@@ -409,22 +419,27 @@ func diskMsgScore(msg string) int {
 
 // parseKernelRecords extracts OOM kills and disk errors. The same line seen
 // in journal and dmesg is counted once; repeated disk errors of one device
-// within a minute are grouped (ataN lines with their disk, see ataDisks);
-// the event message is the most telling line of the group.
-func parseKernelRecords(recs []kmsg, ataDisk map[string]string) []protocol.CriticalEvent {
+// within a minute are grouped (ataN lines with their disk); the event message
+// is the most telling line of the group. id assigns the events to disks (nil:
+// they keep the kernel's names).
+func parseKernelRecords(recs []kmsg, id *diskIdent) []protocol.CriticalEvent {
 	sort.SliceStable(recs, func(i, j int) bool { return recs[i].t.Before(recs[j].t) })
 	groups := map[string]*kgroup{}
-	seenLine := map[string]string{} // line key -> source that delivered it
+	// The same line may come from journal and dmesg (with slightly different
+	// timestamps): the journal's counts, its time is more exact.
+	lineKey := func(r kmsg) string { return fmt.Sprintf("%d|%s", r.t.Unix()/60, r.msg) }
+	inJournal := map[string]bool{}
+	for _, r := range recs {
+		if r.src == "journal" {
+			inJournal[lineKey(r)] = true
+		}
+	}
 	var order []string
 	for _, r := range recs {
 		msg, ts := r.msg, r.t
-		// The same line may come from journal and dmesg (with slightly different
-		// timestamps): skip it if the other source already delivered it.
-		lineKey := fmt.Sprintf("%d|%s", ts.Unix()/60, msg)
-		if src, ok := seenLine[lineKey]; ok && src != r.src {
+		if r.src != "journal" && inJournal[lineKey(r)] {
 			continue
 		}
-		seenLine[lineKey] = r.src
 		if m := oomRe.FindStringSubmatch(msg); m != nil {
 			proc := m[2]
 			if proc == "" {
@@ -459,17 +474,20 @@ func parseKernelRecords(recs []kmsg, ataDisk map[string]string) []protocol.Criti
 			if ignoreDev.MatchString(dev) {
 				break
 			}
-			if d, ok := ataDisk[dev]; ok {
-				dev = d
+			if id != nil && strings.HasPrefix(dev, "ata") {
+				if d, ok := id.port(dev, r); ok {
+					dev = d
+				}
 			}
 			key := fmt.Sprintf("disk|%s|%d", diskGroup(dev), ts.Unix()/60)
 			if g, ok := groups[key]; ok {
 				g.count++
+				g.last = r
 				if diskMsgScore(msg) > diskMsgScore(g.ev.Message) {
 					g.ev.Message = truncateStr(msg, 500)
 				}
 			} else {
-				groups[key] = &kgroup{ev: protocol.CriticalEvent{Kind: protocol.EventDiskError, Time: ts, Source: "kernel", Device: dev, Message: truncateStr(msg, 500), Key: key}, count: 1}
+				groups[key] = &kgroup{ev: protocol.CriticalEvent{Kind: protocol.EventDiskError, Time: ts, Source: "kernel", Device: dev, Message: truncateStr(msg, 500), Key: key}, count: 1, first: r, last: r}
 				order = append(order, key)
 			}
 			break
@@ -480,6 +498,9 @@ func parseKernelRecords(recs []kmsg, ataDisk map[string]string) []protocol.Criti
 		g := groups[k]
 		if g.count > 1 {
 			g.ev.Message += fmt.Sprintf(" (+%d similar)", g.count-1)
+		}
+		if id != nil && g.ev.Kind == protocol.EventDiskError {
+			id.name(&g.ev, g.first, g.last)
 		}
 		out = append(out, g.ev)
 	}
@@ -545,31 +566,4 @@ func journalString(v any) string {
 		return string(b)
 	}
 	return ""
-}
-
-// markExternalLinux flags disk errors of USB disks (except the system disk).
-func markExternalLinux(events []protocol.CriticalEvent, blk []lsblkDev) {
-	type info struct{ usb, system bool }
-	byName := map[string]*info{}
-	disks := map[string]*info{}
-	walkBlk(blk, func(n, disk lsblkDev, _ bool) {
-		in, ok := disks[disk.Name]
-		if !ok {
-			in = &info{usb: disk.Tran == "usb"}
-			disks[disk.Name] = in
-		}
-		if n.Mountpoint == "/" {
-			in.system = true
-		}
-		byName[n.Name] = in
-	})
-	for i := range events {
-		e := &events[i]
-		if e.Kind != protocol.EventDiskError {
-			continue
-		}
-		if in, ok := byName[e.Device]; ok && in.usb && !in.system {
-			e.External = true
-		}
-	}
 }

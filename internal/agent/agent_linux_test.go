@@ -415,26 +415,6 @@ func TestUndervoltage(t *testing.T) {
 	}
 }
 
-func TestMarkExternalLinux(t *testing.T) {
-	blk := []lsblkDev{
-		{Name: "mmcblk0", Path: "/dev/mmcblk0", Type: "disk", Children: []lsblkDev{{Name: "mmcblk0p2", Type: "part", Mountpoint: "/"}}},
-		{Name: "sda", Path: "/dev/sda", Type: "disk", Tran: "usb", Children: []lsblkDev{{Name: "sda1", Type: "part", Mountpoint: "/mnt/usb"}}},
-	}
-	evs := []protocol.CriticalEvent{{Kind: protocol.EventDiskError, Device: "sda1"}, {Kind: protocol.EventDiskError, Device: "mmcblk0p2"}, {Kind: protocol.EventDiskError, Device: "sda"}}
-	markExternalLinux(evs, blk)
-	if !evs[0].External || evs[1].External || !evs[2].External {
-		t.Fatalf("unexpected %+v", evs)
-	}
-	// A system disk on USB (Pi booting from a USB SSD) is never external.
-	blk[1].Children[0].Mountpoint = "/"
-	blk[0].Children[0].Mountpoint = "/boot"
-	evs = []protocol.CriticalEvent{{Kind: protocol.EventDiskError, Device: "sda1"}}
-	markExternalLinux(evs, blk)
-	if evs[0].External {
-		t.Fatal("USB system disk marked external")
-	}
-}
-
 // A read error logs port (ataN) and disk (sdX) lines: one event per error,
 // named after the disk, with the sector line as message.
 func TestKernelReadErrorBurst(t *testing.T) {
@@ -447,10 +427,12 @@ func TestKernelReadErrorBurst(t *testing.T) {
 	if err := os.Symlink(dev, filepath.Join(sys, "block/sdb/device")); err != nil {
 		t.Fatal(err)
 	}
-	ata := ataDisks(sys)
-	if ata["ata2"] != "sdb" {
-		t.Fatalf("ata map: %v", ata)
+	s := linuxSighting([]lsblkDev{{Name: "sdb", Tran: "sata"}}, diskPorts(sys), "")
+	if s.Ports["ata2"] != "sdb" {
+		t.Fatalf("ports: %v", s.Ports)
 	}
+	s.Boot, s.First.From, s.First.To = "x", time.Hour, time.Hour
+	s.Last = s.First
 	at := time.Date(2026, 11, 26, 16, 17, 57, 0, time.UTC)
 	var recs []kmsg
 	for i, l := range []string{
@@ -460,13 +442,13 @@ func TestKernelReadErrorBurst(t *testing.T) {
 		"sd 1:0:0:0: [sdb] tag#31 Add. Sense: Unrecovered read error - auto reallocate failed",
 		"critical medium error, dev sdb, sector 2930266584 op 0x0:(READ) flags 0x80700 phys_seg 1 prio class 2",
 	} {
-		recs = append(recs, kmsg{at.Add(time.Duration(i) * time.Millisecond), l, "journal"})
+		recs = append(recs, kmsg{t: at.Add(time.Duration(i) * time.Millisecond), msg: l, src: "journal", boot: "x", mono: time.Minute})
 	}
-	evs := parseKernelRecords(recs, ata)
+	evs := parseKernelRecords(recs, &diskIdent{sightings: []DiskSighting{s}})
 	if len(evs) != 1 {
 		t.Fatalf("expected one event, got %+v", evs)
 	}
-	if e := evs[0]; e.Device != "sdb" || !strings.HasPrefix(e.Message, "critical medium error, dev sdb, sector 2930266584") || !strings.Contains(e.Message, "(+4 similar)") {
+	if e := evs[0]; e.Device != "sdb – unknown model (SATA)" || !strings.HasPrefix(e.Message, "critical medium error, dev sdb, sector 2930266584") || !strings.Contains(e.Message, "(+4 similar)") {
 		t.Errorf("event: %+v", e)
 	}
 	// Without the map (e.g. sysfs not readable) port and disk stay apart.

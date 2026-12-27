@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/commifreak/inventory/internal/protocol"
@@ -31,19 +30,6 @@ type msftReliability struct {
 }
 
 var busNames = map[uint16]string{1: "SCSI", 3: "ATA", 7: "USB", 8: "RAID", 10: "SAS", 11: "SATA", 12: "SD", 13: "MMC", 15: "File", 16: "Storage Spaces", 17: "NVMe"}
-
-// eventDiskName names the disk of an event: "Disk 1 Card Reader (SCSI, D:)".
-func eventDiskName(number int, p msftPhysicalDisk, letters []string) string {
-	s := strings.TrimSpace(fmt.Sprintf("Disk %d %s", number, strings.TrimSpace(p.FriendlyName)))
-	var info []string
-	if b := busNames[p.BusType]; b != "" {
-		info = append(info, b)
-	}
-	if info = append(info, letters...); len(info) > 0 {
-		s += " (" + strings.Join(info, ", ") + ")"
-	}
-	return s
-}
 
 // removableMedia returns the RemovableMedia field of a
 // STORAGE_DEVICE_DESCRIPTOR: byte 10, after Version, Size (4 bytes each),

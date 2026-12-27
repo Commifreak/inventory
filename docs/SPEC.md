@@ -290,6 +290,17 @@ software 12 h, autostart 12 h, events 4 h.
   "(+N similar)"); macOS kernel panics. The lines of
   one error burst (per disk and minute; libata ports `ataN` are mapped to their disk via
   sysfs) form one event; its message is the most telling line (the one with the sector).
+- **Which disk an event means** (`internal/agent/diskident*.go`): logs only name `sdb` or
+  `\Device\Harddisk1\DR4`, names another disk can have after a restart, hot swap or replugging.
+  The agent notes at every check-in which disk (model, serial number, built-in or USB) is behind
+  each name (`state.json`, 32 days) and assigns an event only if the name provably meant that disk at that time:
+  same boot (Linux boot ID; Windows: record number and time of the Kernel-General 12 events) and, on Linux, no
+  kernel line about a disk getting the name between the note and the event (compared by time since boot, not by
+  wall clock – a Raspberry Pi has no clock of its own); on Windows the same device object (`DR` numbers are not
+  reused within a boot, checked in CI with virtual disks). Otherwise the event says "cannot be
+  identified for certain" and counts as an error of a built-in disk: better one alert too many
+  than a missed disk failure. The server never derives a disk from a device name. RAID members carry
+  model and serial number read together with the array state.
 - **Raspberry Pi power:** throttling state from `vcgencmd get_throttled`
   (undervoltage, throttling, frequency capping, soft temperature limit – now
   and since boot), fallback to the `rpi_volt` hwmon alarm.
@@ -354,8 +365,7 @@ notification are mailed as "New events" with only the new entries. Mails and Tel
 what, where, when and why without opening the web UI: they show the entries of
 event alerts, failed and pending updates as a list (`alertlist.go`: name, details, path/command; mails up to 10
 entries, then "+N more" with a link to the device's tab; the parts are stored with the event, `events.info`; equal driver crashes once with their count, disk errors once per
-disk with their count and the latest line – on Linux with the model from the SMART data if the error is newer than the last boot (names like
-"sdb" can change); bluescreens with
+disk with their count and the latest line; bluescreens with
 stop code, OOM kills with the process; pending updates without optional ones, security updates first; disk alerts name
 model, drive letter or device and serial number, reboot alerts the reason),
 the weekly summary only their number. Stored messages, web UI and webhooks keep the one-line text;

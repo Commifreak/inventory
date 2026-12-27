@@ -679,9 +679,6 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		case float64(n) >= min:
 			msg := fmt.Sprintf("%d %s in the last %.0f hours.", n, it.label, hours)
 			evs := eventsOfKind(ctx, s.store, d.ID, it.kind, since, rc.IncludeExternal)
-			if it.kind == protocol.EventDiskError {
-				nameEventDisks(evs, snaps)
-			}
 			msg += it.text(evs)
 			list := it.eventList(n, evs, hours, d.Hostname)
 			if it.rule == "undervoltage" && sysOK && sys.PiPower != nil && sys.PiPower.UndervoltageNow {
@@ -868,7 +865,7 @@ func (s *Server) evalRAID(ctx context.Context, ev *evaluation, rule func(string)
 		ev.ok("raid_degraded")
 		for _, a := range arrays {
 			if is := raidIssue(a); is != nil {
-				ev.add(rc, "raid_degraded", a.Name, "%s (%s): %s.", a.Name, a.Level, is.Reason)
+				ev.add(rc, "raid_degraded", a.Name, "%s (%s): %s.%s", a.Name, a.Level, is.Reason, raidDisksText(a))
 			}
 		}
 	}
@@ -896,7 +893,7 @@ func (s *Server) evalRAID(ctx context.Context, ev *evaluation, rule func(string)
 		for _, a := range arrays {
 			for _, m := range a.Members {
 				if m.Errors != nil && float64(*m.Errors) > rc.Params["max"] {
-					ev.add(rc, "raid_read_errors", a.Name+"/"+m.Device, "%s: %s had %d read errors since the array was assembled (md fails a device at 20 by default).", a.Name, m.Device, *m.Errors)
+					ev.add(rc, "raid_read_errors", a.Name+"/"+memberSubject(m), "%s: %s had %d read errors since the array was assembled (md fails a device at 20 by default).", a.Name, memberName(m), *m.Errors)
 					ev.findings[len(ev.findings)-1].level = counterLevel(*m.Errors)
 				}
 			}
@@ -909,13 +906,13 @@ func (s *Server) evalRAID(ctx context.Context, ev *evaluation, rule func(string)
 				if m.BadSectors <= 0 {
 					continue
 				}
-				msg := fmt.Sprintf("%s: %s has %d sectors in md's bad block log – this data exists only on the other copy", a.Name, m.Device, m.BadSectors)
+				msg := fmt.Sprintf("%s: %s has %d sectors in md's bad block log – this data exists only on the other copy", a.Name, memberName(m), m.BadSectors)
 				for j, o := range a.Members {
 					if j != i && badBlocksOverlap(m.BadBlocks, o.BadBlocks) {
-						msg = fmt.Sprintf("%s: %s has %d sectors in md's bad block log, some also bad on %s – that data is lost", a.Name, m.Device, m.BadSectors, o.Device)
+						msg = fmt.Sprintf("%s: %s has %d sectors in md's bad block log, some also bad on %s – that data is lost", a.Name, memberName(m), m.BadSectors, memberName(o))
 					}
 				}
-				ev.add(rc, "raid_bad_blocks", a.Name+"/"+m.Device, "%s.", msg)
+				ev.add(rc, "raid_bad_blocks", a.Name+"/"+memberSubject(m), "%s.", msg)
 				ev.findings[len(ev.findings)-1].level = counterLevel(m.BadSectors)
 			}
 		}
@@ -948,6 +945,46 @@ func (s *Server) evalRAID(ctx context.Context, ev *evaluation, rule func(string)
 			}
 		}
 	}
+}
+
+// memberName names a RAID member with its disk: "sda1" alone can be another
+// disk after the next restart.
+func memberName(m protocol.RAIDMember) string {
+	if m.Disk == "" {
+		return m.Device
+	}
+	return m.Device + " – " + m.Disk
+}
+
+// memberSubject identifies the member across restarts, if possible.
+func memberSubject(m protocol.RAIDMember) string {
+	if m.Serial != "" {
+		return m.Serial
+	}
+	return m.Device
+}
+
+// raidDisksText says which disks of a degraded array failed and which still
+// work, so that nobody pulls the wrong one.
+func raidDisksText(a protocol.RAIDArray) string {
+	var failed, working []string
+	for _, m := range a.Members {
+		switch {
+		case m.Disk == "":
+		case strings.Contains(m.State, "faulty"):
+			failed = append(failed, memberName(m))
+		case strings.Contains(m.State, "in_sync"):
+			working = append(working, memberName(m))
+		}
+	}
+	s := ""
+	if len(failed) > 0 {
+		s += " Failed: " + strings.Join(failed, ", ") + "."
+	}
+	if len(working) > 0 {
+		s += " Still working: " + strings.Join(working, ", ") + "."
+	}
+	return s
 }
 
 // badBlocksOverlap reports whether two bad block lists share sectors.
@@ -1369,10 +1406,6 @@ func (s *Server) newEventsMessage(ctx context.Context, d *store.Device, e *event
 	evs, err := s.store.EventsReceivedAfter(ctx, d.ID, e.kind, e.since, notified, e.external)
 	if err != nil || len(evs) == 0 {
 		return "", nil
-	}
-	if e.kind == protocol.EventDiskError {
-		snaps, _ := s.store.Snapshots(ctx, d.ID)
-		nameEventDisks(evs, snaps)
 	}
 	msg := fmt.Sprintf("Since the last notification: %d %s.", len(evs), e.label)
 	msg += e.text(evs)

@@ -104,6 +104,12 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
 - Windows SMART: disks smartctl cannot read (no model/serial/health, e.g. NVMe behind Intel
   RST/VMD) are filled from the storage API (`fillFromStorageAPI` in `storage_api.go`, testable
   on Linux) with a note in the disk's messages.
+- Never identify a disk by a changeable name (`sdb`, `Disk 1`, `\Device\Harddisk1`, a drive letter) across time:
+  after a restart, hot swap or replugging it can be another disk, and a wrong serial number makes someone pull
+  the wrong one. Match by serial number, or join by name only within one reading (one collector run). Log
+  events are assigned by the agent (`diskident*.go`, SPEC "Which disk an event means"); the server never looks a
+  name up in other data. If it is not certain, say so and still alert – never guess, never drop the alert.
+  The same goes for other reused names and numbers (interfaces, displays, GPUs, process IDs).
 - Hardware quirks are handled by data, not names: Windows storage controller types come from
   the PCI class code (`CC_0106…`), vendors from the PCI vendor ID; M.2 slots are also
   recognised by designation (HP reports them as PCIe slot types).

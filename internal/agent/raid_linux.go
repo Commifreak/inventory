@@ -141,12 +141,26 @@ func addMDCheckHistory(ctx context.Context, arrays []protocol.RAIDArray) {
 	}
 }
 
+// nameRAIDMembers adds the disks of the members, read at the same time.
+func nameRAIDMembers(arrays []protocol.RAIDArray, s DiskSighting) {
+	for i := range arrays {
+		for j := range arrays[i].Members {
+			m := &arrays[i].Members[j]
+			k := s.Disks[physicalDisk(m.Device)]
+			m.Disk, m.Serial = k.Name, k.ID
+		}
+	}
+}
+
 // linuxRAID returns the md arrays with their check history.
 func linuxRAID(ctx context.Context) []protocol.RAIDArray {
 	if _, err := os.Stat("/proc/mdstat"); err != nil {
 		return nil
 	}
 	arrays := mdArrays("/sys")
+	if len(arrays) > 0 {
+		nameRAIDMembers(arrays, linuxSighting(lsblk(ctx), diskPorts("/sys"), ""))
+	}
 	addMDCheckHistory(ctx, arrays)
 	next, source := nextMDCheck(ctx, time.Now())
 	for i := range arrays {

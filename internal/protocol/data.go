@@ -508,7 +508,11 @@ type RAIDArray struct {
 // RAIDMember is a device of an md array.
 type RAIDMember struct {
 	Device string `json:"device"` // sda1
-	State  string `json:"state"`  // in_sync, faulty, spare, write_mostly, ...
+	// Disk is the disk the member is on ("Model (SATA, serial …)"), Serial its
+	// serial number, read together with the array: device names can change.
+	Disk   string `json:"disk,omitempty"`
+	Serial string `json:"serial,omitempty"`
+	State  string `json:"state"` // in_sync, faulty, spare, write_mostly, ...
 	// Errors counts read errors md corrected (or survived) on this device
 	// since the array was assembled; at max_read_errors (default 20) md
 	// fails the device.
