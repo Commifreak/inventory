@@ -8,7 +8,7 @@
     <tbody>{{range $d.Alerts}}<tr class="{{if eq .State "resolved"}}dim{{end}}">
       <td>{{if eq .State "open"}}<span class="badge st-{{.Severity}}">{{.Severity}}</span>{{else}}<span class="badge">resolved</span>{{end}}</td>
       <td><a href="/devices/{{.DeviceID}}?tab=alerts">{{index $d.Names .DeviceID}}</a></td>{{if $p.MultiArea}}<td>{{index $p.AreaNames (index $d.Areas .DeviceID)}}</td>{{end}}
-      <td>{{ruleTitle .Rule}}</td><td class="small">{{.Message}}</td>
+      <td>{{ruleTitle .Rule}}</td><td class="small">{{.Message}}{{if isEventRule .Rule}} <a class="nowrap" href="/devices/{{.DeviceID}}?tab=events">Show events</a>{{end}}</td>
       <td class="nowrap">{{fmtTime .OpenedAt}}</td><td class="nowrap">{{fmtTime .ResolvedAt}}</td>
       <td class="nowrap">{{if .NotifyCount}}{{.NotifyCount}}× · {{ago .LastNotifiedAt}}{{else}}<span class="muted">–</span>{{end}}</td></tr>{{end}}</tbody>
   </table></div>

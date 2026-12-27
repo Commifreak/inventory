@@ -546,7 +546,7 @@
     <thead><tr><th>State</th><th>Alert</th><th>Message</th><th>Opened</th><th>Resolved</th></tr></thead>
     <tbody>{{range $d.Alerts}}<tr class="{{if eq .State "resolved"}}dim{{end}}">
       <td>{{if eq .State "open"}}<span class="badge st-{{.Severity}}">{{.Severity}}</span>{{else}}<span class="badge">resolved</span>{{end}}</td>
-      <td>{{ruleTitle .Rule}}</td><td class="small">{{.Message}}</td><td class="nowrap">{{fmtTime .OpenedAt}}</td><td class="nowrap">{{fmtTime .ResolvedAt}}</td></tr>{{end}}</tbody>
+      <td>{{ruleTitle .Rule}}</td><td class="small">{{.Message}}{{if isEventRule .Rule}} <a class="nowrap" href="?tab=events">Show events</a>{{end}}</td><td class="nowrap">{{fmtTime .OpenedAt}}</td><td class="nowrap">{{fmtTime .ResolvedAt}}</td></tr>{{end}}</tbody>
   </table></div>
   {{else}}<p class="muted">No alerts.</p>{{end}}
 </section>

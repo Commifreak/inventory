@@ -358,7 +358,8 @@ disk with their count and the latest line – on Linux with the model from the S
 "sdb" can change); bluescreens with
 stop code, OOM kills with the process; pending updates without optional ones, security updates first; disk alerts name
 model, drive letter or device and serial number, reboot alerts the reason),
-the weekly summary only their number. Stored messages, web UI and webhooks keep the one-line text.
+the weekly summary only their number. Stored messages, web UI and webhooks keep the one-line text;
+in the web UI event alerts link to the device's Events tab.
 Resolved alerts say why they closed (event rules: nothing new in the time window; others "Was: …")
 and how long they were open. SSD wear only grows and cannot
 be fixed: no reminders either, but another mail ("Increased") every further 10 percentage points
