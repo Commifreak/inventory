@@ -118,6 +118,7 @@ func collectSmartWindows(ctx context.Context, _ *State) (any, []string, error) {
 						d.External, d.Bus = true, "USB"
 					}
 					d.System = sysKnown && num == sysDisk
+					d.External = d.External || (!d.System && diskRemovable(num))
 					// smartctl names disks like Linux (/dev/sda = PhysicalDrive0);
 					// show the Windows disk number as in Disk Management.
 					d.Device = fmt.Sprintf("Disk %d", num)
@@ -155,6 +156,7 @@ func collectSmartWindows(ctx context.Context, _ *State) (any, []string, error) {
 			r = &x
 		}
 		fillFromStorageAPI(&d, p, r)
+		d.External = d.External || (!d.System && diskRemovable(n))
 		disks = append(disks, d)
 	}
 	if len(disks) == 0 {
