@@ -228,7 +228,8 @@ software 12 h, autostart 12 h, events 4 h.
   counters are 128 bits wide – a value beyond 64 bits (seen: 0xDEAD in the upper bits) keeps its lower
   64 bits with a note on the disk, and a field of the wrong type is left out with a note instead of
   dropping the disk; system disk flagged; external
-  (USB) disks shown but excluded from alerts. Disks tab: values that make a disk
+  disks (USB; on Windows also removable media such as built-in card readers, by `RemovableMedia` of the
+  storage device descriptor) shown but excluded from alerts, disk errors of them unless the rule includes them. Disks tab: values that make a disk
   "warning"/"critical" (its own SMART data or an open alert of the disk) are coloured with a
   short reason; charts of the SMART history (up to 90 days) with value axis, dates and a
   tooltip per day – only for values that changed, the others are listed as unchanged.

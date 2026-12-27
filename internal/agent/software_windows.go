@@ -388,7 +388,7 @@ func collectEventsWindows(ctx context.Context, st *State) (any, []string, error)
 var harddiskRe = regexp.MustCompile(`(?i)\\Device\\Harddisk(\d+)\\`)
 
 // classifyWindowsEventDisks replaces \Device\HarddiskN\DRx with a readable
-// name and flags events of USB/removable disks. A disk that is no longer
+// name and flags events of USB/removable disks and card readers. A disk that is no longer
 // connected is treated as removable; the system disk never is.
 func classifyWindowsEventDisks(events []protocol.CriticalEvent) {
 	var pdisks []msftPhysicalDisk
@@ -400,6 +400,7 @@ func classifyWindowsEventDisks(events []protocol.CriticalEvent) {
 		}
 	}
 	sysDisk, sysKnown := systemDiskNumber()
+	letters := driveLettersByDisk()
 	for i := range events {
 		e := &events[i]
 		m := harddiskRe.FindStringSubmatch(e.Device + `\`)
@@ -415,9 +416,8 @@ func classifyWindowsEventDisks(events []protocol.CriticalEvent) {
 			e.Device = fmt.Sprintf("Disk %d (not connected)", n)
 			e.External = true
 		default:
-			bus := busNames[p.BusType]
-			e.Device = strings.TrimSpace(fmt.Sprintf("Disk %d %s (%s)", n, strings.TrimSpace(p.FriendlyName), bus))
-			e.External = p.BusType == 7 || p.BusType == 12 || p.BusType == 13
+			e.Device = eventDiskName(n, p, letters[n])
+			e.External = p.BusType == 7 || p.BusType == 12 || p.BusType == 13 || diskRemovable(n)
 		}
 	}
 }

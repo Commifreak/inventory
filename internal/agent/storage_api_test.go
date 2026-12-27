@@ -30,3 +30,27 @@ func TestFillFromStorageAPI(t *testing.T) {
 		t.Error("disk with data treated as failed")
 	}
 }
+
+func TestEventDiskName(t *testing.T) {
+	reader := msftPhysicalDisk{DeviceId: "1", FriendlyName: "Realtek PCIE Card Reader ", BusType: 1}
+	if got, want := eventDiskName(1, reader, []string{"D:"}), "Disk 1 Realtek PCIE Card Reader (SCSI, D:)"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got, want := eventDiskName(1, reader, nil), "Disk 1 Realtek PCIE Card Reader (SCSI)"; got != want { // no card
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got := eventDiskName(2, msftPhysicalDisk{}, nil); got != "Disk 2" {
+		t.Errorf("unknown disk: %q", got)
+	}
+}
+
+func TestRemovableMedia(t *testing.T) {
+	desc := make([]byte, 40)
+	if removableMedia(desc) || removableMedia(nil) || removableMedia(desc[:10]) {
+		t.Error("fixed disk reported as removable")
+	}
+	desc[10] = 1
+	if !removableMedia(desc) {
+		t.Error("removable disk not recognised")
+	}
+}
