@@ -161,20 +161,33 @@ func diskErrorItems(evs []store.Event) []alertItem {
 var linuxDiskRe = regexp.MustCompile(`^(?:(sd[a-z]+)\d*|(nvme\d+)(?:n\d+(?:p\d+)?)?|(mmcblk\d+)(?:p\d+)?)$`)
 
 // nameEventDisks adds the model to the disks of Linux events ("sdb" →
-// "sdb – WDC WD40EFRX"). Windows agents name the disk themselves.
+// "sdb – WDC WD40EFRX"). Windows agents name the disk themselves. Device names
+// can change with every boot, so older events keep the bare name; the serial
+// number is left out because "sdb" may be another disk of the same model
+// after a hot swap.
 func nameEventDisks(evs []store.Event, snaps map[string]*store.Snapshot) {
 	smart, ok := decodeSnap[protocol.SmartData](snaps, protocol.CollectSMART)
 	if !ok {
 		return
 	}
+	sys, ok := decodeSnap[protocol.SystemInfo](snaps, protocol.CollectSystem)
+	if !ok || sys.OS.BootTime.IsZero() {
+		return
+	}
 	for i := range evs {
+		if evs[i].Time.Before(sys.OS.BootTime) {
+			continue
+		}
 		m := linuxDiskRe.FindStringSubmatch(evs[i].Disk)
 		if m == nil {
 			continue
 		}
 		for _, dk := range smart.Disks {
 			if strings.TrimPrefix(dk.Device, "/dev/") == m[1]+m[2]+m[3] && dk.Model != "" {
-				evs[i].Disk += " – " + dk.Model + inParens(diskDetails(dk, false))
+				evs[i].Disk += " – " + dk.Model
+				if dk.System {
+					evs[i].Disk += " (system disk)"
+				}
 				break
 			}
 		}

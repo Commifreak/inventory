@@ -222,13 +222,22 @@ func TestDiskErrorItems(t *testing.T) {
 		{Disk: "nvme0n1p2", Message: "EXT4-fs error", Time: at.Add(-time.Hour)}, {Message: "I/O error", Time: at.Add(-2 * time.Hour)}}
 	nameEventDisks(evs, nil) // no SMART data
 	smart, _ := json.Marshal(protocol.SmartData{Disks: []protocol.Disk{{Device: "/dev/sda", Model: "Other"}, {Device: "/dev/sdb", Model: "Example HDD", Serial: "S2"}, {Device: "/dev/nvme0", Model: "Example SSD", System: true}}})
-	nameEventDisks(evs, map[string]*store.Snapshot{protocol.CollectSMART: {Data: smart}})
-	want := []alertItem{{reader, "2 errors · latest 2026-12-27 12:43", msg}, {"sdb – Example HDD (serial S2)", "6 errors · latest 2026-12-27 12:42", "I/O error, dev sdb, sector 1"},
+	system := func(boot time.Time) *store.Snapshot {
+		b, _ := json.Marshal(protocol.SystemInfo{OS: protocol.OSInfo{BootTime: boot}})
+		return &store.Snapshot{Data: b}
+	}
+	old := []store.Event{{Disk: "sdb", Time: at}}
+	nameEventDisks(old, map[string]*store.Snapshot{protocol.CollectSMART: {Data: smart}, protocol.CollectSystem: system(at.Add(time.Minute))})
+	if old[0].Disk != "sdb" { // sdb may have been another disk before the restart
+		t.Errorf("event before the restart: %q", old[0].Disk)
+	}
+	nameEventDisks(evs, map[string]*store.Snapshot{protocol.CollectSMART: {Data: smart}, protocol.CollectSystem: system(at.AddDate(0, 0, -1))})
+	want := []alertItem{{reader, "2 errors · latest 2026-12-27 12:43", msg}, {"sdb – Example HDD", "6 errors · latest 2026-12-27 12:42", "I/O error, dev sdb, sector 1"},
 		{"nvme0n1p2 – Example SSD (system disk)", "2026-12-27 11:43", "EXT4-fs error"}, {"I/O error", "2026-12-27 10:43", ""}}
 	if got := r.items(evs, ""); !slices.Equal(got, want) {
 		t.Errorf("items: %+v", got)
 	}
-	if got, want := r.text(evs[:4]), " "+reader+": "+msg+" · sdb – Example HDD (serial S2): I/O error, dev sdb, sector 1"; got != want {
+	if got, want := r.text(evs[:4]), " "+reader+": "+msg+" · sdb – Example HDD: I/O error, dev sdb, sector 1"; got != want {
 		t.Errorf("text: %q, want %q", got, want)
 	}
 }
