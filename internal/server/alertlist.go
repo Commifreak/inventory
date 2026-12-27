@@ -39,7 +39,7 @@ type eventRule struct {
 
 var eventRules = []eventRule{
 	{"bluescreen", protocol.EventBluescreen, "bluescreen(s)", false, "bluescreen", "bluescreens"},
-	{"disk_errors", protocol.EventDiskError, "disk error event(s)", false, "disk error event", "disk error events"},
+	{"disk_errors", protocol.EventDiskError, "disk error event(s)", true, "disk error event", "disk error events"},
 	{"gpu_errors", protocol.EventGPUError, "graphics driver crash(es)", true, "graphics driver crash", "graphics driver crashes"},
 	{"oom", protocol.EventOOM, "out-of-memory kill(s)", false, "out-of-memory kill", "out-of-memory kills"},
 	{"undervoltage", protocol.EventUndervoltage, "undervoltage event(s)", false, "undervoltage event", "undervoltage events"},
@@ -94,8 +94,11 @@ func (r eventRule) items(evs []store.Event, hostname string) []alertItem {
 	if !r.details {
 		return nil
 	}
-	if r.kind == protocol.EventGPUError {
+	switch r.kind {
+	case protocol.EventGPUError:
 		return groupedItems(evs)
+	case protocol.EventDiskError:
+		return diskErrorItems(evs)
 	}
 	out := make([]alertItem, 0, len(evs))
 	for _, e := range evs {
@@ -104,8 +107,83 @@ func (r eventRule) items(evs []store.Event, hostname string) []alertItem {
 	return out
 }
 
+// text joins the events for the alert's one-line message.
+func (r eventRule) text(evs []store.Event) string {
+	if r.kind != protocol.EventDiskError {
+		return joinEventMessages(evs)
+	}
+	var parts []store.Event
+	for _, it := range diskErrorItems(evs) {
+		msg := it.Name
+		if it.Code != "" {
+			msg += ": " + it.Code
+		}
+		parts = append(parts, store.Event{Message: msg})
+	}
+	return joinEventMessages(parts)
+}
+
 // similarRe matches the agent's note on repeated events ("(+5 similar)").
-var similarRe = regexp.MustCompile(` \(\+\d+ similar\)$`)
+var similarRe = regexp.MustCompile(` \(\+(\d+) similar\)$`)
+
+// diskErrorItems lists each disk once with its number of errors and the
+// latest one: the lines differ in sector or tag number. evs are sorted
+// newest first.
+func diskErrorItems(evs []store.Event) []alertItem {
+	var out []alertItem
+	index, count := map[string]int{}, map[string]int{}
+	for _, e := range evs {
+		n := 1
+		if m := similarRe.FindStringSubmatch(e.Message); m != nil {
+			more, _ := strconv.Atoi(m[1])
+			n += more
+		}
+		key := e.Disk
+		if key == "" {
+			key = e.Message
+		}
+		if _, ok := index[key]; !ok {
+			index[key] = len(out)
+			it := alertItem{Name: e.Disk, Info: e.Time.Format("2006-01-02 15:04"), Code: similarRe.ReplaceAllString(e.Message, "")}
+			if e.Disk == "" {
+				it.Name, it.Code = it.Code, ""
+			}
+			out = append(out, it)
+		}
+		count[key] += n
+	}
+	for key, i := range index {
+		if n := count[key]; n > 1 {
+			out[i].Info = fmt.Sprintf("%d errors · latest %s", n, out[i].Info)
+		}
+	}
+	return out
+}
+
+// linuxDiskRe matches Linux disk and partition names ("sdb", "sda1",
+// "nvme0n1p2"); group 1 is the disk as smartctl names it (nvme0).
+var linuxDiskRe = regexp.MustCompile(`^(?:(sd[a-z]+)\d*|(nvme\d+)(?:n\d+(?:p\d+)?)?|(mmcblk\d+)(?:p\d+)?)$`)
+
+// nameEventDisks adds the model to the disks of Linux events ("sdb" →
+// "sdb – WDC WD40EFRX"). Windows agents name the disk themselves.
+func nameEventDisks(evs []store.Event, snaps map[string]*store.Snapshot) {
+	smart, ok := decodeSnap[protocol.SmartData](snaps, protocol.CollectSMART)
+	if !ok {
+		return
+	}
+	for i := range evs {
+		m := linuxDiskRe.FindStringSubmatch(evs[i].Disk)
+		if m == nil {
+			continue
+		}
+		for _, dk := range smart.Disks {
+			if strings.TrimPrefix(dk.Device, "/dev/") == m[1]+m[2]+m[3] && dk.Model != "" {
+				evs[i].Disk += " – " + diskLabel(dk)
+				break
+			}
+		}
+	}
+}
 
 // groupedItems lists events with the same message once (a graphics driver
 // that keeps crashing); evs are sorted newest first.
