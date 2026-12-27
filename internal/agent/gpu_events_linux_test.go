@@ -11,11 +11,11 @@ import (
 func TestKernelGPUEvents(t *testing.T) {
 	ts := time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
 	recs := []kmsg{
-		{ts, "amdgpu 0000:03:00.0: amdgpu: ring gfx_0.0.0 timeout, signaled seq=1234, emitted seq=1236", "journal"},
-		{ts.Add(time.Second), "amdgpu 0000:03:00.0: amdgpu: GPU reset begin!", "journal"},
-		{ts.Add(2 * time.Hour), "NVRM: Xid (PCI:0000:01:00): 79, pid=1234, GPU has fallen off the bus.", "journal"},
-		{ts.Add(3 * time.Hour), "i915 0000:00:02.0: [drm] GPU HANG: ecode 12:1:85dffffb, in Xorg [1234]", "journal"},
-		{ts.Add(4 * time.Hour), "amdgpu 0000:03:00.0: amdgpu: SMU is initialized successfully!", "journal"},
+		{t: ts, msg: "amdgpu 0000:03:00.0: amdgpu: ring gfx_0.0.0 timeout, signaled seq=1234, emitted seq=1236", src: "journal"},
+		{t: ts.Add(time.Second), msg: "amdgpu 0000:03:00.0: amdgpu: GPU reset begin!", src: "journal"},
+		{t: ts.Add(2 * time.Hour), msg: "NVRM: Xid (PCI:0000:01:00): 79, pid=1234, GPU has fallen off the bus.", src: "journal"},
+		{t: ts.Add(3 * time.Hour), msg: "i915 0000:00:02.0: [drm] GPU HANG: ecode 12:1:85dffffb, in Xorg [1234]", src: "journal"},
+		{t: ts.Add(4 * time.Hour), msg: "amdgpu 0000:03:00.0: amdgpu: SMU is initialized successfully!", src: "journal"},
 	}
 	evs := parseKernelRecords(recs, nil)
 	if len(evs) != 3 {

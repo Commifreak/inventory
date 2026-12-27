@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -211,27 +210,15 @@ func TestEventInfoStored(t *testing.T) {
 	}
 }
 
-// Disk errors are listed per disk, with the model on Linux.
+// Disk errors are listed per disk.
 func TestDiskErrorItems(t *testing.T) {
 	r, _ := eventRuleFor("disk_errors")
 	at := time.Date(2026, 12, 27, 12, 43, 37, 0, time.UTC)
 	reader, msg := "Disk 1 Example Card Reader (SCSI, D:)", `The driver detected a controller error on \Device\Harddisk1\DR4.`
 	evs := []store.Event{{Disk: reader, Message: msg, Time: at}, {Disk: reader, Message: msg, Time: at.Add(-time.Second)},
-		{Disk: "sdb", Message: "I/O error, dev sdb, sector 1 (+4 similar)", Time: at.Add(-time.Minute)},
-		{Disk: "sdb", Message: "sd 1:0:0:0: [sdb] tag#29 Sense Key : Medium Error", Time: at.Add(-2 * time.Minute)},
-		{Disk: "nvme0n1p2", Message: "EXT4-fs error", Time: at.Add(-time.Hour)}, {Message: "I/O error", Time: at.Add(-2 * time.Hour)}}
-	nameEventDisks(evs, nil) // no SMART data
-	smart, _ := json.Marshal(protocol.SmartData{Disks: []protocol.Disk{{Device: "/dev/sda", Model: "Other"}, {Device: "/dev/sdb", Model: "Example HDD", Serial: "S2"}, {Device: "/dev/nvme0", Model: "Example SSD", System: true}}})
-	system := func(boot time.Time) *store.Snapshot {
-		b, _ := json.Marshal(protocol.SystemInfo{OS: protocol.OSInfo{BootTime: boot}})
-		return &store.Snapshot{Data: b}
-	}
-	old := []store.Event{{Disk: "sdb", Time: at}}
-	nameEventDisks(old, map[string]*store.Snapshot{protocol.CollectSMART: {Data: smart}, protocol.CollectSystem: system(at.Add(time.Minute))})
-	if old[0].Disk != "sdb" { // sdb may have been another disk before the restart
-		t.Errorf("event before the restart: %q", old[0].Disk)
-	}
-	nameEventDisks(evs, map[string]*store.Snapshot{protocol.CollectSMART: {Data: smart}, protocol.CollectSystem: system(at.AddDate(0, 0, -1))})
+		{Disk: "sdb – Example HDD", Message: "I/O error, dev sdb, sector 1 (+4 similar)", Time: at.Add(-time.Minute)},
+		{Disk: "sdb – Example HDD", Message: "sd 1:0:0:0: [sdb] tag#29 Sense Key : Medium Error", Time: at.Add(-2 * time.Minute)},
+		{Disk: "nvme0n1p2 – Example SSD (system disk)", Message: "EXT4-fs error", Time: at.Add(-time.Hour)}, {Message: "I/O error", Time: at.Add(-2 * time.Hour)}}
 	want := []alertItem{{reader, "2 errors · latest 2026-12-27 12:43", msg}, {"sdb – Example HDD", "6 errors · latest 2026-12-27 12:42", "I/O error, dev sdb, sector 1"},
 		{"nvme0n1p2 – Example SSD (system disk)", "2026-12-27 11:43", "EXT4-fs error"}, {"I/O error", "2026-12-27 10:43", ""}}
 	if got := r.items(evs, ""); !slices.Equal(got, want) {

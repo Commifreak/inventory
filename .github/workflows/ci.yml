@@ -39,6 +39,9 @@ jobs:
           go-version-file: go.mod
       - name: test
         run: go test ./internal/agent/ ./internal/tag/ ./internal/release/
+      - name: disk identification
+        # Attaches virtual disks: the log shows the device object numbers.
+        run: go test -v -run "DiskDescriptor|DeviceObjectNumbers" ./internal/agent/
       - name: collect
         shell: pwsh
         run: |

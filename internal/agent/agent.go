@@ -142,6 +142,7 @@ func (a *Agent) cycle(ctx context.Context) (time.Duration, error) {
 	}
 	diagnostics := a.diagnostics()
 	if !a.state.Revoked {
+		a.state.recordDisks(ctx)
 		diagnostics.Settings = a.settingsState()
 	}
 	req := protocol.CheckinRequest{AgentVersion: Version, Identity: Identity(), BootTime: BootTime(), AgentTime: time.Now(), LastCollected: a.state.LastRun, UpdateResult: a.state.UpdateResult, Diagnostics: diagnostics, Managed: managedBy(),

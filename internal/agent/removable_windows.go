@@ -11,18 +11,23 @@ import (
 // USB sticks and card readers, also built-in ones on PCIe/SCSI and without a
 // card (USB hard disks do not count, they are known by their bus).
 func diskRemovable(number int) bool {
-	desc, err := diskDescriptor(number)
+	desc, err := storageProperty(fmt.Sprintf(`\\.\PhysicalDrive%d`, number))
 	return err == nil && removableMedia(desc)
 }
 
-// diskDescriptor reads the STORAGE_DEVICE_DESCRIPTOR of a disk; it needs no
-// access rights.
-func diskDescriptor(number int) ([]byte, error) {
-	name, err := windows.UTF16PtrFromString(fmt.Sprintf(`\\.\PhysicalDrive%d`, number))
+// openDevice opens a device without access rights: enough to ask its driver
+// for properties.
+func openDevice(path string) (windows.Handle, error) {
+	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	h, err := windows.CreateFile(name, 0, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+	return windows.CreateFile(name, 0, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+}
+
+// storageProperty reads the STORAGE_DEVICE_DESCRIPTOR of a disk.
+func storageProperty(path string) ([]byte, error) {
+	h, err := openDevice(path)
 	if err != nil {
 		return nil, err
 	}
