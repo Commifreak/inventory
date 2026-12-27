@@ -125,6 +125,10 @@ func newWebUI(s *Server) (*webUI, error) {
 		"policyModeLabel": policyModeLabel,
 		"hasString":       func(list []string, v string) bool { return slices.Contains(list, v) },
 		"hasID":           func(list []int64, v int64) bool { return slices.Contains(list, v) },
+		"isEventRule": func(id string) bool {
+			_, ok := eventRuleFor(id)
+			return ok
+		},
 		"ruleTitle": func(id string) string {
 			if d := ruleDef(id); d != nil {
 				return d.Title

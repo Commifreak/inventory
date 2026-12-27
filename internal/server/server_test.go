@@ -426,6 +426,17 @@ func TestEndToEnd(t *testing.T) {
 	for _, p := range []string{"/alerts", "/settings/install", "/settings/updates", "/settings/collection", "/settings/alerts", "/settings/smtp", "/settings/users", "/settings/general"} {
 		get(t, c, ts.URL+p)
 	}
+	// Alerts about events link to the device's events, others do not.
+	link := regexp.MustCompile(`<td>([^<]*)</td><td class="small">[^<]*<a class="nowrap" href="[^"]*\?tab=events">Show events</a>`)
+	for _, p := range []string{"/alerts", "/devices/" + er.DeviceID + "?tab=alerts"} {
+		linked := map[string]bool{}
+		for _, m := range link.FindAllStringSubmatch(get(t, c, ts.URL+p), -1) {
+			linked[m[1]] = true
+		}
+		if !linked["Bluescreen"] || linked["Low disk space"] {
+			t.Errorf("%s: alerts with a link to the events: %v", p, linked)
+		}
+	}
 	// CSRF is enforced.
 	resp, _ = c.PostForm(ts.URL+"/settings/general", url.Values{"instance_name": {"x"}, "retention_days": {"30"}})
 	if resp.StatusCode != http.StatusForbidden {
