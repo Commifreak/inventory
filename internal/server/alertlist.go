@@ -33,23 +33,22 @@ const mailListItems = 10 // entries per alert in a mail
 // eventRule is a rule that alerts on events within a time window.
 type eventRule struct {
 	rule, kind, label string // label: singular/plural form in stored messages
-	details           bool   // list the events
 	one, many         string // nouns for mails and Telegram
 }
 
 var eventRules = []eventRule{
-	{"bluescreen", protocol.EventBluescreen, "bluescreen(s)", false, "bluescreen", "bluescreens"},
-	{"disk_errors", protocol.EventDiskError, "disk error event(s)", true, "disk error event", "disk error events"},
-	{"gpu_errors", protocol.EventGPUError, "graphics driver crash(es)", true, "graphics driver crash", "graphics driver crashes"},
-	{"oom", protocol.EventOOM, "out-of-memory kill(s)", false, "out-of-memory kill", "out-of-memory kills"},
-	{"undervoltage", protocol.EventUndervoltage, "undervoltage event(s)", false, "undervoltage event", "undervoltage events"},
-	{"malware_detected", protocol.EventMalware, "malware detection(s)", true, "malware detection", "malware detections"},
-	{"admin_added", protocol.EventAdminAdded, "new local administrator(s)", true, "new local administrator", "new local administrators"},
-	{"autostart_added", protocol.EventAutostartAdded, "new autostart entry/entries", true, "new autostart entry", "new autostart entries"},
-	{"defender_exclusion_added", protocol.EventDefenderExclusion, "new Defender exclusion(s)", true, "new Defender exclusion", "new Defender exclusions"},
-	{"software_installed", protocol.EventSoftwareInstalled, "newly installed program(s)", true, "newly installed program", "newly installed programs"},
-	{"device_enrolled", protocol.EventDeviceEnrolled, "enrollment(s)", true, "enrollment", "enrollments"},
-	{"policy_reapplied", protocol.EventPolicyReapplied, "re-applied setting(s)", true, "re-applied setting", "re-applied settings"},
+	{"bluescreen", protocol.EventBluescreen, "bluescreen(s)", "bluescreen", "bluescreens"},
+	{"disk_errors", protocol.EventDiskError, "disk error event(s)", "disk error event", "disk error events"},
+	{"gpu_errors", protocol.EventGPUError, "graphics driver crash(es)", "graphics driver crash", "graphics driver crashes"},
+	{"oom", protocol.EventOOM, "out-of-memory kill(s)", "out-of-memory kill", "out-of-memory kills"},
+	{"undervoltage", protocol.EventUndervoltage, "undervoltage event(s)", "undervoltage event", "undervoltage events"},
+	{"malware_detected", protocol.EventMalware, "malware detection(s)", "malware detection", "malware detections"},
+	{"admin_added", protocol.EventAdminAdded, "new local administrator(s)", "new local administrator", "new local administrators"},
+	{"autostart_added", protocol.EventAutostartAdded, "new autostart entry/entries", "new autostart entry", "new autostart entries"},
+	{"defender_exclusion_added", protocol.EventDefenderExclusion, "new Defender exclusion(s)", "new Defender exclusion", "new Defender exclusions"},
+	{"software_installed", protocol.EventSoftwareInstalled, "newly installed program(s)", "newly installed program", "newly installed programs"},
+	{"device_enrolled", protocol.EventDeviceEnrolled, "enrollment(s)", "enrollment", "enrollments"},
+	{"policy_reapplied", protocol.EventPolicyReapplied, "re-applied setting(s)", "re-applied setting", "re-applied settings"},
 }
 
 func eventRuleFor(rule string) (eventRule, bool) {
@@ -91,11 +90,8 @@ func (r eventRule) newEventList(evs []store.Event, total int, hours float64, hos
 }
 
 func (r eventRule) items(evs []store.Event, hostname string) []alertItem {
-	if !r.details {
-		return nil
-	}
 	switch r.kind {
-	case protocol.EventGPUError:
+	case protocol.EventGPUError, protocol.EventUndervoltage:
 		return groupedItems(evs)
 	case protocol.EventDiskError:
 		return diskErrorItems(evs)
@@ -178,7 +174,7 @@ func nameEventDisks(evs []store.Event, snaps map[string]*store.Snapshot) {
 		}
 		for _, dk := range smart.Disks {
 			if strings.TrimPrefix(dk.Device, "/dev/") == m[1]+m[2]+m[3] && dk.Model != "" {
-				evs[i].Disk += " – " + diskLabel(dk)
+				evs[i].Disk += " – " + dk.Model + inParens(diskDetails(dk, false))
 				break
 			}
 		}
@@ -238,6 +234,14 @@ func eventItem(e store.Event, hostname string) alertItem {
 	return alertItem{Name: info.Name, Info: joinInfo(append(details, who)...), Code: info.Code}
 }
 
+var (
+	stopCodeRe   = regexp.MustCompile(`\b0x[0-9a-fA-F]{8}\b`)
+	oomProcessRe = regexp.MustCompile(`(?i)killed process \d+ \(([^)]+)\)`)
+)
+
+// undervoltageNow ends the message of an undervoltage alert.
+const undervoltageNow = " Undervoltage is present right now."
+
 // parseEventInfo takes the message of an event without stored parts apart:
 // events from agents (the message is the name) and those stored before
 // migration 0017. The latter leave the rules' time windows within weeks, so
@@ -270,6 +274,16 @@ func parseEventInfo(kind, msg string) *store.EventInfo {
 		status, res, _ := strings.Cut(rest, ": ")
 		name, sev, _ := cutParen(threat)
 		return &store.EventInfo{Name: name, Details: []string{sev, status}, Code: threatPaths(strings.Split(res, ", "))}
+	case protocol.EventBluescreen:
+		// "The computer has rebooted from a bugcheck.  The bugcheck was: 0x0000009f (0x…" (localized)
+		if code := stopCodeRe.FindString(msg); code != "" {
+			return &store.EventInfo{Name: "Stop code " + code, Code: msg}
+		}
+	case protocol.EventOOM:
+		// "Out of memory: Killed process 1234 (java) total-vm:…"
+		if m := oomProcessRe.FindStringSubmatch(msg); m != nil {
+			return &store.EventInfo{Name: m[1], Code: msg}
+		}
 	case protocol.EventAdminAdded:
 		return &store.EventInfo{Name: strings.TrimPrefix(msg, "New local administrator: ")}
 	case protocol.EventDefenderExclusion:
@@ -363,13 +377,17 @@ func shortMessage(rule, msg string) string {
 			return failedUpdates(n) + "."
 		}
 	}
-	if r, ok := eventRuleFor(rule); ok && r.details {
+	if r, ok := eventRuleFor(rule); ok {
 		// Up to the first sentence; the entries follow it.
 		first, _, _ := strings.Cut(msg, ". ")
 		if m := eventCountRe.FindStringSubmatch(strings.TrimSuffix(first, ".") + "."); m != nil {
 			n, _ := strconv.Atoi(m[1])
 			h, _ := strconv.ParseFloat(m[2], 64)
-			return r.count(n) + " in " + lastHours(h) + "."
+			short := r.count(n) + " in " + lastHours(h) + "."
+			if strings.HasSuffix(msg, undervoltageNow) {
+				short += undervoltageNow
+			}
+			return short
 		}
 	}
 	return msg

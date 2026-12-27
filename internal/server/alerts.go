@@ -440,7 +440,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 				}
 				free := float64(v.FreeBytes) / float64(v.SizeBytes) * 100
 				if free < p(rc, "percent") {
-					ev.add(rc, "disk_space", v.Mount, "Volume %s has only %.1f%% free (%s of %s).", v.Mount, free, humanBytes(v.FreeBytes), humanBytes(v.SizeBytes))
+					ev.add(rc, "disk_space", v.Mount, "Volume %s has only %.1f%% free (%s of %s).", volumeName(v), free, humanBytes(v.FreeBytes), humanBytes(v.SizeBytes))
 				}
 			}
 		}
@@ -449,7 +449,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 			ev.ok("defender_off")
 			if df := sec.Defender; df != nil && df.Present && !strings.Contains(strings.ToLower(df.RunningMode), "passive") {
 				if !df.AntivirusEnabled || !df.RealTimeProtection {
-					ev.add(rc, "defender_off", "", "Microsoft Defender: antivirus enabled=%v, real-time protection=%v.", df.AntivirusEnabled, df.RealTimeProtection)
+					ev.add(rc, "defender_off", "", "%s", defenderOffText(df))
 				}
 			}
 		}
@@ -632,6 +632,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 			ev.ok("updates_pending")
 			if up.PendingCount > 0 && now.Sub(pendingSince) > time.Duration(p(rc, "days")*24*float64(time.Hour)) {
 				ev.add(rc, "updates_pending", "", "%d update(s) pending since %s.", up.PendingCount, pendingSince.Format("2006-01-02"))
+				ev.findings[len(ev.findings)-1].list = pendingList(up, pendingSince)
 			}
 		}
 		errSince, _ := s.store.SetFlag(ctx, d.ID, "update_check_failed", up.SearchError != "", now)
@@ -645,7 +646,7 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		if rc, on := rule("reboot_pending"); on {
 			ev.ok("reboot_pending")
 			if up.RebootRequired && now.Sub(rebootSince) > time.Duration(p(rc, "days")*24*float64(time.Hour)) {
-				ev.add(rc, "reboot_pending", "", "Reboot required since %s.", rebootSince.Format("2006-01-02"))
+				ev.add(rc, "reboot_pending", "", "Reboot required since %s%s.", rebootSince.Format("2006-01-02"), inParens(rebootReasons(up.RebootReasons)))
 			}
 		}
 		if fw := up.Firmware; fw != nil && fw.Error == "" {
@@ -677,17 +678,14 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 		switch {
 		case float64(n) >= min:
 			msg := fmt.Sprintf("%d %s in the last %.0f hours.", n, it.label, hours)
-			var evs []store.Event
-			if it.details {
-				evs = eventsOfKind(ctx, s.store, d.ID, it.kind, since, rc.IncludeExternal)
-				if it.kind == protocol.EventDiskError {
-					nameEventDisks(evs, snaps)
-				}
-				msg += it.text(evs)
+			evs := eventsOfKind(ctx, s.store, d.ID, it.kind, since, rc.IncludeExternal)
+			if it.kind == protocol.EventDiskError {
+				nameEventDisks(evs, snaps)
 			}
+			msg += it.text(evs)
 			list := it.eventList(n, evs, hours, d.Hostname)
 			if it.rule == "undervoltage" && sysOK && sys.PiPower != nil && sys.PiPower.UndervoltageNow {
-				msg += " Undervoltage is present right now."
+				msg += undervoltageNow
 				list.Lead += ". Undervoltage is present right now"
 			}
 			ev.add(rc, it.rule, "", "%s", msg)
@@ -1116,15 +1114,97 @@ func diskSubject(d protocol.Disk) string {
 	return d.Device
 }
 
+// diskLabel names a disk so that it can be found: identical models are told
+// apart by drive letter or device name and serial number.
 func diskLabel(d protocol.Disk) string {
 	l := d.Model
 	if l == "" {
 		l = d.Device
 	}
+	return l + inParens(diskDetails(d, d.Model != ""))
+}
+
+// diskDetails returns "system disk", the drive letters or device name (if
+// wanted) and the serial number.
+func diskDetails(d protocol.Disk, device bool) []string {
+	var out []string
 	if d.System {
-		l += " (system disk)"
+		out = append(out, "system disk")
 	}
+	if len(d.Volumes) > 0 {
+		out = append(out, d.Volumes...)
+	} else if dev := strings.TrimPrefix(d.Device, "/dev/"); device && dev != "" {
+		out = append(out, dev)
+	}
+	if d.Serial != "" {
+		out = append(out, "serial "+d.Serial)
+	}
+	return out
+}
+
+// inParens returns " (a, b)", "" without parts.
+func inParens(parts []string) string {
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(parts, ", ") + ")"
+}
+
+// volumeName is the mount point with the label: "D: (Data)".
+func volumeName(v protocol.Volume) string {
+	if v.Label == "" {
+		return v.Mount
+	}
+	return v.Mount + " (" + v.Label + ")"
+}
+
+func defenderOffText(df *protocol.DefenderInfo) string {
+	switch {
+	case df.AntivirusEnabled:
+		return "Real-time protection of Microsoft Defender is off."
+	case df.RealTimeProtection:
+		return "Microsoft Defender Antivirus is off."
+	}
+	return "Microsoft Defender Antivirus and its real-time protection are off."
+}
+
+// pendingList lists the updates counted as pending, security updates first.
+func pendingList(up *protocol.UpdatesData, since time.Time) *alertList {
+	l := &alertList{Lead: plural(up.PendingCount, "update") + " pending since " + since.Format("2006-01-02"), Tab: "updates"}
+	var other []alertItem
+	for _, u := range up.Pending {
+		if u.Optional {
+			continue // listed on the device page only
+		}
+		it := alertItem{Name: u.Title}
+		if !strings.Contains(u.Title, u.Version) {
+			it.Info = u.Version
+		}
+		if u.Security {
+			it.Info = joinInfo("security update", it.Info)
+			l.Items = append(l.Items, it)
+		} else {
+			other = append(other, it)
+		}
+	}
+	l.Items = append(l.Items, other...)
 	return l
+}
+
+// rebootReasons shortens the reasons for a reboot: on Linux these are the
+// updated packages.
+func rebootReasons(reasons []string) []string {
+	const most = 5
+	out := slices.Clone(reasons)
+	for i, r := range out {
+		if r == "Component Based Servicing" {
+			out[i] = "Windows updates or features installed"
+		}
+	}
+	if len(out) > most {
+		out = append(out[:most], fmt.Sprintf("+%d more", len(reasons)-most))
+	}
+	return out
 }
 
 // ---------------------------------------------------------------------------
@@ -1295,9 +1375,7 @@ func (s *Server) newEventsMessage(ctx context.Context, d *store.Device, e *event
 		nameEventDisks(evs, snaps)
 	}
 	msg := fmt.Sprintf("Since the last notification: %d %s.", len(evs), e.label)
-	if e.details {
-		msg += e.text(evs)
-	}
+	msg += e.text(evs)
 	return msg + fmt.Sprintf(" %d in the last %.0f hours in total.", e.total, e.hours), e.newEventList(evs, e.total, e.hours, d.Hostname)
 }
 
