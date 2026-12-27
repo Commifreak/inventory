@@ -680,7 +680,10 @@ func (s *Server) evaluateDevice(ctx context.Context, d *store.Device, snaps map[
 			var evs []store.Event
 			if it.details {
 				evs = eventsOfKind(ctx, s.store, d.ID, it.kind, since, rc.IncludeExternal)
-				msg += joinEventMessages(evs)
+				if it.kind == protocol.EventDiskError {
+					nameEventDisks(evs, snaps)
+				}
+				msg += it.text(evs)
 			}
 			list := it.eventList(n, evs, hours, d.Hostname)
 			if it.rule == "undervoltage" && sysOK && sys.PiPower != nil && sys.PiPower.UndervoltageNow {
@@ -1287,9 +1290,13 @@ func (s *Server) newEventsMessage(ctx context.Context, d *store.Device, e *event
 	if err != nil || len(evs) == 0 {
 		return "", nil
 	}
+	if e.kind == protocol.EventDiskError {
+		snaps, _ := s.store.Snapshots(ctx, d.ID)
+		nameEventDisks(evs, snaps)
+	}
 	msg := fmt.Sprintf("Since the last notification: %d %s.", len(evs), e.label)
 	if e.details {
-		msg += joinEventMessages(evs)
+		msg += e.text(evs)
 	}
 	return msg + fmt.Sprintf(" %d in the last %.0f hours in total.", e.total, e.hours), e.newEventList(evs, e.total, e.hours, d.Hostname)
 }
