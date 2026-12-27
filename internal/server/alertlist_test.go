@@ -123,8 +123,9 @@ func TestResolvedAndShortText(t *testing.T) {
 	for in, want := range map[[2]string]string{
 		{"autostart_added", "2 new autostart entry/entries in the last 168 hours. New autostart entry: A (Service) – a.exe v1. x"}: "2 new autostart entries in the last 7 days.",
 		{"malware_detected", "1 malware detection(s) in the last 48 hours. Microsoft Defender detected X"}:                         "1 malware detection in the last 2 days.",
-		{"bluescreen", "1 bluescreen(s) in the last 168 hours."}:                                                                   "1 bluescreen(s) in the last 168 hours.",
-		{"disk_space", "Volume C: only 2% free."}:                                                                                  "Volume C: only 2% free.",
+		{"bluescreen", "1 bluescreen(s) in the last 168 hours. The bugcheck was: 0x0000009f (0x3)."}:                               "1 bluescreen in the last 7 days.",
+		{"undervoltage", "2 undervoltage event(s) in the last 24 hours. hwmon1: Undervoltage detected!" + undervoltageNow}:         "2 undervoltage events in the last 24 hours." + undervoltageNow,
+		{"disk_space", "Volume C: only 2% free."}: "Volume C: only 2% free.",
 	} {
 		if got := shortMessage(in[0], in[1]); got != want {
 			t.Errorf("%s: %q, want %q", in[0], got, want)
@@ -220,8 +221,17 @@ func TestDiskErrorItems(t *testing.T) {
 		{Disk: "sdb", Message: "sd 1:0:0:0: [sdb] tag#29 Sense Key : Medium Error", Time: at.Add(-2 * time.Minute)},
 		{Disk: "nvme0n1p2", Message: "EXT4-fs error", Time: at.Add(-time.Hour)}, {Message: "I/O error", Time: at.Add(-2 * time.Hour)}}
 	nameEventDisks(evs, nil) // no SMART data
-	smart, _ := json.Marshal(protocol.SmartData{Disks: []protocol.Disk{{Device: "/dev/sda", Model: "Other"}, {Device: "/dev/sdb", Model: "Example HDD"}, {Device: "/dev/nvme0", Model: "Example SSD", System: true}}})
-	nameEventDisks(evs, map[string]*store.Snapshot{protocol.CollectSMART: {Data: smart}})
+	smart, _ := json.Marshal(protocol.SmartData{Disks: []protocol.Disk{{Device: "/dev/sda", Model: "Other"}, {Device: "/dev/sdb", Model: "Example HDD", Serial: "S2"}, {Device: "/dev/nvme0", Model: "Example SSD", System: true}}})
+	system := func(boot time.Time) *store.Snapshot {
+		b, _ := json.Marshal(protocol.SystemInfo{OS: protocol.OSInfo{BootTime: boot}})
+		return &store.Snapshot{Data: b}
+	}
+	old := []store.Event{{Disk: "sdb", Time: at}}
+	nameEventDisks(old, map[string]*store.Snapshot{protocol.CollectSMART: {Data: smart}, protocol.CollectSystem: system(at.Add(time.Minute))})
+	if old[0].Disk != "sdb" { // sdb may have been another disk before the restart
+		t.Errorf("event before the restart: %q", old[0].Disk)
+	}
+	nameEventDisks(evs, map[string]*store.Snapshot{protocol.CollectSMART: {Data: smart}, protocol.CollectSystem: system(at.AddDate(0, 0, -1))})
 	want := []alertItem{{reader, "2 errors · latest 2026-12-27 12:43", msg}, {"sdb – Example HDD", "6 errors · latest 2026-12-27 12:42", "I/O error, dev sdb, sector 1"},
 		{"nvme0n1p2 – Example SSD (system disk)", "2026-12-27 11:43", "EXT4-fs error"}, {"I/O error", "2026-12-27 10:43", ""}}
 	if got := r.items(evs, ""); !slices.Equal(got, want) {
@@ -229,5 +239,62 @@ func TestDiskErrorItems(t *testing.T) {
 	}
 	if got, want := r.text(evs[:4]), " "+reader+": "+msg+" · sdb – Example HDD: I/O error, dev sdb, sector 1"; got != want {
 		t.Errorf("text: %q, want %q", got, want)
+	}
+}
+
+// Mails say what, where and when – not just how many.
+func TestAlertDetails(t *testing.T) {
+	at := time.Date(2026, 12, 27, 12, 43, 0, 0, time.UTC)
+	for rule, c := range map[string]struct {
+		msg  string
+		want alertItem
+	}{
+		"bluescreen":   {"Der Fehlercode war: 0x0000009f (0x0000000000000003, 0xffff940e0c02b870).", alertItem{Name: "Stop code 0x0000009f", Info: "2026-12-27 12:43"}},
+		"oom":          {"Out of memory: Killed process 1234 (java) total-vm:100kB", alertItem{Name: "java", Info: "2026-12-27 12:43"}},
+		"undervoltage": {"hwmon hwmon1: Undervoltage detected!", alertItem{Name: "hwmon hwmon1: Undervoltage detected!", Info: "2026-12-27 12:43"}},
+	} {
+		r, _ := eventRuleFor(rule)
+		if rule != "undervoltage" {
+			c.want.Code = c.msg
+		}
+		if got := r.items([]store.Event{{Kind: r.kind, Message: c.msg, Time: at}}, ""); !slices.Equal(got, []alertItem{c.want}) {
+			t.Errorf("%s: %+v", rule, got)
+		}
+	}
+
+	for want, d := range map[string]protocol.Disk{
+		"Example SSD (system disk, C:, serial S1)": {Model: "Example SSD", Device: "Disk 0", Volumes: []string{"C:"}, Serial: "S1", System: true},
+		"Example HDD (Disk 1, serial S2)":          {Model: "Example HDD", Device: "Disk 1", Serial: "S2"},
+		"Example HDD (sdb, serial S3)":             {Model: "Example HDD", Device: "/dev/sdb", Serial: "S3"},
+		"/dev/sdc":                                 {Device: "/dev/sdc"},
+	} {
+		if got := diskLabel(d); got != want {
+			t.Errorf("disk: %q, want %q", got, want)
+		}
+	}
+	if a, b := volumeName(protocol.Volume{Mount: "D:", Label: "Data"}), volumeName(protocol.Volume{Mount: "/"}); a != "D: (Data)" || b != "/" {
+		t.Errorf("volumes: %q %q", a, b)
+	}
+	for want, df := range map[string]protocol.DefenderInfo{
+		"Real-time protection of Microsoft Defender is off.":                 {AntivirusEnabled: true},
+		"Microsoft Defender Antivirus is off.":                               {RealTimeProtection: true},
+		"Microsoft Defender Antivirus and its real-time protection are off.": {},
+	} {
+		if got := defenderOffText(&df); got != want {
+			t.Errorf("defender: %q, want %q", got, want)
+		}
+	}
+
+	l := pendingList(&protocol.UpdatesData{PendingCount: 2, Pending: []protocol.PendingUpdate{{Title: "bash", Version: "5.2 → 5.3"},
+		{Title: "Optional driver", Optional: true}, {Title: "Add-on X 1.0 → 1.1", Version: "1.1", Security: true}}}, at)
+	if l.Lead != "2 updates pending since 2026-12-27" || !slices.Equal(l.Items, []alertItem{{Name: "Add-on X 1.0 → 1.1", Info: "security update"}, {Name: "bash", Info: "5.2 → 5.3"}}) {
+		t.Errorf("pending: %+v", l)
+	}
+
+	if got := inParens(rebootReasons([]string{"Windows Update", "Component Based Servicing"})); got != " (Windows Update, Windows updates or features installed)" {
+		t.Errorf("reboot: %q", got)
+	}
+	if got := inParens(rebootReasons([]string{"a", "b", "c", "d", "e", "f", "g"})); got != " (a, b, c, d, e, +2 more)" || inParens(rebootReasons(nil)) != "" {
+		t.Errorf("reboot: %q", got)
 	}
 }

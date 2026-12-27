@@ -121,6 +121,15 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
 - Events the server creates carry their parts in `events.info` (`store.EventInfo`: name, details, user,
   command) next to the one-line message; mails/Telegram build their lists from it (`alertlist.go`).
   New event kinds set it – do not parse messages.
+- Level of detail in mails (alerts, Telegram, other notifications): the reader must know **what, where,
+  when and why** without opening the web UI. A bare count is not enough: attach an `alertList` with one
+  entry per item (name, details, raw message/command). Name the exact object – disks with
+  `diskLabel` (model, drive letter/device, serial: identical models are common), volumes with their label,
+  updates/programs/processes by name, errors with their code – and the time of the latest event. Merge
+  repeats ("3 errors · latest …"), put the important ones first (security updates), leave out what
+  the rule does not count, use plain words instead of field names (`real-time protection=false`).
+  Limits: 10 entries, then "+N more" with a link. Only the weekly summary stays short (`shortMessage`).
+  New rules: check the rendered mail, not just the message.
 - Rejected enrollments/installer downloads (unknown/revoked token) are logged to the server
   log and audit log with only a token prefix.
 - Tests must not depend on the host (e.g. `pci.ids`, `/etc/environment`) and must not write
