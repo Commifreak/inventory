@@ -61,9 +61,92 @@ type summaryDevice struct {
 // summary is the content for one audience (all devices or one area).
 type summary struct {
 	Devices  []summaryDevice // with open alerts, most severe first
-	Outdated []string        // "name: 1.1.0 → 1.2.0"
-	New      []string        // devices enrolled within the week
-	Problems []string        // data collection problems: "name – smart: …"
+	Outdated []outdatedAgent // not seen for the longest time first
+	New      []newDevice     // devices enrolled within the week
+	Problems []deviceProblem // data collection problems
+}
+
+type outdatedAgent struct {
+	Name, Version, Latest string
+	LastSeen              time.Time
+}
+
+type newDevice struct {
+	Name     string
+	Enrolled time.Time
+}
+
+type deviceProblem struct{ Name, Text string } // Text: "smart: …"
+
+func (sm summary) headline() string {
+	return plural(sm.alertCount(), "open alert") + " on " + plural(len(sm.Devices), "device")
+}
+
+// lists returns what the summary shows below the alerts, one line per device.
+func (sm summary) lists(baseURL string) []mailList {
+	var out []mailList
+	add := func(title, lead string, items []mailListItem) {
+		if len(items) == 0 {
+			return
+		}
+		l := mailList{Title: fmt.Sprintf("%s · %d", title, len(items)), Lead: lead, Items: items}
+		if len(items) > mailListItems {
+			l.Items, l.More, l.MoreURL = items[:mailListItems], len(items)-mailListItems, baseURL
+		}
+		out = append(out, l)
+	}
+	var latest []string
+	var agents, added, problems []mailListItem
+	for _, a := range sm.Outdated {
+		if v := versionBuilt(a.Latest); !slices.Contains(latest, v) {
+			latest = append(latest, v)
+		}
+		agents = append(agents, mailListItem{Name: a.Name, Info: olderVersion(a.Version, a.Latest) + " · seen " + fmtDate(a.LastSeen)})
+	}
+	for _, d := range sm.New {
+		added = append(added, mailListItem{Name: d.Name, Info: "enrolled " + fmtDate(d.Enrolled)})
+	}
+	for _, p := range sm.Problems {
+		problems = append(problems, mailListItem{Name: p.Name, Text: p.Text})
+	}
+	add("Agents not up to date", "Latest: "+strings.Join(latest, ", "), agents)
+	add("New devices", "", added)
+	add("Data collection problems", "", problems)
+	return out
+}
+
+// splitVersion splits off the build time of edge versions
+// ("1.4.7-edge.202612271903", UTC): a long number that phones take for a
+// phone number.
+func splitVersion(v string) (string, time.Time) {
+	if i := strings.LastIndexByte(v, '.'); i > 0 {
+		if t, err := time.Parse("200601021504", v[i+1:]); err == nil {
+			return v[:i], t
+		}
+	}
+	return v, time.Time{}
+}
+
+// versionBuilt is "1.4.7-edge of 2026-12-27".
+func versionBuilt(v string) string {
+	short, built := splitVersion(v)
+	if built.IsZero() {
+		return short
+	}
+	return short + " of " + fmtDate(built)
+}
+
+// olderVersion shortens an outdated version as far as it differs from the
+// latest one.
+func olderVersion(v, latest string) string {
+	short, built := splitVersion(v)
+	if l, _ := splitVersion(latest); l != short || built.IsZero() {
+		return short
+	}
+	if versionBuilt(v) != versionBuilt(latest) {
+		return versionBuilt(v)
+	}
+	return short + " of " + fmtTime(built)
 }
 
 func (sm summary) empty() bool {
@@ -113,15 +196,16 @@ func (s *Server) buildSummary(ctx context.Context, area int64, now time.Time) su
 			sm.Devices = append(sm.Devices, summaryDevice{Device: d, Area: areaNames[d.AreaID], Alerts: al})
 		}
 		if latest := s.agents.Latest(d.OS, d.Arch, true); d.Managed == "" && latest != "" && CompareVersions(latest, d.AgentVersion) > 0 {
-			sm.Outdated = append(sm.Outdated, fmt.Sprintf("%s: %s → %s", d.Name(), d.AgentVersion, latest))
+			sm.Outdated = append(sm.Outdated, outdatedAgent{d.Name(), d.AgentVersion, latest, d.LastSeenAt})
 		}
 		if ps := problems[d.ID]; len(ps) > 0 && !d.AlertsMuted {
-			sm.Problems = append(sm.Problems, d.Name()+" – "+problemSummary(ps))
+			sm.Problems = append(sm.Problems, deviceProblem{d.Name(), problemSummary(ps)})
 		}
 		if now.Sub(d.EnrolledAt) <= 7*24*time.Hour {
-			sm.New = append(sm.New, fmt.Sprintf("%s (%s)", d.Name(), fmtDate(d.EnrolledAt)))
+			sm.New = append(sm.New, newDevice{d.Name(), d.EnrolledAt})
 		}
 	}
+	slices.SortStableFunc(sm.Outdated, func(a, b outdatedAgent) int { return a.LastSeen.Compare(b.LastSeen) })
 	critical := func(sd summaryDevice) bool { return sd.Alerts[0].Severity == SevCritical }
 	slices.SortStableFunc(sm.Devices, func(a, b summaryDevice) int {
 		if critical(a) != critical(b) {
@@ -201,7 +285,7 @@ func (s *Server) summaryMail(ctx context.Context, sm summary, areaName string, a
 	if areaName != "" {
 		heading += " – area " + areaName
 	}
-	headline := fmt.Sprintf("%d open alert(s) on %d device(s)", sm.alertCount(), len(sm.Devices))
+	headline := sm.headline()
 	md := mailData{Instance: inst, Heading: heading, Device: headline, Severity: SevWarning, ButtonText: "Open Inventory"}
 	for _, d := range sm.Devices {
 		if d.Alerts[0].Severity == SevCritical {
@@ -214,14 +298,10 @@ func (s *Server) summaryMail(ctx context.Context, sm summary, areaName string, a
 	if base := s.cfg.BaseURL; base != "" {
 		md.URL = base + "/alerts"
 	}
-	if len(sm.Outdated) > 0 {
-		md.Rows = append(md.Rows, [2]string{"Agents", "not up to date: " + strings.Join(sm.Outdated, ", ")})
-	}
-	if len(sm.New) > 0 {
-		md.Rows = append(md.Rows, [2]string{"New", "enrolled this week: " + strings.Join(sm.New, ", ")})
-	}
-	for _, p := range sm.Problems {
-		md.Rows = append(md.Rows, [2]string{"Data collection", p})
+	if s.cfg.BaseURL != "" {
+		md.Lists = sm.lists(s.cfg.BaseURL + "/")
+	} else {
+		md.Lists = sm.lists("")
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s – %s\n%s\n\n", heading, inst, headline)
@@ -243,15 +323,15 @@ func (s *Server) summaryMail(ctx context.Context, sm summary, areaName string, a
 		md.Sections = append(md.Sections, sec)
 		b.WriteString("\n")
 	}
-	for _, r := range md.Rows {
-		fmt.Fprintf(&b, "%s: %s\n", r[0], r[1])
+	for _, l := range md.Lists {
+		b.WriteString(l.text() + "\n")
 	}
 	md.Footer = fmt.Sprintf("You get this summary every %s at %02d:00 when something is open. Turn it off under Settings → Alert rules", weekdays[as.SummaryWeekday], as.SummaryHour)
 	if base := s.cfg.BaseURL; base != "" {
 		md.Footer += ": " + base + "/settings/alerts"
 	}
 	md.Footer += "."
-	fmt.Fprintf(&b, "\n%s\n", md.Footer)
+	fmt.Fprintf(&b, "%s\n", md.Footer)
 	subj := fmt.Sprintf("[%s] Weekly summary: %s", inst, headline)
 	if areaName != "" {
 		subj = fmt.Sprintf("[%s] Weekly summary (%s): %s", inst, areaName, headline)
@@ -279,7 +359,16 @@ type summaryChannelDevice struct {
 
 func (s *Server) sendSummaryChannel(ctx context.Context, c store.Channel, sm summary, areaName string, now time.Time) error {
 	inst := s.generalSettings(ctx).InstanceName
-	msg := summaryChannelMessage{Event: "weekly_summary", Instance: inst, Area: areaName, SentAt: now.UTC(), Outdated: sm.Outdated, New: sm.New, Problems: sm.Problems, Devices: []summaryChannelDevice{}}
+	msg := summaryChannelMessage{Event: "weekly_summary", Instance: inst, Area: areaName, SentAt: now.UTC(), Devices: []summaryChannelDevice{}}
+	for _, a := range sm.Outdated {
+		msg.Outdated = append(msg.Outdated, fmt.Sprintf("%s: %s → %s", a.Name, a.Version, a.Latest))
+	}
+	for _, d := range sm.New {
+		msg.New = append(msg.New, fmt.Sprintf("%s (%s)", d.Name, fmtDate(d.Enrolled)))
+	}
+	for _, p := range sm.Problems {
+		msg.Problems = append(msg.Problems, p.Name+" – "+p.Text)
+	}
 	if s.cfg.BaseURL != "" {
 		msg.URL = s.cfg.BaseURL + "/alerts"
 	}
@@ -306,23 +395,23 @@ func (s *Server) sendSummaryChannel(ctx context.Context, c store.Channel, sm sum
 		if err != nil {
 			return err
 		}
-		return sendTelegram(ctx, token, c.Config.ChatID, summaryTelegramText(msg, sm.alertCount()))
+		return sendTelegram(ctx, token, c.Config.ChatID, summaryTelegramText(msg, sm))
 	}
 	return fmt.Errorf("unknown channel type %q", c.Kind)
 }
 
 // summaryTelegramText: one line per device with its alert titles.
-func summaryTelegramText(msg summaryChannelMessage, alerts int) string {
+func summaryTelegramText(msg summaryChannelMessage, sm summary) string {
 	esc := html.EscapeString
 	var b strings.Builder
 	fmt.Fprintf(&b, "📋 <b>Weekly summary</b> · %s", esc(msg.Instance))
 	if msg.Area != "" {
 		fmt.Fprintf(&b, " · %s", esc(msg.Area))
 	}
-	fmt.Fprintf(&b, "\n%d open alert(s) on %d device(s)\n", alerts, len(msg.Devices))
+	fmt.Fprintf(&b, "\n%s\n", sm.headline())
 	for i, d := range msg.Devices {
-		if b.Len() > 3300 {
-			fmt.Fprintf(&b, "\n… and %d more device(s)", len(msg.Devices)-i)
+		if b.Len() > 2600 {
+			fmt.Fprintf(&b, "\n… and %s", plural(len(msg.Devices)-i, "more device"))
 			break
 		}
 		var titles []string
@@ -335,14 +424,26 @@ func summaryTelegramText(msg summaryChannelMessage, alerts int) string {
 		}
 		fmt.Fprintf(&b, "\n%s <b>%s</b>: %s", icon, esc(d.Name), esc(strings.Join(titles, ", ")))
 	}
-	if len(msg.Outdated) > 0 && b.Len() < 3600 {
-		fmt.Fprintf(&b, "\n\nAgents not up to date: %s", esc(truncate(strings.Join(msg.Outdated, ", "), 300)))
-	}
-	if len(msg.New) > 0 && b.Len() < 3800 {
-		fmt.Fprintf(&b, "\nNew devices: %s", esc(truncate(strings.Join(msg.New, ", "), 200)))
-	}
-	if len(msg.Problems) > 0 && b.Len() < 3700 {
-		fmt.Fprintf(&b, "\nData collection problems: %s", esc(truncate(strings.Join(msg.Problems, "; "), 300)))
+	for _, l := range sm.lists("") {
+		var t strings.Builder
+		fmt.Fprintf(&t, "\n\n<b>%s</b>", esc(l.Title))
+		if l.Lead != "" {
+			fmt.Fprintf(&t, "\n%s", esc(l.Lead))
+		}
+		for i, it := range l.Items {
+			line := fmt.Sprintf("\n• %s – %s", esc(truncate(it.Name, 60)), esc(truncate(it.Info+it.Text, 150)))
+			if b.Len()+t.Len()+len(line) > 3800 { // Telegram's limit: 4096
+				l.More += len(l.Items) - i
+				break
+			}
+			t.WriteString(line)
+		}
+		if l.More > 0 {
+			fmt.Fprintf(&t, "\n+%d more", l.More)
+		}
+		if b.Len()+t.Len() < 3900 {
+			b.WriteString(t.String())
+		}
 	}
 	if msg.URL != "" {
 		fmt.Fprintf(&b, "\n\n<a href=\"%s\">Open Inventory</a>", esc(msg.URL))

@@ -69,6 +69,42 @@ type mailSection struct {
 	Alerts []mailAlert
 }
 
+// mailList is a plain list below the alerts, one line per entry.
+type mailList struct {
+	Title   string
+	Lead    string // optional
+	Items   []mailListItem
+	More    int    // entries left out
+	MoreURL string // where to see them
+}
+
+type mailListItem struct {
+	Name string
+	Info string // short, on the right
+	Text string // longer, below the name
+}
+
+// InfoParts are the parts of the info that must not wrap.
+func (it mailListItem) InfoParts() []string {
+	return strings.Split(strings.ReplaceAll(it.Info, " · ", " ·\n"), "\n")
+}
+
+// text is the list in the plain text part.
+func (l mailList) text() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\n", l.Title)
+	if l.Lead != "" {
+		fmt.Fprintf(&b, "%s\n", l.Lead)
+	}
+	for _, it := range l.Items {
+		fmt.Fprintf(&b, "  - %s: %s%s\n", it.Name, it.Info, it.Text)
+	}
+	if l.More > 0 {
+		fmt.Fprintf(&b, "  +%d more\n", l.More)
+	}
+	return b.String()
+}
+
 type mailData struct {
 	Instance string
 	Heading  string
@@ -76,6 +112,7 @@ type mailData struct {
 	Device   string
 	Rows     [][2]string // label, value
 	Sections []mailSection
+	Lists    []mailList // below the alerts
 	URL      string
 	// ButtonText labels the link to URL (default "Open device in Inventory").
 	ButtonText string
@@ -118,11 +155,11 @@ var alertMailTmpl = template.Must(template.New("mail").Parse(`<!doctype html>
         <div class="text" style="font-size:20px;line-height:1.3;font-weight:700;color:#1c2330;">{{.Heading}}</div>
         <div class="text" style="font-size:16px;line-height:1.4;color:#1c2330;margin-top:4px;">{{.Device}}</div>
       </td></tr>
-      <tr><td style="padding:12px 24px 4px;">
+      {{if .Rows}}<tr><td style="padding:12px 24px 4px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="box" style="background:#f0f2f5;border-radius:8px;">
           {{range .Rows}}<tr><td class="muted" style="padding:6px 12px;font-size:13px;color:#677284;width:90px;vertical-align:top;">{{index . 0}}</td><td class="text" style="padding:6px 12px;font-size:13px;color:#1c2330;">{{index . 1}}</td></tr>{{end}}
         </table>
-      </td></tr>
+      </td></tr>{{end}}
       {{range .Sections}}
       <tr><td style="padding:18px 24px 2px;">
         <div class="muted" style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#677284;">{{.Title}}</div>
@@ -147,6 +184,17 @@ var alertMailTmpl = template.Must(template.New("mail").Parse(`<!doctype html>
         </table>
       </td></tr>
       {{end}}{{end}}
+      {{range .Lists}}
+      <tr><td style="padding:22px 24px 0;">
+        <div class="muted" style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#677284;">{{.Title}}</div>
+        {{if .Lead}}<div class="text" style="font-size:14px;line-height:1.45;color:#1c2330;margin-top:4px;">{{.Lead}}</div>{{end}}
+        <div style="height:6px;line-height:6px;font-size:0;">&nbsp;</div>
+        {{/* One table per entry: a long name must not squeeze the others. */}}
+        {{range .Items}}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td class="text item" style="padding:6px 8px 6px 0;border-top:1px solid #dfe3ea;font-size:14px;line-height:1.4;font-weight:600;color:#1c2330;overflow-wrap:break-word;">{{.Name}}{{if .Text}}<div class="muted" style="font-size:12px;line-height:1.45;font-weight:400;color:#677284;margin-top:1px;word-break:break-word;">{{.Text}}</div>{{end}}</td>{{if .Info}}<td class="muted item" align="right" style="padding:6px 0;border-top:1px solid #dfe3ea;font-size:12px;line-height:1.4;color:#677284;">{{range $i, $p := .InfoParts}}{{if $i}} {{end}}<span style="white-space:nowrap;">{{$p}}</span>{{end}}</td>{{end}}</tr></table>
+        {{end}}
+        {{if .More}}<div class="text" style="font-size:13px;color:#1c2330;margin-top:2px;">{{if .MoreURL}}<a class="link" href="{{.MoreURL}}" style="color:#2563eb;">+{{.More}} more</a>{{else}}+{{.More}} more{{end}}</div>{{end}}
+      </td></tr>
+      {{end}}
       {{if .URL}}
       <tr><td style="padding:22px 24px 4px;">
         <a href="{{.URL}}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:6px;">{{or .ButtonText "Open device in Inventory"}}</a>
