@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -118,7 +119,7 @@ func TestWeeklySummary(t *testing.T) {
 		if !strings.Contains(m.Text, "Weekly summary") || !strings.Contains(m.Text, "Turn it off") {
 			t.Errorf("summary text: %s", m.Text)
 		}
-		if !strings.Contains(m.Text, "Data collection: PC-BRAVO – smart: /dev/sda: json: cannot unmarshal number into media_errors") || strings.Contains(m.Text, "PC-ANNA – ") {
+		if !strings.Contains(m.Text, "Data collection problems · 1\n  - PC-BRAVO: smart: /dev/sda: json: cannot unmarshal number into media_errors\n") || strings.Contains(m.Text, "PC-ANNA: smart") {
 			t.Errorf("collection problems in the summary: %s", m.Text)
 		}
 	}
@@ -198,5 +199,49 @@ func TestCollectionProblemsUI(t *testing.T) {
 	}
 	if !strings.Contains(p, `Agent <span class="dot st-bg-warning">`) {
 		t.Error("agent tab has no marker in the tab bar")
+	}
+}
+
+func TestSummaryLists(t *testing.T) {
+	const latest = "1.4.7-edge.202612271203"
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 12, 0, 0, 0, time.Local) }
+	sm := summary{
+		Outdated: []outdatedAgent{
+			{"PC-ANNA", "1.1.1-edge.202612131218", latest, day(14)},
+			{"PC-BRAVO", "1.4.5", latest, day(15)},
+			{"PC-CLARA", "1.4.7-edge.202612261203", latest, day(26)},
+			{"PC-DORA", "1.4.7-edge.202612271100", latest, day(27)},
+		},
+		New:      []newDevice{{"PC-<EMIL>", day(22)}},
+		Problems: []deviceProblem{{"PC-ANNA", "smart: something odd"}},
+	}
+	got := sm.lists("https://inventory.example.com/")
+	built, _ := time.Parse("200601021504", "202612271100")
+	want := []mailListItem{{Name: "PC-ANNA", Info: "1.1.1-edge · seen 2026-12-14"}, {Name: "PC-BRAVO", Info: "1.4.5 · seen 2026-12-15"},
+		{Name: "PC-CLARA", Info: "1.4.7-edge of 2026-12-26 · seen 2026-12-26"}, {Name: "PC-DORA", Info: "1.4.7-edge of " + fmtTime(built) + " · seen 2026-12-27"}}
+	if len(got) != 3 || got[0].Title != "Agents not up to date · 4" || got[0].Lead != "Latest: 1.4.7-edge of 2026-12-27" || !slices.Equal(got[0].Items, want) || got[0].More != 0 {
+		t.Errorf("lists: %+v", got)
+	}
+	tg := summaryTelegramText(summaryChannelMessage{Instance: "Test"}, sm)
+	for _, w := range []string{"0 open alerts on 0 devices", "<b>Agents not up to date · 4</b>\nLatest: 1.4.7-edge of 2026-12-27\n• PC-ANNA – 1.1.1-edge · seen 2026-12-14", "• PC-&lt;EMIL&gt; – enrolled 2026-12-22", "• PC-ANNA – smart: something odd"} {
+		if !strings.Contains(tg, w) {
+			t.Errorf("Telegram lacks %q:\n%s", w, tg)
+		}
+	}
+
+	// Long lists end with a link; Telegram messages stay below the limit.
+	for len(sm.Outdated) < 14 {
+		sm.Outdated = append(sm.Outdated, sm.Outdated[0])
+	}
+	sm.Problems = slices.Repeat([]deviceProblem{{strings.Repeat("n", 100), strings.Repeat("<", 400)}}, 30)
+	if l := sm.lists("https://inventory.example.com/")[0]; len(l.Items) != mailListItems || l.More != 4 || l.MoreURL == "" {
+		t.Errorf("long list: %+v", l)
+	}
+	msg := summaryChannelMessage{}
+	for range 100 {
+		msg.Devices = append(msg.Devices, summaryChannelDevice{channelDevice: channelDevice{Name: "PC"}, Alerts: []channelAlert{{Title: "Updates pending"}}})
+	}
+	if tg = summaryTelegramText(msg, sm); len(tg) > 4096 || !strings.Contains(tg, "Agents not up to date · 14") || !strings.Contains(tg, "+4 more") {
+		t.Errorf("long Telegram text (%d bytes):\n%s", len(tg), tg)
 	}
 }
