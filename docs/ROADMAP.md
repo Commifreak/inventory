@@ -3,18 +3,22 @@
 | # | Milestone | State |
 |---|---|---|
 | 1 | Server core: database, local login, web UI, agent API, Docker image | done |
-| 2 | Windows agent: installer, service, SMART, Windows Update, software, extras | done – collectors verified on a Windows CI runner; installer/service need a test on a real client |
+| 2 | Windows agent: installer, service, SMART, Windows Update, software, extras | done – in use on real Windows 11 clients |
 | 3 | Alerts via SMTP with configurable rules | done |
 | 4 | Agent self-updates: signing, rings, pause, pin, update now, rollback | done |
-| 5 | Linux agent (x64, arm64, armv7) with install script | done |
-| 6 | OIDC login (Authentik, Authelia) | done – needs testing against the IdPs |
+| 5 | Linux agent (x64, arm64, armv7) with install script; Home Assistant add-on | done |
+| 6 | OIDC login (Authentik, Authelia) | done – verified with Authelia, Authentik untested |
 | 7 | macOS agent | basic implementation, untested |
 | 8 | Areas: users manage their own devices and tokens, superadmins everything; support sessions ("sign in as") | done – needs a field test with OIDC groups |
 
 ## Next steps
 
-- Field test on Windows 10/11 clients (x64 and ARM64) and Linux distributions;
+- Field test of what is listed as not yet verified in CLAUDE.md "Verification status" (among others
+  the disk named in disk error and RAID alerts, speed test, ARM64 Windows, more Linux distributions);
   fix collector edge cases.
+- Blocked shutdowns in the power history ("Shutdown blocked by Notepad.exe"): Windows logs "The following
+  application attempted to veto the shutdown" (Application log, Winsrv 10001) – known only from a forum
+  post, reportedly not logged every time. Waiting for the XML of a real entry; display only, no alert.
 - Authenticode signing of Windows installers (tag stored in the certificate
   table), see [SIGNING.md](SIGNING.md).
 - Read the Windows event log via the native API instead of `wevtutil`.
@@ -41,6 +45,12 @@
   (machine-scope installs only?) – test with a one-time scheduled task as SYSTEM; LTSC has no
   winget. Stage 2 (install/update a fixed list via policies) needs an explicit decision against
   the read-only principle.
+- Policies for Linux: time synchronisation on, persistent journal (`Storage=persistent`), weekly
+  SSD TRIM (`fstrim.timer`), automatic security updates where `unattended-upgrades` is installed; SSH root
+  password login and firewall only as "monitor" (enforcing could lock someone out). The server already
+  groups by OS, the agent part is missing; not for the Home Assistant add-on.
+- Serial number of NVMe disks in Windows disk events: the storage descriptor only returns the EUI-64, so
+  it is left out; smartctl's serial could be joined within one reading.
 - Per-device alert rule overrides beyond the offline threshold
 - Read-only role for areas; area users creating users for their area
 - Remote support: not built into the agent (read-only principle, attack surface);
@@ -69,3 +79,8 @@
 - Office license status, alert noise suppression for freshly installed PCs (transient
   Windows Update errors, outdated Defender signatures in the first hours), collecting all
   data right after every reboot: not wanted for now.
+- Also not wanted for now: software distribution, estimated age of a PC, querying the default gateway,
+  naming the internet line or provider, previously seen displays, used space of previously seen disks,
+  a chart for unsafe shutdowns, showing "update and shut down" in the power history, a note
+  about disk errors on the Disks tab (alerts link to the Events tab instead), season's greetings or
+  the changelog by mail.

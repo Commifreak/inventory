@@ -24,5 +24,7 @@ and executed as a separate program.
 | github.com/go-jose/go-jose/v4 | Apache-2.0 |
 | github.com/go-ole/go-ole | MIT |
 | github.com/yusufpapurcu/wmi | MIT |
+| github.com/dustin/go-humanize | MIT |
+| github.com/google/uuid, github.com/remyoudompheng/bigfft | BSD-3-Clause |
 
 The full list including versions is in `go.mod`/`go.sum`.

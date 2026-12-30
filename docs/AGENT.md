@@ -137,7 +137,7 @@ On the device itself: `inventory-agent speedtest`.
 ## What the agent does not do
 
 - No remote commands, scripts or file transfer. The server can only ask for the enforced
-  settings above and for the internet speed test below.
+  settings above and for the internet speed test above.
 - No changes to the system apart from the enforced settings above: update
   searches only read; on Linux package lists
   are not refreshed (the timestamp of the last refresh is reported instead).
@@ -218,6 +218,11 @@ first time; if that fails, it reports with the installed version and tries again
   most common cause of corrupted SD cards) is recorded as an event, the
   firmware throttling state is shown on the Overview tab, and the
   "Undervoltage (Raspberry Pi)" alert fires.
+- *"cannot be identified for certain" in a disk error*: the system log names disks only as
+  `sdb` or `Harddisk1`, and after a restart or replugging that can be another disk. The agent names
+  model and serial number only if it is sure which disk was meant. Errors from before the agent was
+  installed or updated, or of a USB stick that was unplugged right away, can stay unassigned; they
+  still raise the alert.
 - *Wi-Fi name missing on Windows 11 24H2+*: Windows only reveals the SSID with
   location services enabled.
 - *Update searches fail*: shown as "check failing" with the Windows Update
