@@ -137,9 +137,11 @@ func newWebUI(s *Server) (*webUI, error) {
 		},
 		"trendChart": trendChart,
 		"bootView":   bootView,
-		"powerRows":  func(ps []protocol.PowerSession) []PowerRow { return powerRows(ps, time.Now()) },
-		"fmtMs":      fmtMs,
-		"splitIPs":   splitIPs,
+		"powerView": func(ps []protocol.PowerSession, hostname string) *PowerView {
+			return powerView(ps, hostname, time.Now())
+		},
+		"fmtMs":    fmtMs,
+		"splitIPs": splitIPs,
 		"prURL": func(n int) string {
 			if s.changelog.Repo == "" || n == 0 {
 				return ""

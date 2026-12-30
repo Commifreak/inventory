@@ -51,6 +51,14 @@ details.swversion[open] { display: block; }
 .statechip { display: inline-block; margin: 0 .6rem .2rem 0; }
 details.sleeps summary { cursor: pointer; white-space: nowrap; }
 details.sleeps ul { margin: .3rem 0 0; padding-left: 1rem; }
+/* Power history: a table, on phones a list with two lines per run; older runs behind "Show N more". */
+.powerhistory:has(.powermore:not([open])) .extra { display: none; }
+.powermore:not([open]) .open, .powermore[open] .closed { display: none; }
+.powerlist { display: none; list-style: none; margin: 0; padding: 0; }
+.powerlist > li { padding: .35rem 0; border-bottom: 1px solid var(--border); }
+.powerlist > li > div { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .75rem; }
+.powerlist details.sleeps summary { margin: 0; }
+.powerlist details.sleeps[open] { flex-basis: 100%; }
 tr.grouprow th { padding-top: 1rem; font-size: .8rem; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
 table.policystate select { width: auto; max-width: 100%; margin: 0; }
 
@@ -217,6 +225,8 @@ meter { width: 70%; height: .8rem; vertical-align: middle; }
   dl { grid-template-columns: 1fr; gap: 0; }
   dd { margin-bottom: .4rem; }
   input[type=search] { min-width: 0; width: 100%; }
+  .powerhistory .tablewrap { display: none; }
+  .powerlist { display: block; }
 }
 label.inline > input, label.inline > select { display: inline-block; width: auto; margin: 0 .2rem; }
 table.rules td { vertical-align: middle; }
