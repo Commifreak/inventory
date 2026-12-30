@@ -197,13 +197,13 @@
   <p class="hint">Connected displays with the details from their EDID. Docks, KVM switches and adapters may hide or change them.</p>
 </section>
 {{end}}
-{{with powerRows .Power}}
-<section class="card">
+{{with powerView .Power $dev.Hostname}}
+<section class="card powerhistory">
   <h2>Power history</h2>
   <div class="tablewrap"><table class="compact">
     <thead><tr><th>Started</th><th>Ended</th><th>Uptime</th><th>Asleep {{template "tip" "Sleep, hibernation and modern standby phases of the run: how often and how long in total. Click for the latest phases."}}</th><th>How it ended</th><th>Initiated by</th></tr></thead>
     <tbody>
-    {{range .}}<tr>
+    {{range .Rows}}<tr{{if .Extra}} class="extra"{{end}}>
       <td class="nowrap">{{if .Start.IsZero}}<span class="muted">earlier</span>{{else}}{{fmtTime .Start}}{{end}}</td>
       <td class="nowrap">{{if .End.IsZero}}<span class="muted">–</span>{{else}}{{fmtTime .End}}{{end}}</td>
       <td class="nowrap">{{if .Running}}running <span class="sub">{{.Uptime}}</span>{{else}}{{or .Uptime "–"}}{{end}}</td>
@@ -213,6 +213,15 @@
     </tr>{{end}}
     </tbody>
   </table></div>
+  {{/* The same runs for phones, two short lines each (app.css shows one of the two). */}}
+  <ul class="powerlist">
+    {{range .Rows}}<li{{if .Extra}} class="extra"{{end}}>
+      <div><span>{{if .Start.IsZero}}<span class="muted">earlier</span>{{else}}{{fmtTime .Start}}{{end}}{{with .EndShort}} → {{.}}{{end}}</span><span class="nowrap">{{.Uptime}}</span></div>
+      <div class="sub"><span>{{if .Running}}running{{else if eq .EndKind "unexpected"}}<span class="badge st-warning">unexpected</span> crash or power loss{{else}}{{.EndText}}{{end}}{{with .User}} · {{.}}{{end}}{{with .ByProcess}} · {{.}}{{end}}</span>
+        {{if .Asleep}}<details class="sleeps"><summary>asleep {{.Asleep}}</summary><ul>{{range .Sleeps}}<li>{{fmtTime .Start}} → {{fmtTime .End}}</li>{{end}}</ul>{{if gt .SleepCount (len .Sleeps)}}latest {{len .Sleeps}} of {{.SleepCount}}{{end}}</details>{{end}}</div>
+    </li>{{end}}
+  </ul>
+  {{if .More}}<details class="powermore"><summary><span class="closed">Show {{.More}} more</span><span class="open">Show fewer</span></summary></details>{{end}}
   <p class="hint">Starts, sleeps and shutdowns of the last 30 days (Windows system log; Linux journal – there without sleeps, and runs that did not end in a restart show "ended"). With fast startup on, Shut down is a hibernation and appears as a sleep phase.</p>
 </section>
 {{end}}

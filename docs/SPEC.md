@@ -212,7 +212,9 @@ software 12 h, autostart 12 h, events 4 h.
   (the shutdown type in event 1074 is localized). With fast startup a shutdown is a hibernation
   and appears as a sleep phase. Linux: `journalctl --list-boots -o json` (first/last entry per
   boot; no sleeps, clean or not unknown). Overview card "Power history" with the sleep phases
-  collapsed per run.
+  collapsed per run; the latest 10 runs, older ones behind "Show N more". Phones get a list with two
+  short lines per run instead of the table (end date only if it differs from the start, local
+  accounts without the computer name).
 - **Data collection problems:** errors and warnings of a device's latest run per collector
   (`snapshots.error/warnings`, `Store.CollectionProblems`) put "⚠ N data collection problem(s)" under
   the device name in the device list (both views) and a dot on the Agent tab, which lists the full

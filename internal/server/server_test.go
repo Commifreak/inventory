@@ -375,7 +375,8 @@ func TestEndToEnd(t *testing.T) {
 		t.Errorf("Smart App Control missing on the overview")
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "<h2>Power history</h2>") || !strings.Contains(p, "<summary>2× · 2 h</summary>") ||
-		!strings.Contains(p, `<span class="badge st-warning">unexpected</span>`) || !strings.Contains(p, `PC\anna <span class="sub">Start menu</span>`) || !strings.Contains(p, "running <span class=\"sub\">1 h</span>") {
+		!strings.Contains(p, `<span class="badge st-warning">unexpected</span>`) || !strings.Contains(p, `PC\anna <span class="sub">Start menu</span>`) || !strings.Contains(p, "running <span class=\"sub\">1 h</span>") ||
+		!strings.Contains(p, `<ul class="powerlist">`) || !strings.Contains(p, "<summary>asleep 2× · 2 h</summary>") {
 		t.Errorf("power history missing on the overview")
 	}
 	if p := get(t, c, ts.URL+"/devices/"+er.DeviceID+"?tab=overview"); !strings.Contains(p, "Time sync") || !strings.Contains(p, "ntp2.example.org</span> <span class=\"muted\">(group policy)") {
