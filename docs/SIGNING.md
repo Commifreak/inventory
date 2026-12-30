@@ -59,11 +59,12 @@ Windows installers are currently **not** code-signed. Consequences:
 The architecture already supports signing: a signed binary stays signed for
 every server, because the installer configuration is stored in the
 unauthenticated part of the file (planned: inside the certificate table, as
-Google does for Chrome installers). Options for a private person in Germany:
+Google does for Chrome installers). Options for a private person in Germany (as of December 2026, nothing decided):
 
 | Option | Notes |
 |---|---|
-| Certum Open Source Code Signing (cloud/SimplySign) | cheap; requires a public open source repository (this repository is public now); automation is fiddly |
+| SignPath Foundation | free for open source projects, publisher shown is "SignPath Foundation"; official GitHub Actions integration. Needs an application, a code signing policy on the project page and a manual approval per release, so only releases would be signed; the agents would have to be built in a workflow step instead of the Dockerfile. To ask them: may one maintainer hold all roles, and may the server add the installer configuration to the signed file? |
+| Certum Open Source Code Signing (cloud/SimplySign) | cheap; the maintainer's own name becomes public in the certificate; made for SimplySign with a phone code, so GitHub Actions only works with community tools that keep the TOTP secret |
 | SSL.com individual validation + eSigner | automatable in GitHub Actions; considerably more expensive |
 | Azure Artifact Signing | currently only for organisations / individuals in the US and Canada |
 

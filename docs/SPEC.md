@@ -14,8 +14,8 @@ discussed first.
   2026-12): a fixed list of settings the agents enforce when a policy says so, see
   "Policies (enforced settings)", and the internet speed test somebody requests on the
   device page, see "Speed test".
-- Alerts via SMTP, configurable on the server.
-- Everything (UI, mails, code, docs) in English. Project may become open source (MIT).
+- Alerts by mail, webhooks and Telegram, configurable on the server.
+- Everything (UI, mails, code, docs) in English. Open source (MIT), public repository.
 - Anyone can run their own server; per-installation secrets are generated automatically.
 - Areas: several users can each manage their own devices on one server
   (see [Areas](#areas)).

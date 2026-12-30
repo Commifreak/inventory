@@ -30,7 +30,25 @@ Guidance for Claude Code when working in this repository.
   see or do. The README screenshots (`docs/screenshots/`, fictional demo data only) belong to
   that too: refresh the affected ones when a shown page changes noticeably or a new feature
   deserves one – `./scripts/screenshots.sh` (demo data in `internal/server/screenshots_test.go`,
-  shot list in `scripts/screenshots.js`; Playwright is preinstalled in Claude sessions).
+  shot list in `scripts/screenshots.js`; Playwright is preinstalled in Claude sessions). Commit only
+  the PNGs that visibly changed.
+- For visible changes the maintainer likes a before/after picture with fictional data together with
+  the summary, before the go-ahead.
+- Do not present unverified claims as facts: name the source or say it is an assumption. What only
+  a real client can show goes to "Verification status" below.
+
+## Pull requests from Claude sessions
+
+GitHub is reached with `gh api` (REST); `gh pr` and other GraphQL commands do not work there.
+
+1. Create: `gh api repos/Commifreak/inventory/pulls -f title=… -f head=<session branch> -f base=main -F body=@<file>`.
+2. Wait in the background until all 6 checks of the commit are finished and green (about 10 minutes):
+   `test`, `windows`, `ha-addon-image`, `govulncheck (linux|windows|darwin)` –
+   `gh api repos/Commifreak/inventory/commits/<sha>/check-runs`. Dependabot jobs are not among them.
+3. After agent changes read the log of the `windows` job (`gh api repos/Commifreak/inventory/actions/jobs/<id>/logs`):
+   errors and warnings per collector, disk identification, `settings:` line.
+4. Merge in a separate step: `gh api -X PUT repos/Commifreak/inventory/pulls/<n>/merge -f merge_method=squash
+   -f commit_title="<title> (#<n>)" -f sha=<sha>`, then reset the branch to `origin/main`.
 
 ## Commands
 
@@ -61,7 +79,12 @@ prints memory modules, slots and storage controllers) and checks the WinHTTP pro
 Read its log after pushing Windows changes.
 
 UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, inline
-`app.css`) and screenshot them with Playwright before pushing.
+`app.css`) and screenshot them with Playwright before pushing. Mails the same way (write the HTML of
+`renderMailHTML`/`summaryMail` to a file): at phone width (393 and 340 px), light and dark, and with
+long device names and versions – they break layouts that look fine with short ones.
+
+The slowest tests are those of `internal/server`: run `-run '^Test[A-F]'` and `-run '^Test[G-Z]'` in
+parallel, next to the other packages and `go vet`.
 
 ## Layout
 
@@ -71,7 +94,7 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
 | `internal/protocol` | wire format shared by agent and server (`data.go` = collector payloads) |
 | `internal/server` | HTTP handlers, ingest, alert rules (`alerts.go` catalog), update targeting (`agents.go`), end-of-support data (`eol.go`), OIDC, areas/access (`access.go`, `handlers_areas.go`), web UI (`web/templates`, `web/static`) |
 | `internal/server/store` | SQLite access; schema changes only via new files in `migrations/` (next: `0020_*.sql`) |
-| `internal/agent` | agent loop, self-update, collectors per OS (`*_windows.go`, `*_linux.go`, `*_darwin.go`), installers; shared parsers: `smbios.go` (memory/slots), `sysprofiler.go` (macOS), `proxy.go` (system proxy), `diag.go` (agent diagnostics), `edid.go` (displays), `power.go` (power history) |
+| `internal/agent` | agent loop, self-update, collectors per OS (`*_windows.go`, `*_linux.go`, `*_darwin.go`), installers; shared parsers: `smbios.go` (memory/slots), `sysprofiler.go` (macOS), `proxy.go` (system proxy), `diag.go` (agent diagnostics), `edid.go` (displays), `power.go` (power history), `diskident*.go` (which disk a log event means) |
 | `internal/release` | Ed25519 signing; trusted public key in `keys/official.pub` |
 | `ha-addon/Dockerfile` | image of the Home Assistant add-on (definition in the separate repo `Commifreak/inventory-ha-addon`); add-on mode of the agent: `internal/agent/addon_linux.go` |
 | `internal/tag` | install tag (server URL + enrollment token) appended to Windows installers |
@@ -134,7 +157,9 @@ UI changes: render pages in a throwaway test (`newTestServer` + `sampleReport`, 
   updates/programs/processes by name, errors with their code – and the time of the latest event. Merge
   repeats ("3 errors · latest …"), put the important ones first (security updates), leave out what
   the rule does not count, use plain words instead of field names (`real-time protection=false`).
-  Limits: 10 entries, then "+N more" with a link. Only the weekly summary stays short (`shortMessage`).
+  Limits: 10 entries, then "+N more" with a link. Only the weekly summary stays short (`shortMessage`;
+  alerts first, then `mailList`s with one line per device). No long digit strings such as edge build
+  numbers in mails: iOS turns them into phone links (`versionBuilt`).
   New rules: check the rendered mail, not just the message.
 - Rejected enrollments/installer downloads (unknown/revoked token) are logged to the server
   log and audit log with only a token prefix.
@@ -234,10 +259,17 @@ power history on a real Windows desktop (restarts by user/Windows Update/setup, 
 a notebook with modern standby (sleep phases, shutdowns by power button), Smart App Control state
 ("off"), a Defender detection (EICAR test file, quarantined) reported at the next check-in about
 14 minutes after the detection, incl. the "Malware detected" mail, the last RAID check from the
-`mdcheck` script's journal lines (Ubuntu 26.04).
+`mdcheck` script's journal lines (Ubuntu 26.04), a built-in card reader recognised as external on a real
+Windows notebook, Wi-Fi link speed on the same one. In CI: Windows does not reuse device object
+numbers (`DR4`) within a boot (virtual disks).
 Not yet verified on real systems: OIDC with
 Authentik, macOS, Raspberry Pi undervoltage/SD card error detection with real faults,
 proxy via Windows user settings/PAC/WPAD, SATA controllers on Windows, displays on Linux/macOS clients,
 power history with fast startup, Smart App Control "on"/"evaluation",
 enforcing the web search toggle of the new Windows search, the "Malware not removed" alert
-with a detection Defender could not remove, the internet speed test on real clients, areas with real OIDC groups (Authelia/Authentik).
+with a detection Defender could not remove, the internet speed test on real clients and its mail for
+late results, areas with real OIDC groups (Authelia/Authentik), the disk named for a real disk error
+(Windows and Linux, incl. after a restart) and in RAID alerts, link speed on Linux/macOS, updating first
+after an installation with an old installer, the false display collection problem with a monitor that is
+switched off (fixed in 1.4.5), the layout of the mails incl. the weekly summary in the iPhone's Mail app.
+When the maintainer sends a raw export, check it for these points and move what is confirmed.
